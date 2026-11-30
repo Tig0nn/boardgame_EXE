@@ -1,4 +1,4 @@
-# AGENTS.md — Hướng Dẫn Tác Nhân AI: PlayBoard (Hệ Thống 3 Chương & Chuẩn Mực Phát Triển 2026)
+# AGENTS.md — Hướng Dẫn Tác Nhân AI: PlayBoard (Hệ Thống Đa Chương & Chuẩn Mực Phát Triển 2026)
 
 Tài liệu này là **nguồn chân lý tối cao (Single Source of Truth)** định nghĩa vai trò, ranh giới, kiến trúc hệ thống, quy chuẩn giao việc và bảng theo dõi tiến độ dành cho toàn bộ các Agent (AI Assistant / Codex / Antigravity / Worker Agents) làm việc cùng **Phát (Owner & Lead Game Developer / Kiến Trúc Sư Trưởng)** trong dự án độc lập **PlayBoard**.
 
@@ -6,10 +6,9 @@ Tài liệu này là **nguồn chân lý tối cao (Single Source of Truth)** đ
 
 ## 1. Bối Cảnh Dự Án & Quyền Sở Hữu Độc Lập
 
-- **Dự án:** **PlayBoard** (`https://github.com/philipsgn/PlayBoard.git`) — Hệ sinh thái game giáo dục tài chính thực chiến đa chương trình:
+- **Dự án:** **PlayBoard** (`https://github.com/philipsgn/PlayBoard.git`) — Hệ sinh thái game giáo dục tài chính nhiều chương:
   - **Chương 1 (PlayBoard Cờ Tỷ Phú B18):** Bàn cờ tài chính cá nhân 18 ô (Tiền mặt, Tiết kiệm, Cổ phiếu, Trái phiếu, Vàng, Tiệm F&B, Nợ). Tích lũy vốn $\ge 90\text{M VND}$ qua 4 vòng (4 Quý năm 2026).
-  - **Chương 2 (Khởi Nghiệp Chủ Quán Cà Phê):** Mô phỏng vận hành kinh doanh F&B thực tế (vượt qua 3 tháng đầu sóng gió, quản trị định phí & biến phí, bảo toàn Runway tiền mặt, đạt điểm hòa vốn Break-even).
-  - **Chương 3 (Mở Rộng Chuỗi & Nhượng Quyền):** Nhân bản 3–5 cửa hàng, mô hình nhượng quyền Franchise (Franchise fee & Royalty), Bếp trung tâm (Central Kitchen) và gọi vốn Thiên thần (Angel Round) định giá 5 Tỷ Đồng.
+  - **Chương 2–4 và các chương tiếp theo:** Đang thiết kế lại; chưa có gameplay.
 - **Chủ sở hữu & Kiến trúc sư trưởng:** **Phát (Owner & Lead Game Developer)**.
 - **Ranh giới quyền hạn:** **100% FULL READ/WRITE TRÊN TOÀN BỘ CODEBASE**.
   - Không còn bất kỳ ràng buộc read-only nào với nhóm cũ.
@@ -29,47 +28,34 @@ Tài liệu này là **nguồn chân lý tối cao (Single Source of Truth)** đ
 
 ---
 
-## 3. Kiến Trúc 3 Chương Chơi
+## 3. Kiến Trúc Chương Chơi
 
 ```mermaid
 flowchart LR
-    CH1["CHƯƠNG 1: CỜ TỶ PHÚ TÀI CHÍNH<br/>(Vốn 50M -> Mục tiêu ≥ 90M VND)"] -->|Chuyển 90M Vốn Khởi Nghiệp| CH2["CHƯƠNG 2: KHỞI NGHIỆP QUÁN CÀ PHÊ<br/>(3 Tháng Vượt Điểm Hòa Vốn)"]
-    CH2 -->|Dòng Tiền Thặng Dư & Uy Tín| CH3["CHƯƠNG 3: MỞ RỘNG CHUỖI & NHƯỢNG QUYỀN<br/>(3-5 Cửa Hàng & Gọi Vốn 5 Tỷ)"]
+    CH1["CHƯƠNG 1: CỜ TỶ PHÚ TÀI CHÍNH<br/>(Vốn 50M -> Mục tiêu ≥ 90M VND)"] --> FUTURE["CHƯƠNG 2–4: THIẾT KẾ LẠI<br/>(Chưa triển khai)"]
+    FUTURE --> LATER["CÁC CHƯƠNG TIẾP THEO<br/>(Placeholder từ registry)"]
 ```
 
 1. **Chương 1 — Cờ Tỷ Phú Tài Chính (PlayBoard B18):**
    - 4 vòng cờ tương ứng 4 Quý năm 2026 (Q1 Tăng trưởng AI, Q2 Sóng Vàng phá đỉnh, Q3 Bất định & đệm an toàn, Q4 Về đích 90M).
    - Xúc xắc 1-6 mặt, quản lý 5 kênh tài sản (Tiền mặt, Tiết kiệm, Cổ phiếu, Trái phiếu, Vàng, Tiệm kinh doanh).
    - **Quy chuẩn đệm an toàn:** `SAFE_EMERGENCY_BUFFER = 10.000.000 VND`.
-   - **Mục tiêu:** Tích lũy tài sản hợp lệ $\ge$ 90M VND để chiến thắng và mang vốn sang Chương 2.
+   - **Mục tiêu:** Tích lũy tài sản hợp lệ $\ge$ 90M VND để chiến thắng.
 
-2. **Chương 2 — Khởi Nghiệp Chủ Quán Cà Phê (Coffee Shop Simulator):**
-   - Lối chơi Turn-based theo Thẻ Quyết Định Tình Huống (Decision Cards) và bảng P&L tài chính theo tháng.
-   - Thử thách 3 tháng đầu: Quán chịu lỗ vận hành ban đầu, người chơi phải tính toán bảo toàn vốn lưu động (Runway).
-   - **Mốc chiến thắng:** Đạt điểm hòa vốn (Break-even), giữ quán ổn định sau 3 tháng và có lợi nhuận ròng dương.
-
-3. **Chương 3 — Mở Rộng Chuỗi & Nhượng Quyền (Coffee Chain & Franchise):**
-   - Quản trị quy mô lớn: Nhân bản từ 1 lên 3–5 cửa hàng.
-   - Dòng tiền nhượng quyền: Phí nhượng quyền (100M-150M/điểm) + Phí bản quyền Royalty (3%-5%/tháng) + Biên lãi cung ứng hạt 15%.
-   - Đầu tư Bếp trung tâm (Central Kitchen 120M) giảm giá vốn toàn chuỗi từ 30% xuống 20%.
-   - **Mốc chiến thắng:** Đàm phán thành công Vòng Thiên Thần (Angel Round) định giá công ty $\ge 5$ Tỷ Đồng, Founder giữ $\ge 65\%$ cổ phần.
+2. **Chương 2–4:** Đang thiết kế lại; trên màn chọn chương chỉ hiển thị placeholder “Sắp ra mắt”. Chưa viết gameplay khi chưa có GDD riêng do Phát duyệt.
 
 ---
 
 ## 4. Master Architecture & Điều Phối Dữ Liệu
 
 1. **Điều Phối Trung Tâm (`MasterSessionManager`):**
-   - Mỗi Chương là một module Micro-Engine độc lập (`src/game/chapter1/`, `chapter2/`, `chapter3/`).
-   - `MasterSessionManager` là Single Source of Truth: Quản lý chuyển tiếp thành quả (Carryover 90M), lưu trữ checkpoint (Capacitor Preferences / LocalStorage) và mở khóa màn.
+   - Mỗi chương là một module logic thuần TypeScript độc lập trong `src/game/chapterN/`; registry dữ liệu nằm trong `src/data/chapters.ts`.
+   - `MasterSessionManager` là nguồn chân lý cho chương, trạng thái khóa/mở, tiến độ và checkpoint.
    - Tham khảo chi tiết: [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md).
 
-2. **Pipeline Đồ Họa Hybrid 3D (`ThreeSceneManager`):**
-   - **Nửa trên (3D Viewport):** Three.js / `<model-viewer>` render quầy pha cafe bốc khói, sa bàn thành phố 3D Isometric, xúc xắc & nhân vật 3D.
-   - **Nửa dưới (2D Taktile UI):** React 19 hiển thị thẻ bài Polaroid 3D tilt, bảng P&L hóa đơn gỗ retro sắc nét 100%, khóa cứng 60 FPS.
-   - **Quy tắc giải phóng bộ nhớ WebGL:** Bắt buộc `dispose()` toàn bộ Geometry, Material, Texture và WebGLRenderer khi unmount để tránh tràn RAM trên iOS Safari.
+2. **Phân tách Engine và UI:** Logic game trong `src/game/**` là TypeScript thuần, không import DOM/UI. UI React đọc trạng thái từ lớp điều phối.
 
-3. **Hệ Sinh Thái Tài Liệu Chi Tiết (13 Files):**
-   - Toàn bộ GDD, Sổ tay người chơi, Design System và Tech Architecture của 3 Chương được lưu trữ chuẩn mực tại thư mục: [`docs/chapters/README.md`](./docs/chapters/README.md).
+3. **Tài liệu chương:** Tài liệu hiện hành của Chương 1 được liệt kê tại [`docs/chapters/README.md`](./docs/chapters/README.md). Chương 2–4 chờ GDD mới.
 
 ---
 
@@ -95,9 +81,10 @@ Mọi Tác nhân AI khi tham gia phát triển dự án PlayBoard phải xác đ
 | **Web Production Build** | `THÀNH CÔNG` | `npm run build` hoàn tất không cảnh báo lỗi |
 | **Mobile Production Build** | `THÀNH CÔNG` | `npm --prefix mobile_app run build` hoàn tất không lỗi |
 | **Chương 1 (B18 Cờ Tỷ Phú)** | `HOÀN THIỆN 100%` | 4 Quý 2026, Vàng bứt phá, đệm tiền 10M, Báo cáo sức khỏe, Danger Zone Heartbeat FX, Holographic 2027 Modals |
-| **Chương 2 (Khởi Nghiệp Cafe)**| `THIẾT KẾ ĐẦY ĐỦ` | GDD chi tiết, 12 thẻ quyết định, Sổ tay P&L, Design System gỗ retro, Tech Architecture |
-| **Chương 3 (Nhân Chuỗi & Vốn)**| `THIẾT KẾ ĐẦY ĐỦ` | GDD chuỗi & Franchise, Bếp trung tâm, Định giá Cap Table, Sổ tay, Design System |
-| **Hệ thống Tài liệu Kiến trúc** | `HOÀN TẤT` | `SYSTEM_ARCHITECTURE.md`, `AGENTS_SOP.md`, 13 file tại `docs/chapters/` |
+| **Chương 2** | `THIẾT KẾ LẠI (CHƯA TRIỂN KHAI)` | Placeholder “Sắp ra mắt”; chờ GDD riêng |
+| **Chương 3** | `THIẾT KẾ LẠI (CHƯA TRIỂN KHAI)` | Placeholder “Sắp ra mắt”; chờ GDD riêng |
+| **Chương 4** | `THIẾT KẾ LẠI (CHƯA TRIỂN KHAI)` | Placeholder “Sắp ra mắt”; chờ GDD riêng |
+| **Hệ thống Tài liệu Kiến trúc** | `ĐANG CẬP NHẬT` | Kiến trúc chương và tài liệu hiện hành được mô tả tại `SYSTEM_ARCHITECTURE.md` và `docs/chapters/README.md` |
 
 ---
 
