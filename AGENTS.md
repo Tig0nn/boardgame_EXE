@@ -65,7 +65,7 @@ Mọi Tác nhân AI khi tham gia phát triển dự án PlayBoard phải xác đ
 1. **Engine Worker (Logic & Toán kinh tế):** Viết logic thuần TypeScript (`src/game/**`), công thức P&L, Break-even, Cap Table, định giá và bộ Unit Tests (`tests/**`); tuyệt đối không import DOM/UI.
 2. **3D Graphics Worker (Three.js & WebGL):** Xây dựng các không gian 3D, tối ưu hóa 60 FPS, bắt buộc dọn dẹp WebGL Context sạch sẽ khi unmount.
 3. **UI/UX Worker (Giao diện Mobile):** Xây dựng component React 19 tối ưu một ngón tay cái (1080 × 2400 px), Typography Fredoka tiếng Việt, bảng P&L gỗ retro và thẻ Polaroid 3D tilt.
-4. **QA Gatekeeper Worker (Người gác cổng chất lượng):** Giữ quyền phủ quyết tuyệt đối; đảm bảo **360/360 bài test pass 100%**, build không lỗi trước khi được phép merge và commit.
+4. **QA Gatekeeper Worker (Người gác cổng chất lượng):** Giữ quyền phủ quyết tuyệt đối; đảm bảo **365/365 bài test pass 100%**, build và lint không lỗi trước khi được phép merge và commit.
 
 ---
 
@@ -76,7 +76,7 @@ Mọi Tác nhân AI khi tham gia phát triển dự án PlayBoard phải xác đ
 | Hạng mục hệ thống | Trạng thái hiện tại | Chi tiết kỹ thuật & Chỉ số thực tế |
 | :--- | :---: | :--- |
 | **Commit mới nhất (Remote)** | `716c0e0` | Đã push đồng thời lên cả `codex/b18-compact-financial-ui` và `main` |
-| **Tổng số Unit Tests** | `360 / 360 PASS` | 100% pass, thời gian chạy ~24s (`npm test`) |
+| **Tổng số Unit Tests** | `365 / 365 PASS` | 100% pass, thời gian chạy ~32s (`npm test`) |
 | **Kiểm tra UI Mobile** | `8 / 8 PASS` | `scripts/diagnostics/mobile-final-ui.test.ts` pass hoàn toàn |
 | **Web Production Build** | `THÀNH CÔNG` | `npm run build` hoàn tất không cảnh báo lỗi |
 | **Mobile Production Build** | `THÀNH CÔNG` | `npm --prefix mobile_app run build` hoàn tất không lỗi |
@@ -90,11 +90,12 @@ Mọi Tác nhân AI khi tham gia phát triển dự án PlayBoard phải xác đ
 
 ## 7. Cổng Kiểm Tra Chất Lượng Tuyệt Đối (Zero-Regression Policy)
 
-Trước khi kết thúc bất kỳ lượt nâng cấp nào hoặc tạo commit mới, Agent bắt buộc phải chạy 4 lệnh kiểm tra sau và đảm bảo **100% PASS**:
+Trước khi kết thúc bất kỳ lượt nâng cấp nào hoặc tạo commit mới, Agent bắt buộc phải chạy 5 lệnh kiểm tra sau và đảm bảo **100% PASS**:
 
 ```sh
-npm test                                                                        # 360 Unit tests engine (Bắt buộc 100% pass)
+npm test                                                                        # 365 Unit tests engine (Bắt buộc 100% pass)
 node --experimental-strip-types --test scripts/diagnostics/mobile-final-ui.test.ts # Kiểm tra hợp đồng UI Mobile (8 tests pass)
 npm run build                                                                   # Build web production bundle
 npm --prefix mobile_app run build                                               # Build mobile production bundle
+npm run lint                                                                    # Kiểm tra lint
 ```

@@ -12,7 +12,7 @@ button, summary { touch-action: manipulation; }
 .primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #095b57; }
 .button:disabled { opacity: .6; }
 .secondary { background: #fffef9; border-color: #b8d5ce; }
-h1, .setup-story h1, .setup-card h2, .modal h2, .game-topline h1, .brand { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; letter-spacing: -.8px; }
+h1, .setup-story h1, .setup-card h2, .modal h2, .game-topline h1, .brand { font-family: 'Fredoka', 'Be Vietnam Pro', sans-serif; font-weight: 700; letter-spacing: -.8px; }
 .brand em, .setup-story h1 em { color: var(--green); font-style: normal; }
 .eyebrow, .section-kicker, .inline-note, .modal-lead, .setup-card > p, .rules-content p { color: var(--muted); }
 .setup-page { max-width: 1180px; padding-top: 40px; column-gap: 64px; align-items: center; }
