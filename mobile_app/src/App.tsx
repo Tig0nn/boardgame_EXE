@@ -15,6 +15,9 @@ import type { MoneyParticle } from './components/FloatingMoney'
 import { GameSetup } from './components/GameSetup'
 import { GamePhase } from './components/GamePhase'
 import { createMvpMobileGame, createMobileSession, movementPath } from './game/session'
+import { trackedSession } from './analytics/session'
+import { webAnalytics } from './analytics/runtime'
+import { observeChapterStart, observeChapterTransition } from './analytics/chapters'
 import type { MobileCommand } from './game/session'
 import { sound } from './utils/audio'
 import { isAutoShowRulesEnabled } from './game/rules-settings'
@@ -462,6 +465,7 @@ export default function App() {
     const wallet = masterSession.getWallet()
     if (selectedChapterId === 'chapter-2') {
       const run = createCoffeeRun('', { startingCash: wallet.cash, initialDebt: wallet.debt })
+      observeChapterStart(webAnalytics, run)
       setCoffeeRun(run)
       setCampaignRun(null)
       masterSession.saveCheckpoint('chapter-2', run)
@@ -474,6 +478,7 @@ export default function App() {
       startingCash: wallet.cash,
       initialDebt: wallet.debt,
     })
+    observeChapterStart(webAnalytics, run)
     setCampaignRun(run)
     setCoffeeRun(null)
     masterSession.saveCheckpoint(run.chapterId, run)
@@ -502,6 +507,7 @@ export default function App() {
     if (!coffeeRun) return
     const next = reduceCoffeeRun(coffeeRun, action)
     if (next === coffeeRun) return
+    observeChapterTransition(webAnalytics, coffeeRun, next)
     setCoffeeRun(next)
     masterSession.saveCheckpoint('chapter-2', next)
     const won = next.phase === 'finished' && next.outcome === 'won'
@@ -516,6 +522,7 @@ export default function App() {
   const replayCoffeeChapter = () => {
     const wallet = masterSession.getWallet()
     const fresh = createCoffeeRun('', { startingCash: wallet.cash, initialDebt: wallet.debt })
+    observeChapterStart(webAnalytics, fresh, coffeeRun?.phase === 'finished')
     setCoffeeRun(fresh)
     masterSession.saveCheckpoint('chapter-2', fresh)
     masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
@@ -526,6 +533,7 @@ export default function App() {
     if (!campaignRun) return
     const next = reduceCampaignRun(campaignRun, action)
     if (next === campaignRun) return
+    observeChapterTransition(webAnalytics, campaignRun, next)
     setCampaignRun(next)
     masterSession.saveCheckpoint(next.chapterId, next)
     const won = next.phase === 'finished' && next.outcome === 'won'
@@ -544,6 +552,7 @@ export default function App() {
       startingCash: wallet.cash,
       initialDebt: wallet.debt,
     })
+    observeChapterStart(webAnalytics, replay, campaignRun.phase === 'finished')
     setCampaignRun(replay)
     masterSession.saveCheckpoint(replay.chapterId, replay)
     masterSession.markChapterProgress(replay.chapterId, 'in-progress', 0)
@@ -576,7 +585,7 @@ export default function App() {
     const fresh = createMvpMobileGame(undefined, 0, 1)
     saveGameLocally(fresh)
     setSaved(fresh)
-    setSession(createMobileSession(fresh))
+    setSession(trackedSession(fresh, webAnalytics, true, session?.getSnapshot().phase === 'finished'))
     masterSession.selectChapter('chapter-1')
     try { masterSession.saveCheckpoint('chapter-1', window.localStorage.getItem(GAME_SAVE_KEY)) } catch { /* The B18 session remains active if storage is unavailable. */ }
     masterSession.markChapterProgress('chapter-1', 'in-progress', 0)
@@ -602,12 +611,12 @@ export default function App() {
 
     if (chapterId === 'chapter-1') {
       if (saved && saved.phase !== 'finished') {
-        setSession(createMobileSession(saved))
+        setSession(trackedSession(saved, webAnalytics))
       } else {
         const fresh = createMvpMobileGame(undefined, 0, 1)
         saveGameLocally(fresh)
         setSaved(fresh)
-        setSession(createMobileSession(fresh))
+        setSession(trackedSession(fresh, webAnalytics, true))
       }
 
       if (isAutoShowRulesEnabled()) setChapterRulesTab(0)
@@ -626,6 +635,7 @@ export default function App() {
           startingCash: wallet.cash,
           initialDebt: wallet.debt,
         })
+        observeChapterStart(webAnalytics, freshRun)
         setCoffeeRun(freshRun)
         masterSession.saveCheckpoint('chapter-2', freshRun)
         masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
@@ -647,6 +657,7 @@ export default function App() {
         startingCash: wallet.cash,
         initialDebt: wallet.debt,
       })
+      observeChapterStart(webAnalytics, freshRun)
       setCampaignRun(freshRun)
       masterSession.saveCheckpoint(freshRun.chapterId, freshRun)
       masterSession.markChapterProgress(freshRun.chapterId, 'in-progress', 0)
@@ -805,8 +816,8 @@ export default function App() {
             onHelp={openHelp}
             saved={saved}
             saveNotice={saveNotice}
-            onRestore={s => { setSession(createMobileSession(s)); setScreen('game') }}
-            onStart={(seed, savings, term) => { setSession(createMobileSession(createMvpMobileGame(seed, savings, term))); setScreen('game') }}
+            onRestore={s => { setSession(trackedSession(s, webAnalytics)); setScreen('game') }}
+            onStart={(seed, savings, term) => { setSession(trackedSession(createMvpMobileGame(seed, savings, term), webAnalytics, true)); setScreen('game') }}
           />
         </MobileContainer>
       ) : (

@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __EXE_WEB_RELEASE__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'local'),
+    __EXE_WEB_PRODUCTION__: JSON.stringify(process.env.VERCEL_ENV === 'production'
+      && process.env.EXE_WEB_ANALYTICS_PRODUCTION_APPROVED === '1'
+      && /^[a-f0-9]{40}$/.test(process.env.VERCEL_GIT_COMMIT_SHA || '')),
+  },
   base: process.env.VITE_BASE_PATH || './',
   plugins: [react()],
   // Shared root components must use the Mobile renderer's React instance.

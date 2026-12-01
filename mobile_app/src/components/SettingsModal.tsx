@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
+import { webAnalytics } from '../analytics/runtime';
 import { sound } from '../utils/audio';
 import { GamifiedModal } from './GamifiedModal';
 import { isAutoShowRulesEnabled, setAutoShowRulesEnabled } from '../game/rules-settings';
@@ -65,6 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestart,
 }) => {
   const [autoRules, setAutoRules] = useState(() => isAutoShowRulesEnabled());
+  const analytics = useSyncExternalStore(webAnalytics.subscribe, webAnalytics.getSnapshot, webAnalytics.getSnapshot);
   const [confirmingRestart, setConfirmingRestart] = useState(false);
   const restartTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -157,6 +159,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           fontFamily: "'Fredoka', sans-serif",
         }}
       >
+        <button type="button" role="switch" aria-label="Thống kê gameplay ẩn danh"
+          aria-checked={analytics.consent === 'enabled'} disabled={!analytics.ready || !analytics.configured || !analytics.storageAvailable}
+          onClick={() => { void webAnalytics.setConsent(analytics.consent !== 'enabled').then(() => webAnalytics.flush()) }}
+          style={{ minHeight: 60, textAlign: 'left', padding: '12px 14px', borderRadius: 20, border: '1.5px solid #BBF7D0', background: '#F0FDF4', fontFamily: 'inherit', color: '#065F46', cursor: 'pointer' }}>
+          <strong>Thống kê gameplay ẩn danh · {analytics.consent === 'enabled' ? 'Bật' : 'Tắt'}</strong>
+          <span style={{ display: 'block', fontSize: 12, lineHeight: 1.5 }}>
+            {!analytics.configured ? 'Chưa cấu hình thống kê.' : !analytics.storageAvailable ? 'Trình duyệt không lưu được lựa chọn; thống kê đã tắt.' : 'Chỉ ghi nhận mở app và tiến độ chơi. Không gửi email, số tiền hoặc dữ liệu ván lưu. Có thể tắt bất cứ lúc nào.'}
+          </span>
+        </button>
         {/* 1. THẺ CÀI ĐẶT ÂM THANH (EMERALD MINT THEME) */}
         <div
           onClick={handleToggleSound}

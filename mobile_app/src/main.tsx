@@ -3,8 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import App from './App';
 import './index.css';
+import { startWebAnalytics } from './analytics/runtime';
 
 import { assetUrl } from './utils/assets';
+
+startWebAnalytics();
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
