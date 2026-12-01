@@ -18,10 +18,10 @@ status: draft
 | Screen | Hành động chính | Trạng thái/biên |
 | --- | --- | --- |
 | Campaign library | Chọn/tiếp tục chương, mở Pro | Loading, save lỗi, lock, Pro, hoàn thành |
-| Chapter intro/setup | Xem mục tiêu/rủi ro, nhập seed, bắt đầu/khôi phục | Seed rỗng sinh seed mới; seed lặp tái tạo cùng kịch bản |
-| Chapter run | Chọn quyết định kỳ, xem cash/P&L/risk | Không cho dispatch action trùng hoặc sai phase |
+| Chapter intro/setup | Xem mục tiêu/rủi ro, bắt đầu/khôi phục | Tự động random kịch bản ngầm mới; không hiển thị hay cho nhập seed |
+| Chapter run | Chọn quyết định kỳ, xem cash/P&L/risk | Không cho dispatch action trùng hoặc sai phase; ẩn seed và thông số % ẩn |
 | Round report | Đọc thay đổi và tiếp tục | Dữ liệu thiếu hiển thị “chưa đủ”, không tự bịa |
-| Chapter result | Xem thắng/thua, báo cáo, lưu bài học | Kết quả cuối không cộng hai lần khi reload |
+| Chapter result | Xem thắng/thua, báo cáo, chơi lượt mới | Kết quả cuối không cộng hai lần khi reload; chơi lượt mới sinh kịch bản ngầm khác |
 | Pro paywall | Xem quyền lợi và quay lại | Production không có nút kích hoạt mock |
 
 ## Engine hợp đồng tương tác

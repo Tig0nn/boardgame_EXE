@@ -1,6 +1,6 @@
 import type { ChapterId } from '../../../src/data/chapters.ts'
 import type { ChapterRunState } from '../../../src/game/chapter-runtime.ts'
-import { DEFAULT_CHALLENGE_SEEDS } from '../../../src/game/chapter-runtime.ts'
+import { generateGameSeed } from '../../../src/game/seed.ts'
 import { createChapter2Run, chooseChapter2, advanceChapter2 } from '../../../src/game/chapter2/index.ts'
 import { createChapter3Run, chooseChapter3, advanceChapter3 } from '../../../src/game/chapter3/index.ts'
 import { createChapter4Run, chooseChapter4, advanceChapter4 } from '../../../src/game/chapter4/index.ts'
@@ -10,12 +10,12 @@ export type PlayableChapterId = Exclude<ChapterId, 'chapter-1'>
 export type CampaignRunAction = { type: 'choose'; decisionId: string } | { type: 'continue' }
 
 export function createCampaignRun(chapterId: PlayableChapterId, seed = ''): ChapterRunState {
-  const challengeSeed = seed.trim() || DEFAULT_CHALLENGE_SEEDS[chapterId]
+  const internalSeed = seed.trim() || generateGameSeed()
   switch (chapterId) {
-    case 'chapter-2': return createChapter2Run(challengeSeed)
-    case 'chapter-3': return createChapter3Run(challengeSeed)
-    case 'chapter-4': return createChapter4Run(challengeSeed)
-    case 'chapter-5': return createChapter5Run(challengeSeed)
+    case 'chapter-2': return createChapter2Run(internalSeed)
+    case 'chapter-3': return createChapter3Run(internalSeed)
+    case 'chapter-4': return createChapter4Run(internalSeed)
+    case 'chapter-5': return createChapter5Run(internalSeed)
   }
 }
 

@@ -11,25 +11,25 @@ screens:
   - id: chapter-intro
     purpose: Giải thích mục tiêu, bối cảnh, rủi ro và cách chơi trước khi bắt đầu.
     entry_points: [campaign-library]
-    primary_actions: [start, resume, choose-seed]
-    states: [ready, invalid-seed, checkpoint-available, unavailable]
+    primary_actions: [start, resume]
+    states: [ready, checkpoint-available, unavailable]
     layout: [chapter-title, learning-goal, financial-rules, setup-controls]
     edge_cases: [invalid-checkpoint, missing-ruleset]
-    data_needs: [chapter-definition, seed, difficulty-profile]
+    data_needs: [chapter-definition, difficulty-profile]
   - id: chapter-run
-    purpose: Hiển thị quyết định kỳ và hậu quả tài chính từ engine.
+    purpose: Hiển thị quyết định kỳ và hậu quả tài chính từ engine (ẩn hoàn toàn seed và thông số % ẩn).
     entry_points: [chapter-intro, checkpoint-resume]
     primary_actions: [choose-decision, inspect-ledger, save-checkpoint]
     states: [decision, resolving, report, insolvent, completed]
-    layout: [round-progress, financial-hud, scenario, decision-options, ledger-link]
+    layout: [round-progress, financial-hud, scenario, ai-coach-pro, decision-options, ledger-link]
     edge_cases: [duplicate-action, stale-action, insufficient-cash, corrupted-save]
     data_needs: [chapter-state, action-options, current-financial-snapshot]
   - id: chapter-result
     purpose: Tóm tắt kết quả, kỹ năng và bước tiếp theo.
     entry_points: [chapter-run]
-    primary_actions: [return-to-library, replay-seed, export-report]
+    primary_actions: [return-to-library, play-new-run, export-report]
     states: [victory, incomplete, insolvency, report-error]
-    layout: [outcome, financial-summary, learning-feedback, next-action]
+    layout: [outcome, financial-summary, cashflow-chart-pro, ai-review-pro, learning-feedback, next-action]
     edge_cases: [duplicate-settlement, no-next-chapter, locked-next-chapter]
     data_needs: [final-snapshot, round-log, campaign-progress]
   - id: pro-paywall

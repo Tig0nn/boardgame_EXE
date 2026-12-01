@@ -14,7 +14,6 @@ import { restoreSavedGame } from '../../../src/game/saved-game'
 export function GameSetup({ onStart, onHelp, onRestore, saved, saveNotice }: { onStart: (seed: string, savings: number, term: Term) => void; onHelp: () => void;onRestore?:(game:GameState)=>void;saved?:GameState|null;saveNotice?:string }) {
   const [savings, setSavings] = useState(0)
   const [term, setTerm] = useState<Term>(3)
-  const [seed, setSeed] = useState('')
   const [error,setError]=useState('')
   const valid = Number.isSafeInteger(savings) && savings >= 0 && savings <= RULES.startingCapital
   const rates = savingsProfileForMode('experimental-b').rates
@@ -31,11 +30,7 @@ export function GameSetup({ onStart, onHelp, onRestore, saved, saveNotice }: { o
     {savings===RULES.startingCapital&&<p className="inline-note" role="status">Bạn bắt đầu với 0đ tiền mặt: chưa thể học hoặc mua tài sản. Khi cần trả tiền, rút sớm tiết kiệm mất lãi chưa nhận; vẫn có thể chọn cách này.</p>}
     <SavingsTerms name="initial-term" term={term} rates={rates} onChange={setTerm} />
     <div className="sheet-actions setup-start"><div className="setup-cash"><span>Tiền mặt khởi đầu</span><strong>{valid ? money(RULES.startingCapital - savings) : 'Số tiền không hợp lệ'}</strong></div>
-      <button className="button primary full-button" disabled={!valid} onClick={() => onStart(seed, savings, term)}>Bắt đầu hành trình <span aria-hidden="true">→</span></button></div>
-    <details><summary>Chơi lại cùng hành trình</summary><label htmlFor="mobile-seed">Mã hành trình</label>
-      <input id="mobile-seed" value={seed} placeholder="Để trống để khám phá ván mới" maxLength={128} onChange={e => setSeed(e.target.value)} />
-      <p>Giữ mã này để chơi lại cùng hành trình và lựa chọn ban đầu.</p>
-    </details>
+      <button className="button primary full-button" disabled={!valid} onClick={() => onStart('', savings, term)}>Bắt đầu hành trình <span aria-hidden="true">→</span></button></div>
     {onRestore&&<details><summary>Mở ván đã lưu</summary><label htmlFor="saved-game-file">Chọn tệp nhật ký đã xuất từ trò chơi (.json)</label><input id="saved-game-file" type="file" accept=".json,application/json" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>20_000_000)throw Error('Tệp quá lớn.');onRestore(restoreSavedGame(await file.text()))}catch(err){setError(err instanceof SyntaxError?'Không đọc được tệp JSON. Hãy chọn nhật ký đã xuất từ trò chơi.':err instanceof Error?localizeNarrative(err.message):'Không mở được ván.')}}}/>{error&&<p role="alert">{error}</p>}</details>}
   </Modal>
 }

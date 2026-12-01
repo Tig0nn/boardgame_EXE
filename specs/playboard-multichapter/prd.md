@@ -11,7 +11,7 @@ status: draft
 - Có thư viện năm chương; Free dùng được Chương 1–3, Pro dùng được Chương 4–5.
 - Chương 1 vẫn mở ván, lưu/khôi phục và kết thúc theo luật B18 hiện tại.
 - Chương 2–5 có engine thuần TypeScript, màn chơi bốn kỳ, kết quả và báo cáo tài chính.
-- Campaign lưu tier, trạng thái, challenge seed và checkpoint từng chương; lỗi/JSON hỏng không làm mất save B18 hợp lệ.
+- Campaign lưu tier, trạng thái và checkpoint từng chương; seed nội bộ thuộc state engine nhưng không hiển thị hay cho người chơi chỉnh sửa ở UI; lỗi/JSON hỏng không làm mất save B18 hợp lệ.
 - Bộ icon SVG đơn sắc thống nhất, có nhãn trợ năng khi icon truyền nghĩa.
 - Chỉ coi release thành công khi Vercel chạy đúng commit trên URL Mobile Preview.
 
@@ -28,8 +28,8 @@ status: draft
 
 ### P1
 
-- Challenge seed chọn sẵn theo từng chương và màn xem lại kết quả.
-- AI Companion mở rộng và báo cáo chi tiết được chặn theo entitlement; thông báo rõ khi backend/quyền AI chưa sẵn sàng.
+- Tự động random kịch bản ngầm mới mỗi khi bắt đầu hoặc chơi lại lượt mới (chống bắt bài); tuyệt đối không cho người chơi nhập, chọn hoặc sao chép seed ở UI.
+- AI Companion mở rộng (offline deterministic trước kỳ quyết định và tổng kết chiến lược cuối chương) và báo cáo chi tiết (kèm biểu đồ dòng tiền) được chặn theo entitlement; thông báo rõ quyền lợi Pro khi chưa mở khóa.
 - Thông tin campaign: chương đã hoàn tất, kỹ năng đã học, checkpoint gần nhất.
 
 ### Ngoài phạm vi hiện tại
@@ -40,7 +40,7 @@ status: draft
 
 ## Hành trình
 
-Entrance → bản đồ hiện tại → thư viện campaign → giới thiệu chương → setup/seed → bốn kỳ gameplay → tổng kết/kết quả → checkpoint và quay lại thư viện. Chương 4–5 từ Free mở paywall; dev/test có thể bật Pro mock; production không hiện nút bypass.
+Entrance → bản đồ hiện tại → thư viện campaign → giới thiệu chương → bắt đầu ván (tự random ngầm) → bốn kỳ gameplay → tổng kết/kết quả → checkpoint, chơi lượt mới (kịch bản ngầm mới) hoặc quay lại thư viện. Chương 4–5 từ Free mở paywall; dev/test có thể bật Pro mock; production không hiện nút bypass.
 
 ## Rủi ro và ràng buộc
 

@@ -8,16 +8,16 @@ status: draft
 
 ## Định vị
 
-Game giáo dục tài chính bằng tiếng Việt, đưa người chơi từ quản lý vốn cá nhân đến vận hành, phòng thủ và mở rộng doanh nghiệp. Mỗi chương là một tình huống có thể chơi lại bằng seed; thị trường và doanh nghiệp trong game là hư cấu.
+Game giáo dục tài chính bằng tiếng Việt, đưa người chơi từ quản lý vốn cá nhân đến vận hành, phòng thủ và mở rộng doanh nghiệp. Mỗi lượt chơi tự động sinh một kịch bản ngẫu nhiên ngầm mới; thị trường và doanh nghiệp trong game là hư cấu.
 
 ## Vòng lặp chính
 
-Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực → trải qua bốn kỳ quyết định → xem P&L/dòng tiền và phản hồi → lưu checkpoint → tiếp tục hoặc chơi lại bằng challenge seed.
+Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực → trải qua bốn kỳ quyết định → xem P&L/dòng tiền và phản hồi → lưu checkpoint → tiếp tục hoặc bắt đầu lượt mới với kịch bản tự random ngầm.
 
 ## Trụ cột luật chung
 
 - Lưu tiền theo số nguyên VND; hiển thị có dấu chấm phân nhóm.
-- RNG xác định theo seed, không chỉnh xác suất ngầm theo hiệu quả người chơi và không để lộ dữ liệu tương lai.
+- RNG nội bộ xác định theo seed phục vụ engine/QA, **tuyệt đối ẩn khỏi người chơi**; hệ thống tự động random kịch bản ngầm mới mỗi khi bắt đầu hoặc chơi lại (không cho phép nhập/chọn/sao chép seed ở UI, không hiển thị % nhu cầu/chi phí thô để chống bắt bài), không chỉnh xác suất ngầm theo hiệu quả người chơi và không để lộ dữ liệu tương lai.
 - Tình huống thị trường, mã tài sản và doanh nghiệp đều là dữ liệu giả lập; phản hồi giải thích trade-off, không hứa lợi nhuận.
 - Mỗi chương có vốn khởi đầu và mục tiêu riêng để cân bằng. Campaign giữ lịch sử hoàn thành, bài học và checkpoint, không chuyển nguyên số dư tiền sang chương kế tiếp.
 - Chương 1 giữ nguyên luật B18, bốn vòng và các save tương thích.
@@ -34,7 +34,7 @@ Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực
 
 ## Kỳ quyết định và tiến trình độ khó
 
-Chương 1 giữ bốn vòng hiện tại. Chương 2–5 có bốn kỳ quyết định. Độ khó tăng theo số biến tương tác: một danh mục cá nhân → unit economics → vận hành nhiều yếu tố → khủng hoảng đồng thời → vốn, sở hữu và tăng trưởng dài hạn. Challenge seed đóng băng kịch bản, RNG và ruleset để chơi lại cùng điều kiện.
+Chương 1 giữ bốn vòng hiện tại. Chương 2–5 có bốn kỳ quyết định. Độ khó tăng theo số biến tương tác: một danh mục cá nhân → unit economics → vận hành nhiều yếu tố → khủng hoảng đồng thời → vốn, sở hữu và tăng trưởng dài hạn. Mỗi lượt bắt đầu hoặc chơi lại đều tự động sinh kịch bản mới ngầm để mọi người chơi và mọi ván đều khác nhau; chế độ tái lập theo seed chỉ dùng cho engine/test tự động.
 
 ## Chương 2 — vòng lặp khởi nghiệp prototype
 

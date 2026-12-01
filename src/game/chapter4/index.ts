@@ -12,7 +12,7 @@ const SCENARIOS = [
 const OPTIONS = [
   { id: 'liquidity', title: 'Giữ thanh khoản', detail: 'Giảm mức tiếp xúc thị trường và giữ tiền cho nghĩa vụ.' },
   { id: 'hedge', title: 'Phòng vệ có chi phí', detail: 'Trả chi phí bảo vệ để giảm tác động cú sốc.' },
-  { id: 'recovery', title: 'Đặt cược hồi phục', detail: 'Tăng tiếp xúc và vay thêm; kết quả phụ thuộc diễn biến seed.' },
+  { id: 'recovery', title: 'Đặt cược hồi phục', detail: 'Tăng tiếp xúc và vay thêm; kết quả phụ thuộc nhịp hồi phục của thị trường.' },
 ]
 
 function scenario(seed: string, round: number): ChapterScenario {

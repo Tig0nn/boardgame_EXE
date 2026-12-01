@@ -1,5 +1,5 @@
 import { localizeNarrative } from '../../src/components/glossary'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import tilesData from './data/tiles.json'
 import { boardFor } from '../../src/data/board'
 import { goalProgress } from '../../src/game/selectors'
@@ -39,9 +39,9 @@ import { MockEntitlementAdapter } from '../../src/game/entitlements.ts'
 import { victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import type { GameState } from '../../src/game/types.ts'
-import { CampaignLibrary } from './components/CampaignLibrary'
-import { ChapterIntro } from './components/ChapterIntro'
-import { ChapterRunScreen } from './components/ChapterRunScreen'
+const CampaignLibrary = lazy(() => import('./components/CampaignLibrary').then(module => ({ default: module.CampaignLibrary })))
+const ChapterIntro = lazy(() => import('./components/ChapterIntro').then(module => ({ default: module.ChapterIntro })))
+const ChapterRunScreen = lazy(() => import('./components/ChapterRunScreen').then(module => ({ default: module.ChapterRunScreen })))
 import { createCampaignRun, isCampaignRunState, reduceCampaignRun, type PlayableChapterId } from './game/campaign-engines'
 
 // Coordinates are artwork metadata; category/order/labels come from the official C20 or B18 board.
@@ -378,9 +378,9 @@ export default function App() {
     refreshCampaign()
   }
 
-  const startCampaignChapter = (seed: string) => {
+  const startCampaignChapter = () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
-    const run = createCampaignRun(selectedChapterId as PlayableChapterId, seed)
+    const run = createCampaignRun(selectedChapterId as PlayableChapterId)
     setCampaignRun(run)
     masterSession.saveCheckpoint(run.chapterId, run)
     masterSession.markChapterProgress(run.chapterId, 'in-progress', 0)
@@ -410,7 +410,7 @@ export default function App() {
 
   const replayCampaignChapter = () => {
     if (!campaignRun) return
-    const replay = createCampaignRun(campaignRun.chapterId, campaignRun.seed)
+    const replay = createCampaignRun(campaignRun.chapterId)
     setCampaignRun(replay)
     masterSession.saveCheckpoint(replay.chapterId, replay)
     masterSession.markChapterProgress(replay.chapterId, 'in-progress', 0)
@@ -440,7 +440,7 @@ export default function App() {
   }
 
   const handleStartFreshGame = () => {
-    const fresh = createMvpMobileGame(String(Date.now()), 0, 1)
+    const fresh = createMvpMobileGame(undefined, 0, 1)
     saveGameLocally(fresh)
     setSaved(fresh)
     setSession(createMobileSession(fresh))
@@ -466,7 +466,7 @@ export default function App() {
     if (saved && saved.phase !== 'finished') {
       setSession(createMobileSession(saved))
     } else {
-      const fresh = createMvpMobileGame(String(Date.now()), 0, 1)
+      const fresh = createMvpMobileGame(undefined, 0, 1)
       saveGameLocally(fresh)
       setSaved(fresh)
       setSession(createMobileSession(fresh))
@@ -539,38 +539,45 @@ export default function App() {
         </MobileContainer>
       ) : screen === 'campaign' ? (
         <MobileContainer>
-          <CampaignLibrary
-            chapters={chapterViews}
-            tier={masterSession.getTier()}
-            developerTools={import.meta.env.DEV}
-            onBack={() => setScreen('map')}
-            onSelect={handleSelectChapter}
-            onActivatePro={activateProMock}
-          />
+          <Suspense fallback={null}>
+            <CampaignLibrary
+              chapters={chapterViews}
+              tier={masterSession.getTier()}
+              developerTools={import.meta.env.DEV}
+              onBack={() => setScreen('map')}
+              onSelect={handleSelectChapter}
+              onActivatePro={activateProMock}
+            />
+          </Suspense>
         </MobileContainer>
       ) : screen === 'chapter-intro' && selectedChapter ? (
         <MobileContainer>
-          <ChapterIntro
-            chapter={selectedChapter}
-            developerTools={import.meta.env.DEV}
-            hasCheckpoint={isCampaignRunState(masterSession.getCheckpoint(selectedChapter.id), selectedChapter.id as PlayableChapterId)}
-            onBack={() => setScreen('campaign')}
-            onStart={startCampaignChapter}
-            onResume={resumeCampaignChapter}
-          />
+          <Suspense fallback={null}>
+            <ChapterIntro
+              chapter={selectedChapter}
+              developerTools={import.meta.env.DEV}
+              hasCheckpoint={isCampaignRunState(masterSession.getCheckpoint(selectedChapter.id), selectedChapter.id as PlayableChapterId)}
+              onBack={() => setScreen('campaign')}
+              onStart={startCampaignChapter}
+              onResume={resumeCampaignChapter}
+            />
+          </Suspense>
         </MobileContainer>
       ) : screen === 'chapter-run' && campaignRun && selectedDefinition ? (
         <MobileContainer>
-          <ChapterRunScreen
-            chapter={selectedDefinition}
-            state={campaignRun}
-            detailedReports={masterSession.getEntitlements().canUseFeature('detailed-reports')}
-            onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
-            onContinue={() => handleCampaignAction({ type: 'continue' })}
-            onBack={() => setScreen('campaign')}
-            onReplay={replayCampaignChapter}
-            onOpenPro={() => setScreen('campaign')}
-          />
+          <Suspense fallback={null}>
+            <ChapterRunScreen
+              chapter={selectedDefinition}
+              state={campaignRun}
+              detailedReports={masterSession.getEntitlements().canUseFeature('detailed-reports')}
+              aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+              onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
+              onContinue={() => handleCampaignAction({ type: 'continue' })}
+              onBack={() => setScreen('campaign')}
+              onReplay={replayCampaignChapter}
+              onOpenPro={() => setScreen('campaign')}
+            />
+          </Suspense>
         </MobileContainer>
       ) : screen === 'setup' ? (
         <MobileContainer>

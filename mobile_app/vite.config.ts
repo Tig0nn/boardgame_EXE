@@ -7,6 +7,28 @@ export default defineConfig({
   plugins: [react()],
   // Shared root components must use the Mobile renderer's React instance.
   resolve: { dedupe: ['react', 'react-dom'] },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replaceAll('\\', '/')
+          if (normalized.includes('/node_modules/three/')) return 'vendor-three'
+          if (normalized.includes('/node_modules/@google/model-viewer/')) return 'vendor-model-viewer'
+          if (
+            normalized.includes('/node_modules/react/')
+            || normalized.includes('/node_modules/react-dom/')
+            || normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react'
+          }
+          if (normalized.includes('/node_modules/qrcode/') || normalized.includes('/node_modules/@vercel/analytics/')) {
+            return 'vendor-utils'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     port: 5174,
     host: true,

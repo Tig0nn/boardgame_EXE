@@ -4,7 +4,7 @@ import { commitChapterDecision, continueChapterRun, createChapterRun, cumulative
 const STARTING_CASH = 90_000_000
 const SCENARIOS = [
   ['Thử nhu cầu', 'Khách hàng phản hồi với mức giá và cách giới thiệu sản phẩm.'],
-  ['Chi phí đầu vào đổi nhịp', 'Giá nguyên liệu và sức mua thay đổi theo kịch bản của seed.'],
+  ['Chi phí đầu vào đổi nhịp', 'Giá nguyên liệu và sức mua biến động theo diễn biến thị trường trong kỳ.'],
   ['Đối thủ cạnh tranh', 'Lựa chọn giá bán ảnh hưởng đồng thời đến lượng khách và biên lãi.'],
   ['Kỳ chốt hòa vốn', 'Đánh giá mô hình có đủ dòng tiền để tiếp tục vận hành.'],
 ] as const

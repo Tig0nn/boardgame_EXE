@@ -23,6 +23,18 @@ export const Character3D: React.FC<Character3DProps> = ({
   const resetTimerRef = useRef<number | null>(null);
   const [isWaving, setIsWaving] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    void import('@google/model-viewer').then(() => {
+      const viewer = modelViewerRef.current as (HTMLElement & { loaded?: boolean }) | null;
+      if (!cancelled && viewer?.loaded) {
+        viewer.dataset.modelStatus = 'ready';
+        viewer.dataset.modelLoaded = 'true';
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   // Expose the real custom-element load result as DOM evidence. Browser DOM snapshots
   // do not necessarily expose model-viewer's JavaScript-only `loaded` getter.
   useEffect(() => {
