@@ -26,6 +26,18 @@ import './chapter2-coffee.css'
 
 const vnd = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
 const shortM = (value: number) => `${Math.round(value / 1_000_000).toLocaleString('vi-VN')}M`
+const fmtCompactM = (value: number) => {
+  const abs = Math.abs(value)
+  if (abs === 0) return '0đ'
+  if (abs < 1_000_000) return `${Math.round(abs / 1_000).toLocaleString('vi-VN')}k`
+  const m = abs / 1_000_000
+  const formatted = Number.isInteger(m) ? String(m) : m.toFixed(1).replace(/\.0$/, '').replace('.', ',')
+  return `${formatted}M`
+}
+const fmtSignedM = (value: number) => {
+  if (value === 0) return '0đ'
+  return `${value > 0 ? '+' : '−'}${fmtCompactM(value)}`
+}
 const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms))
 
 function tileIconName(kind: CoffeeTileKind): MonoIconName {
@@ -306,6 +318,19 @@ export function Chapter2CoffeeScreen({
             </p>
             <h2>{state.pendingEncounter.title}</h2>
             <p className="cf-modal-quote">{state.pendingEncounter.description}</p>
+            {state.pendingEncounter.facts && state.pendingEncounter.facts.length > 0 && (
+              <div className="cf-facts-bar" aria-label="Thông số tính nhanh trước quyết định">
+                {state.pendingEncounter.facts.map(fact => (
+                  <div
+                    key={fact.label}
+                    className={`cf-fact-chip ${fact.tone === 'positive' ? 'is-positive' : fact.tone === 'negative' ? 'is-negative' : ''}`}
+                  >
+                    <small>{fact.label}</small>
+                    <strong>{fact.value}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="cf-modal-choices">
               {state.pendingEncounter.choices.map(ch => {
                 const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'pay_tax'
@@ -321,6 +346,13 @@ export function Chapter2CoffeeScreen({
                   >
                     <strong>{ch.label}</strong>
                     <small>{ch.detail}</small>
+                    {ch.impactChips && ch.impactChips.length > 0 && (
+                      <span className="cf-impact-chips">
+                        {ch.impactChips.map(chip => (
+                          <span key={chip} className="cf-impact-chip">{chip}</span>
+                        ))}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -504,11 +536,101 @@ export function Chapter2CoffeeScreen({
                   </div>
                 </article>
 
+                {(state.pendingObligations ?? 0) > 0 && (
+                  <div className="cf-obligation-banner" role="status">
+                    <MonoIcon name="report" size={16} />
+                    <div>
+                      <strong>Nghĩa vụ hoãn trả qua Xuất Phát: −{vnd(state.pendingObligations ?? 0)}</strong>
+                      <span>Khoản thuế, hóa đơn hoặc thuê thiết bị hoãn trả sẽ tự động khấu trừ khi chốt tháng này.</span>
+                    </div>
+                  </div>
+                )}
+
+                {state.reports.length > 0 && (
+                  <article className="cf-card">
+                    <header>
+                      <strong>Tổng hợp các Tháng đã chốt</strong>
+                      <span className="cf-tag">{state.reports.length} tháng</span>
+                    </header>
+                    <div className="cf-summary-table-wrap">
+                      <table className="cf-summary-table">
+                        <thead>
+                          <tr>
+                            <th>Tháng</th>
+                            <th>Đã bán</th>
+                            <th>Doanh thu</th>
+                            <th>Lãi ròng</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {state.reports.map(r => (
+                            <tr key={r.month}>
+                              <td>
+                                T{r.month}
+                                {(r.obligationsPaid ?? 0) > 0 && (
+                                  <small className="cf-red">−{fmtCompactM(r.obligationsPaid)} hoãn</small>
+                                )}
+                              </td>
+                              <td>{r.cupsSold}/{r.demandCups}</td>
+                              <td className="cf-green">+{fmtCompactM(r.revenue)}</td>
+                              <td className={r.netProfit < 0 ? 'cf-red' : 'cf-green'}>
+                                {fmtSignedM(r.netProfit)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                )}
+
                 <article className="cf-card">
-                  <strong>Nhật ký gần đây</strong>
-                  <ul className="cf-feed-list">
-                    {state.feed.slice(0, 6).map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}
-                  </ul>
+                  <header>
+                    <strong>Sổ Ghi Chép Kế Toán</strong>
+                    <span className="cf-tag">{(state.ledger ?? []).length} bút toán</span>
+                  </header>
+                  {(state.ledger ?? []).length > 0 ? (
+                    <div className="cf-ledger-list">
+                      {(state.ledger ?? []).slice(0, 18).map(entry => (
+                        <details key={entry.seq} className="cf-ledger-item">
+                          <summary className="cf-ledger-summary">
+                            <span className="cf-ledger-summary__main">
+                              <small>#{entry.seq} · Tháng {entry.month} · {entry.tileName}</small>
+                              <strong>{entry.title} — {entry.decision}</strong>
+                            </span>
+                            <span className={`cf-ledger-delta ${entry.cashDelta > 0 ? 'cf-green' : entry.cashDelta < 0 ? 'cf-red' : ''}`}>
+                              {fmtSignedM(entry.cashDelta)}
+                            </span>
+                          </summary>
+                          <div className="cf-ledger-body">
+                            <div className="cf-ledger-grid">
+                              <div className="cf-ledger-kv">
+                                <span>Tiền trước</span>
+                                <strong>{vnd(entry.cashBefore)}</strong>
+                              </div>
+                              <div className="cf-ledger-kv">
+                                <span>Tiền sau</span>
+                                <strong>{vnd(entry.cashAfter)}</strong>
+                              </div>
+                              <div className="cf-ledger-kv">
+                                <span>Tiền mặt ròng</span>
+                                <strong>{vnd(entry.netCashAfter)}</strong>
+                              </div>
+                              <div className="cf-ledger-kv">
+                                <span>Nợ / Hoãn START</span>
+                                <strong>{fmtCompactM(entry.debtAfter)} / {fmtCompactM(entry.obligationAfter)}</strong>
+                              </div>
+                            </div>
+                            <p className="cf-ledger-note">{entry.note}</p>
+                          </div>
+                        </details>
+                      ))}
+                    </div>
+                  ) : (
+                    <ul className="cf-feed-list">
+                      {state.feed.slice(0, 6).map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}
+                    </ul>
+                  )}
                 </article>
               </div>
             )}
@@ -540,6 +662,12 @@ export function Chapter2CoffeeScreen({
               <div><dt>Định phí (Mặt bằng &amp; Nhân viên)</dt><dd>−{vnd(state.lastMonthReport.fixedCost)}</dd></div>
               <div><dt>Chi phí phục vụ &amp; bao bì</dt><dd>−{vnd(state.lastMonthReport.variableCost)}</dd></div>
               <div><dt>Lãi vay / Quỹ dự phòng</dt><dd>{vnd(state.lastMonthReport.savingsInterest - state.lastMonthReport.loanInterest)}</dd></div>
+              {(state.lastMonthReport.obligationsPaid ?? 0) > 0 && (
+                <div>
+                  <dt>Nghĩa vụ hoãn trả đã trừ</dt>
+                  <dd className="cf-red">−{vnd(state.lastMonthReport.obligationsPaid)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Lãi / Lỗ ròng tháng</dt>
                 <dd className={state.lastMonthReport.netProfit < 0 ? 'cf-red' : 'cf-green'}>

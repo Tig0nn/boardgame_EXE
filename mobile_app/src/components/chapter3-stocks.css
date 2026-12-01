@@ -528,3 +528,206 @@
 .st-sheet-card .chapter-run__coach--positive { border-color: #6ee7b7; }
 .st-sheet-card .chapter-run__coach-teaser { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 11px 13px; border: 1px solid rgba(251, 191, 36, 0.5); border-radius: 14px; background: rgba(251, 191, 36, 0.16); font-size: 12px; color: #fef3c7; }
 .st-sheet-card .chapter-run__coach-teaser button { border: 0; padding: 0; background: none; color: #fde047; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+.st-facts-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.st-fact-chip {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.34);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  display: grid;
+  gap: 2px;
+}
+
+.st-fact-chip small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #cbd5e1;
+  line-height: 1.25;
+}
+
+.st-fact-chip strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.st-fact-chip.is-positive strong { color: #6ee7b7; }
+.st-fact-chip.is-negative strong { color: #fda4af; }
+
+.st-impact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.st-impact-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.44);
+  border: 1px solid rgba(191, 219, 254, 0.32);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e0f2fe;
+}
+
+.st-obligation-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(217, 119, 6, 0.22);
+  color: #fef3c7;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.st-obligation-banner strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12.5px;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-summary-table-wrap {
+  overflow-x: auto;
+  margin-top: 4px;
+}
+
+.st-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-summary-table th,
+.st-summary-table td {
+  padding: 6px 5px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.st-summary-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  border-bottom-color: rgba(148, 163, 184, 0.34);
+}
+
+.st-summary-table th:not(:first-child),
+.st-summary-table td:not(:first-child) {
+  text-align: right;
+}
+
+.st-summary-table td small {
+  display: block;
+  font-size: 10px;
+}
+
+.st-ledger-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.st-ledger-item {
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+}
+
+.st-ledger-item[open] {
+  border-color: rgba(147, 197, 253, 0.5);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.st-ledger-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+
+.st-ledger-summary::-webkit-details-marker {
+  display: none;
+}
+
+.st-ledger-summary__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.st-ledger-summary__main small {
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.st-ledger-summary__main strong {
+  font-size: 12px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-ledger-delta {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fef08a;
+}
+
+.st-ledger-body {
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  display: grid;
+  gap: 7px;
+}
+
+.st-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.st-ledger-kv {
+  display: grid;
+  gap: 1px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.st-ledger-kv strong {
+  font-size: 11.5px;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-ledger-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #dbeafe;
+}

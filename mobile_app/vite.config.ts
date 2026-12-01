@@ -30,6 +30,8 @@ export default defineConfig({
           if (normalized.includes('/node_modules/qrcode/') || normalized.includes('/node_modules/@vercel/analytics/')) {
             return 'vendor-utils'
           }
+          if (normalized.includes('/src/game/chapter2-coffee/')) return 'chapter2-engine'
+          if (normalized.includes('/src/game/chapter3-stocks/')) return 'chapter3-engine'
           return undefined
         },
       },

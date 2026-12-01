@@ -139,3 +139,107 @@ test('100-seed 6-month Coffee Shop simulation rewards active stock/upgrade play 
   assert.ok(activeWins >= 50, `Expected active play to win >= 50/100 seeds, got ${activeWins}/100`)
   assert.ok(activeWins > passiveWins, `Expected active play (${activeWins}) to outperform passive neglect (${passiveWins})`)
 })
+
+test('all Chapter 2 encounter kinds provide pre-decision facts, >=2 choices with impactChips, and balanced ledger', () => {
+  const seenKinds = new Set<string>()
+  const pickZeroOblChoice = (s: ReturnType<typeof createCoffeeRun>) => {
+    const enc = s.pendingEncounter!
+    const safe = enc.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash && c.id !== 'accept_group' && c.id !== 'small_group')
+    return safe?.id ?? enc.choices[enc.choices.length - 1]!.id
+  }
+
+  for (let i = 0; i < 24; i++) {
+    let s = reduceCoffeeRun(createCoffeeRun(`ch2-cov-${i}`, { startingCash: 90_000_000 }), {
+      type: 'select_model',
+      modelId: COFFEE_MODELS[i % COFFEE_MODELS.length]!.id,
+    })
+    let guard = 0
+    while (s.phase !== 'month_report' && s.phase !== 'finished' && guard < 40) {
+      guard += 1
+      if (s.phase === 'rolling') {
+        s = reduceCoffeeRun(s, { type: 'roll_dice' })
+      } else if (s.phase === 'encounter' && s.pendingEncounter) {
+        const enc = s.pendingEncounter
+        seenKinds.add(enc.kind)
+        assert.ok((enc.facts?.length ?? 0) >= 2, `Missing facts on Ch2 encounter ${enc.kind}: ${enc.title}`)
+        assert.ok(enc.choices.length >= 2, `Expected >=2 choices on Ch2 encounter ${enc.kind}: ${enc.title}`)
+        for (const ch of enc.choices) {
+          assert.ok((ch.impactChips?.length ?? 0) >= 1, `Missing impactChips on choice ${ch.id} in ${enc.title}`)
+        }
+        s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: pickZeroOblChoice(s) })
+      } else {
+        break
+      }
+    }
+
+    assert.ok(s.ledger.length >= 3, 'Expected ledger entries to accumulate across a lap')
+    for (let idx = 0; idx < s.ledger.length; idx++) {
+      const entry = s.ledger[idx]!
+      assert.equal(entry.seq, s.ledger.length - idx, 'Ledger seq should decrement monotonically from newest')
+      assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter, `Cash invariant mismatch at seq #${entry.seq}`)
+    }
+  }
+
+  for (const requiredKind of ['supply', 'upgrade', 'marketing', 'staff', 'bank', 'trend', 'tax', 'event']) {
+    assert.ok(seenKinds.has(requiredKind), `Expected coverage of Ch2 tile kind '${requiredKind}', saw: ${[...seenKinds].join(', ')}`)
+  }
+})
+
+test('Ch2 deferred START obligations accumulate, deduct on month_report, reset to 0, and log ledger', () => {
+  let targetState: ReturnType<typeof createCoffeeRun> | null = null
+  for (let i = 0; i < 60 && !targetState; i++) {
+    let s = reduceCoffeeRun(createCoffeeRun(`ch2-obl-${i}`, { startingCash: 80_000_000 }), {
+      type: 'select_model',
+      modelId: 'alley',
+    })
+    let guard = 0
+    while (s.phase !== 'month_report' && s.phase !== 'finished' && guard < 30) {
+      guard += 1
+      if (s.phase === 'rolling') {
+        s = reduceCoffeeRun(s, { type: 'roll_dice' })
+      } else if (s.phase === 'encounter' && s.pendingEncounter) {
+        if (s.pendingEncounter.choices.some(c => c.id === 'tax_split')) {
+          targetState = s
+          break
+        }
+        const safe = s.pendingEncounter.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash && c.id !== 'accept_group' && c.id !== 'small_group')
+          ?? s.pendingEncounter.choices[s.pendingEncounter.choices.length - 1]!
+        s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: safe.id })
+      } else {
+        break
+      }
+    }
+  }
+
+  assert.ok(targetState, 'Expected a deterministic seed to land on tax_split tile')
+  const cashBeforeSplit = targetState.cash
+  let s = reduceCoffeeRun(targetState, { type: 'resolve_encounter', choiceId: 'tax_split' })
+  assert.equal(s.cash, cashBeforeSplit - 1_500_000)
+  assert.equal(s.pendingObligations, 2_500_000)
+  assert.equal(s.ledger[0]?.obligationAfter, 2_500_000)
+
+  let guard = 0
+  while (s.phase !== 'month_report' && s.phase !== 'finished' && guard < 40) {
+    guard += 1
+    if (s.phase === 'rolling') {
+      s = reduceCoffeeRun(s, { type: 'roll_dice' })
+    } else if (s.phase === 'encounter' && s.pendingEncounter) {
+      const safe = s.pendingEncounter.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash && c.id !== 'accept_group' && c.id !== 'small_group')
+        ?? s.pendingEncounter.choices[s.pendingEncounter.choices.length - 1]!
+      s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: safe.id })
+    } else {
+      break
+    }
+  }
+
+  assert.equal(s.phase, 'month_report')
+  assert.equal(s.pendingObligations, 0)
+  assert.equal(s.lastMonthReport?.obligationsPaid, 2_500_000)
+  assert.equal(s.ledger[0]?.kind, 'month_close')
+  assert.equal(s.ledger[0]?.obligationAfter, 0)
+  for (let idx = 0; idx < s.ledger.length; idx++) {
+    const entry = s.ledger[idx]!
+    assert.equal(entry.seq, s.ledger.length - idx)
+    assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter)
+  }
+})

@@ -30,12 +30,20 @@ export interface CoffeeSeason {
   demandMultiplier: number
 }
 
+export interface EncounterFact {
+  label: string
+  value: string
+  tone?: 'neutral' | 'positive' | 'negative'
+}
+
 export interface CoffeeEncounterChoice {
   id: string
   label: string
   detail: string
   cost?: number
   gain?: number
+  obligation?: number
+  impactChips?: string[]
 }
 
 export interface CoffeeEncounter {
@@ -44,7 +52,24 @@ export interface CoffeeEncounter {
   kind: CoffeeTileKind
   title: string
   description: string
+  facts?: EncounterFact[]
   choices: readonly CoffeeEncounterChoice[]
+}
+
+export interface CoffeeLedgerEntry {
+  seq: number
+  month: number
+  tileName: string
+  kind: 'setup' | 'encounter' | 'shop' | 'bank' | 'month_close'
+  title: string
+  decision: string
+  cashBefore: number
+  cashAfter: number
+  cashDelta: number
+  debtAfter: number
+  netCashAfter: number
+  obligationAfter: number
+  note: string
 }
 
 export interface MonthlyPnlReport {
@@ -58,6 +83,7 @@ export interface MonthlyPnlReport {
   variableCost: number
   loanInterest: number
   savingsInterest: number
+  obligationsPaid: number
   netProfit: number
   cashAfter: number
   ratingAfter: number
@@ -81,6 +107,7 @@ export interface CoffeeRunState {
   cash: number
   savings: number
   debt: number
+  pendingObligations: number
   modelId: CoffeeModelId | null
   modelName: string
   baseDemandCups: number
@@ -97,6 +124,7 @@ export interface CoffeeRunState {
   lastMonthReport: MonthlyPnlReport | null
   reports: MonthlyPnlReport[]
   feed: string[]
+  ledger: CoffeeLedgerEntry[]
   outcome: 'won' | 'failed' | 'bankrupt' | null
   stars: 0 | 1 | 2 | 3
   rankTitle: string

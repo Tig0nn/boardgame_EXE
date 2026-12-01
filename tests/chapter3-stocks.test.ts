@@ -325,3 +325,110 @@ test('100-seed 6-round simulation verifies invariants and disciplined diversifie
     `Disciplined avg NW (${Math.round(disciplinedTotalNw / 100)}) should strongly beat trap avg NW (${Math.round(trapTotalNw / 100)})`,
   )
 })
+
+test('all Chapter 3 encounter kinds provide pre-decision facts, >=2 choices with impactChips, and balanced ledger', () => {
+  const seenKinds = new Set<string>()
+
+  for (let i = 0; i < 32; i++) {
+    let s = createStocksRun(`ch3-cov-${i}`, { startingCash: 120_000_000, initialDebt: 0 })
+    if (i % 2 === 0) {
+      s = reduceStocksRun(s, { type: 'buy_asset', ticker: 'VNB', amountVnd: 20_000_000, feeFree: true })
+    }
+    for (let r = 1; r <= 2; r++) {
+      let guard = 0
+      while (s.phase !== 'round_report' && s.phase !== 'finished' && guard < 40) {
+        guard += 1
+        if (s.phase === 'rolling') {
+          s = reduceStocksRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          const enc = s.pendingEncounter
+          seenKinds.add(enc.kind)
+          assert.ok((enc.facts?.length ?? 0) >= 2, `Missing facts on Ch3 encounter ${enc.kind}: ${enc.title}`)
+          assert.ok(enc.choices.length >= 2, `Expected >=2 choices on Ch3 encounter ${enc.kind}: ${enc.title}`)
+          for (const ch of enc.choices) {
+            assert.ok((ch.impactChips?.length ?? 0) >= 1, `Missing impactChips on choice ${ch.id} in ${enc.title}`)
+          }
+          const safe = enc.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash) ?? enc.choices[enc.choices.length - 1]!
+          s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: safe.id })
+        } else {
+          break
+        }
+      }
+      if (s.phase === 'round_report') {
+        s = reduceStocksRun(s, { type: 'continue_round' })
+      }
+    }
+
+    assert.ok(s.ledger.length >= 4, 'Expected ledger entries across 2 rounds')
+    for (let idx = 0; idx < s.ledger.length; idx++) {
+      const entry = s.ledger[idx]!
+      assert.equal(entry.seq, s.ledger.length - idx, 'Ledger seq should decrement monotonically from newest')
+      assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter, `Cash invariant mismatch at seq #${entry.seq}`)
+    }
+  }
+
+  for (const requiredKind of ['stock', 'ipo', 'gold', 'bank', 'report', 'news', 'exchange', 'event']) {
+    assert.ok(seenKinds.has(requiredKind), `Expected coverage of Ch3 tile kind '${requiredKind}', saw: ${[...seenKinds].join(', ')}`)
+  }
+})
+
+test('Ch3 deferred START obligations (ev_fee_defer) accumulate, deduct on round_report, reset to 0, and log ledger', () => {
+  let foundState: StocksRunState | null = null
+  for (let i = 0; i < 80 && !foundState; i++) {
+    let s = createStocksRun(`ch3-obl-${i}`, { startingCash: 100_000_000, initialDebt: 0 })
+    for (let r = 1; r <= 2 && !foundState; r++) {
+      let guard = 0
+      while (s.phase !== 'round_report' && s.phase !== 'finished' && guard < 40) {
+        guard += 1
+        if (s.phase === 'rolling') {
+          s = reduceStocksRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          if (s.pendingEncounter.choices.some(c => c.id === 'ev_fee_defer')) {
+            foundState = s
+            break
+          }
+          const safe = s.pendingEncounter.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash)
+            ?? s.pendingEncounter.choices[s.pendingEncounter.choices.length - 1]!
+          s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: safe.id })
+        } else {
+          break
+        }
+      }
+      if (!foundState && s.phase === 'round_report') {
+        s = reduceStocksRun(s, { type: 'continue_round' })
+      }
+    }
+  }
+
+  assert.ok(foundState, 'Expected a deterministic seed to land on ev_fee_defer encounter')
+  const cashBeforeDefer = foundState.cash
+  let s = reduceStocksRun(foundState, { type: 'resolve_encounter', choiceId: 'ev_fee_defer' })
+  assert.equal(s.cash, cashBeforeDefer)
+  assert.equal(s.pendingObligations, 3_600_000)
+  assert.equal(s.ledger[0]?.obligationAfter, 3_600_000)
+
+  let guard = 0
+  while (s.phase !== 'round_report' && s.phase !== 'finished' && guard < 40) {
+    guard += 1
+    if (s.phase === 'rolling') {
+      s = reduceStocksRun(s, { type: 'roll_dice' })
+    } else if (s.phase === 'encounter' && s.pendingEncounter) {
+      const safe = s.pendingEncounter.choices.find(c => !c.obligation && (c.cost ?? 0) <= s.cash)
+        ?? s.pendingEncounter.choices[s.pendingEncounter.choices.length - 1]!
+      s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: safe.id })
+    } else {
+      break
+    }
+  }
+
+  assert.equal(s.phase, 'round_report')
+  assert.equal(s.pendingObligations, 0)
+  assert.equal(s.lastRoundReport?.obligationsPaid, 3_600_000)
+  assert.equal(s.ledger[0]?.kind, 'round_close')
+  assert.equal(s.ledger[0]?.obligationAfter, 0)
+  for (let idx = 0; idx < s.ledger.length; idx++) {
+    const entry = s.ledger[idx]!
+    assert.equal(entry.seq, s.ledger.length - idx)
+    assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter)
+  }
+})

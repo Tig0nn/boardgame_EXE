@@ -42,11 +42,20 @@ export interface StockRoundScript {
   returnsPct: Record<StockTicker, number>
 }
 
+export interface StockEncounterFact {
+  label: string
+  value: string
+  tone?: 'neutral' | 'positive' | 'negative'
+}
+
 export interface StockEncounterChoice {
   id: string
   label: string
   detail: string
   cost?: number
+  gain?: number
+  obligation?: number
+  impactChips?: string[]
 }
 
 export interface StockEncounter {
@@ -56,7 +65,24 @@ export interface StockEncounter {
   ticker?: StockTicker
   title: string
   description: string
+  facts?: StockEncounterFact[]
   choices: readonly StockEncounterChoice[]
+}
+
+export interface StocksLedgerEntry {
+  seq: number
+  round: number
+  tileName: string
+  kind: 'encounter' | 'trade' | 'order' | 'bank' | 'round_close'
+  title: string
+  decision: string
+  cashBefore: number
+  cashAfter: number
+  cashDelta: number
+  debtAfter: number
+  netWorthAfter: number
+  obligationAfter: number
+  note: string
 }
 
 export interface RoundMarketReport {
@@ -66,6 +92,7 @@ export interface RoundMarketReport {
   fearGreed: number
   dividendIncome: number
   savingsInterest: number
+  obligationsPaid: number
   triggeredOrders: string[]
   netWorthAfter: number
   holdingsCount: number
@@ -88,6 +115,7 @@ export interface StocksRunState {
   cash: number
   savings: number
   debt: number
+  pendingObligations: number
   vnxIndex: number
   fearGreed: number
   vnxHistory: number[]
@@ -101,6 +129,7 @@ export interface StocksRunState {
   lastRoundReport: RoundMarketReport | null
   reports: RoundMarketReport[]
   feed: string[]
+  ledger: StocksLedgerEntry[]
   outcome: 'won' | 'failed' | 'bankrupt' | null
   stars: 0 | 1 | 2 | 3
   rankTitle: string

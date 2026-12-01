@@ -28,6 +28,18 @@ import './chapter3-stocks.css'
 
 const vnd = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
 const shortM = (value: number) => `${Math.round(value / 1_000_000).toLocaleString('vi-VN')}M`
+const fmtCompactM = (value: number) => {
+  const abs = Math.abs(value)
+  if (abs === 0) return '0đ'
+  if (abs < 1_000_000) return `${Math.round(abs / 1_000).toLocaleString('vi-VN')}k`
+  const m = abs / 1_000_000
+  const formatted = Number.isInteger(m) ? String(m) : m.toFixed(1).replace(/\.0$/, '').replace('.', ',')
+  return `${formatted}M`
+}
+const fmtSignedM = (value: number) => {
+  if (value === 0) return '0đ'
+  return `${value > 0 ? '+' : '−'}${fmtCompactM(value)}`
+}
 const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms))
 
 function tileIconName(kind: StockTileKind): MonoIconName {
@@ -271,6 +283,19 @@ export function Chapter3StocksScreen({
             </p>
             <h2>{state.pendingEncounter.title}</h2>
             <p className="st-modal-quote">{state.pendingEncounter.description}</p>
+            {state.pendingEncounter.facts && state.pendingEncounter.facts.length > 0 && (
+              <div className="st-facts-bar" aria-label="Thông số tính nhanh trước quyết định">
+                {state.pendingEncounter.facts.map(fact => (
+                  <div
+                    key={fact.label}
+                    className={`st-fact-chip ${fact.tone === 'positive' ? 'is-positive' : fact.tone === 'negative' ? 'is-negative' : ''}`}
+                  >
+                    <small>{fact.label}</small>
+                    <strong>{fact.value}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="st-modal-choices">
               {state.pendingEncounter.choices.map(ch => {
                 const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'ev_fee'
@@ -284,6 +309,13 @@ export function Chapter3StocksScreen({
                   >
                     <strong>{ch.label}</strong>
                     <small>{ch.detail}</small>
+                    {ch.impactChips && ch.impactChips.length > 0 && (
+                      <span className="st-impact-chips">
+                        {ch.impactChips.map(chip => (
+                          <span key={chip} className="st-impact-chip">{chip}</span>
+                        ))}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -543,6 +575,16 @@ export function Chapter3StocksScreen({
                   </div>
                 </article>
 
+                {(state.pendingObligations ?? 0) > 0 && (
+                  <div className="st-obligation-banner" role="status">
+                    <MonoIcon name="report" size={16} />
+                    <div>
+                      <strong>Nghĩa vụ hoãn trả qua Xuất Phát: −{vnd(state.pendingObligations ?? 0)}</strong>
+                      <span>Khoản phí kiểm toán / phụ phí hoãn trả sẽ tự động khấu trừ khi chốt kỳ tại ô Xuất Phát.</span>
+                    </div>
+                  </div>
+                )}
+
                 {state.clues.length > 0 && (
                   <article className="st-card">
                     <strong>Cảnh báo đã thu thập</strong>
@@ -552,11 +594,89 @@ export function Chapter3StocksScreen({
                   </article>
                 )}
 
+                {state.reports.length > 0 && (
+                  <article className="st-card">
+                    <header>
+                      <strong>Tổng hợp các Kỳ đã chốt</strong>
+                      <span className="st-tag">{state.reports.length} kỳ</span>
+                    </header>
+                    <div className="st-summary-table-wrap">
+                      <table className="st-summary-table">
+                        <thead>
+                          <tr>
+                            <th>Kỳ</th>
+                            <th>VNX / F&amp;G</th>
+                            <th>Cổ tức+Lãi</th>
+                            <th>TS Ròng</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {state.reports.map(r => (
+                            <tr key={r.round}>
+                              <td>
+                                K{r.round}
+                                {(r.obligationsPaid ?? 0) > 0 && (
+                                  <small className="st-red">−{fmtCompactM(r.obligationsPaid)} hoãn</small>
+                                )}
+                              </td>
+                              <td>{r.vnxIndex} / {r.fearGreed}</td>
+                              <td className="st-green">+{fmtCompactM(r.dividendIncome + r.savingsInterest)}</td>
+                              <td>{fmtCompactM(r.netWorthAfter)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                )}
+
                 <article className="st-card">
-                  <strong>Nhật ký giao dịch</strong>
-                  <ul className="st-feed-list">
-                    {state.feed.slice(0, 6).map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}
-                  </ul>
+                  <header>
+                    <strong>Sổ Ghi Chép Kế Toán</strong>
+                    <span className="st-tag">{(state.ledger ?? []).length} bút toán</span>
+                  </header>
+                  {(state.ledger ?? []).length > 0 ? (
+                    <div className="st-ledger-list">
+                      {(state.ledger ?? []).slice(0, 18).map(entry => (
+                        <details key={entry.seq} className="st-ledger-item">
+                          <summary className="st-ledger-summary">
+                            <span className="st-ledger-summary__main">
+                              <small>#{entry.seq} · Kỳ {entry.round} · {entry.tileName}</small>
+                              <strong>{entry.title} — {entry.decision}</strong>
+                            </span>
+                            <span className={`st-ledger-delta ${entry.cashDelta > 0 ? 'st-green' : entry.cashDelta < 0 ? 'st-red' : ''}`}>
+                              {fmtSignedM(entry.cashDelta)}
+                            </span>
+                          </summary>
+                          <div className="st-ledger-body">
+                            <div className="st-ledger-grid">
+                              <div className="st-ledger-kv">
+                                <span>Tiền trước</span>
+                                <strong>{vnd(entry.cashBefore)}</strong>
+                              </div>
+                              <div className="st-ledger-kv">
+                                <span>Tiền sau</span>
+                                <strong>{vnd(entry.cashAfter)}</strong>
+                              </div>
+                              <div className="st-ledger-kv">
+                                <span>TS Ròng sau lệnh</span>
+                                <strong>{vnd(entry.netWorthAfter)}</strong>
+                              </div>
+                              <div className="st-ledger-kv">
+                                <span>Nợ / Hoãn START</span>
+                                <strong>{fmtCompactM(entry.debtAfter)} / {fmtCompactM(entry.obligationAfter)}</strong>
+                              </div>
+                            </div>
+                            <p className="st-ledger-note">{entry.note}</p>
+                          </div>
+                        </details>
+                      ))}
+                    </div>
+                  ) : (
+                    <ul className="st-feed-list">
+                      {state.feed.slice(0, 6).map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}
+                    </ul>
+                  )}
                 </article>
               </div>
             )}
@@ -576,6 +696,12 @@ export function Chapter3StocksScreen({
             <dl className="st-report-dl">
               <div><dt>Chỉ số VNX / Tâm lý F&amp;G</dt><dd>{state.lastRoundReport.vnxIndex} · F&amp;G {state.lastRoundReport.fearGreed}</dd></div>
               <div><dt>Cổ tức tiền mặt &amp; Lãi quỹ</dt><dd className="st-green">+{vnd(state.lastRoundReport.dividendIncome + state.lastRoundReport.savingsInterest)}</dd></div>
+              {(state.lastRoundReport.obligationsPaid ?? 0) > 0 && (
+                <div>
+                  <dt>Nghĩa vụ hoãn trả đã trừ</dt>
+                  <dd className="st-red">−{vnd(state.lastRoundReport.obligationsPaid)}</dd>
+                </div>
+              )}
               <div><dt>Số mã đang nắm giữ</dt><dd>{state.lastRoundReport.holdingsCount} mã (mục tiêu ≥ 3)</dd></div>
               <div><dt>Tài sản ròng sau kỳ</dt><dd>{vnd(state.lastRoundReport.netWorthAfter)}</dd></div>
             </dl>
