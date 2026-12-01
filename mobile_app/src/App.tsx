@@ -1,5 +1,5 @@
 import { localizeNarrative } from '../../src/components/glossary'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import tilesData from './data/tiles.json'
 import { boardFor } from '../../src/data/board'
 import { goalProgress } from '../../src/game/selectors'
@@ -32,6 +32,17 @@ import { SettingsModal } from './components/SettingsModal'
 import { hasSeenTutorial } from './game/onboarding'
 import { MapScreen } from './components/MapScreen'
 import type { MapNodeConfig } from './game/map-progress'
+import { CHAPTERS } from '../../src/data/chapters.ts'
+import type { ChapterId } from '../../src/data/chapters.ts'
+import { MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
+import { MockEntitlementAdapter } from '../../src/game/entitlements.ts'
+import { victory } from '../../src/game/selectors.ts'
+import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
+import type { GameState } from '../../src/game/types.ts'
+import { CampaignLibrary } from './components/CampaignLibrary'
+import { ChapterIntro } from './components/ChapterIntro'
+import { ChapterRunScreen } from './components/ChapterRunScreen'
+import { createCampaignRun, isCampaignRunState, reduceCampaignRun, type PlayableChapterId } from './game/campaign-engines'
 
 // Coordinates are artwork metadata; category/order/labels come from the official C20 or B18 board.
 const coordinatesFor = (board: ReturnType<typeof boardFor>) => {
@@ -41,12 +52,13 @@ const coordinatesFor = (board: ReturnType<typeof boardFor>) => {
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 type Session = ReturnType<typeof createMobileSession>
 
-export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false }: {
+export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint }: {
   session: Session;
   onRestart: () => void;
   onHome?: () => void;
   onHelp?: () => void;
   helpOpen?: boolean;
+  onCheckpoint?: (game: ReturnType<Session['getSnapshot']>) => void;
 }) {
   // React subscribes to immutable engine snapshots: https://react.dev/reference/react/useSyncExternalStore
   const game = useSyncExternalStore(session.subscribe, session.getSnapshot)
@@ -79,10 +91,12 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
     const timer = window.setTimeout(() => {
       if (!saveGameLocally(game)) {
         setNotice('Không lưu tự động được trên trình duyệt này. Hãy xuất nhật ký trong Ví để giữ ván. Khi đóng hoặc tải lại trang, các lượt chưa lưu có thể mất.')
+      } else {
+        onCheckpoint?.(game)
       }
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [game])
+  }, [game, onCheckpoint])
 
   useEffect(() => {
     const unlock = () => { sound.unlockAudio(); if (!sound.isMuted) sound.startBgm() }
@@ -319,19 +333,96 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   )
 }
 
+function createMasterSession() {
+  try { return new MasterSessionManager(window.localStorage) }
+  catch { return new MasterSessionManager() }
+}
+
 export default function App() {
-  const [screen, setScreen] = useState<'entrance' | 'map' | 'game' | 'setup'>('entrance')
+  const [screen, setScreen] = useState<'entrance' | 'map' | 'game' | 'setup' | 'campaign' | 'chapter-intro' | 'chapter-run'>('entrance')
   const [session, setSession] = useState<Session | null>(null)
   const [saved, setSaved] = useState(() => loadGameLocally())
+  const [masterSession] = useState(createMasterSession)
+  const [selectedChapterId, setSelectedChapterId] = useState<ChapterId | null>(null)
+  const [campaignRun, setCampaignRun] = useState<ChapterRunState | null>(null)
+  const [, setCampaignRevision] = useState(0)
   const [saveNotice, setSaveNotice] = useState('')
   const [muted, setMuted] = useState(() => sound.isMuted)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mapOverlay, setMapOverlay] = useState<'portfolio' | 'rules' | null>(null)
 
   useEffect(() => { preloadGameAssets() }, [])
+  useEffect(() => {
+    let legacySave: string | null = null
+    try { if (saved) legacySave = window.localStorage.getItem(GAME_SAVE_KEY) } catch { /* Continue in memory if storage is blocked. */ }
+    migrateLegacyChapterOneSave(masterSession, legacySave)
+  }, [masterSession, saved])
 
-  // Chương 1 (Node 1) là chương duy nhất mở khóa, gồm 4 vòng chơi (Laps 1-4).
-  // Các vòng chơi thuộc tiến trình nội bộ của Chương 1, không nhảy node hay mở khóa Chương 2-5.
+  const refreshCampaign = () => setCampaignRevision(revision => revision + 1)
+
+  const handleChapter1Checkpoint = useCallback((game: GameState) => {
+    try {
+      const checkpoint = window.localStorage.getItem(GAME_SAVE_KEY)
+      if (checkpoint) masterSession.saveCheckpoint('chapter-1', checkpoint)
+    } catch { /* The current run remains playable without durable storage. */ }
+    const completed = game.phase === 'finished' && victory(game).won
+    masterSession.markChapterProgress('chapter-1', completed ? 'completed' : 'in-progress', completed ? 1 : Math.min(0.99, Math.max(0, (game.lap - 1) / game.totalLaps)))
+    setCampaignRevision(revision => revision + 1)
+  }, [masterSession])
+
+  const handleSelectChapter = (chapterId: string) => {
+    if (!masterSession.selectChapter(chapterId)) return
+    setSelectedChapterId(chapterId as ChapterId)
+    if (chapterId === 'chapter-1') setScreen('map')
+    else setScreen('chapter-intro')
+    refreshCampaign()
+  }
+
+  const startCampaignChapter = (seed: string) => {
+    if (!selectedChapterId || selectedChapterId === 'chapter-1') return
+    const run = createCampaignRun(selectedChapterId as PlayableChapterId, seed)
+    setCampaignRun(run)
+    masterSession.saveCheckpoint(run.chapterId, run)
+    masterSession.markChapterProgress(run.chapterId, 'in-progress', 0)
+    setScreen('chapter-run')
+    refreshCampaign()
+  }
+
+  const resumeCampaignChapter = () => {
+    if (!selectedChapterId || selectedChapterId === 'chapter-1') return
+    const checkpoint = masterSession.getCheckpoint<unknown>(selectedChapterId)
+    if (!isCampaignRunState(checkpoint, selectedChapterId as PlayableChapterId)) return
+    setCampaignRun(checkpoint)
+    setScreen('chapter-run')
+  }
+
+  const handleCampaignAction = (action: Parameters<typeof reduceCampaignRun>[1]) => {
+    if (!campaignRun) return
+    const next = reduceCampaignRun(campaignRun, action)
+    if (next === campaignRun) return
+    setCampaignRun(next)
+    masterSession.saveCheckpoint(next.chapterId, next)
+    const won = next.phase === 'finished' && next.outcome === 'won'
+    masterSession.markChapterProgress(next.chapterId, won ? 'completed' : 'in-progress', won ? 1 : Math.min(0.99, next.history.length / next.totalRounds))
+    if (won) masterSession.addLearnedConcepts([`${next.chapterId}:completed`])
+    refreshCampaign()
+  }
+
+  const replayCampaignChapter = () => {
+    if (!campaignRun) return
+    const replay = createCampaignRun(campaignRun.chapterId, campaignRun.seed)
+    setCampaignRun(replay)
+    masterSession.saveCheckpoint(replay.chapterId, replay)
+    masterSession.markChapterProgress(replay.chapterId, 'in-progress', 0)
+    refreshCampaign()
+  }
+
+  const activateProMock = () => {
+    masterSession.applyEntitlementAdapter(new MockEntitlementAdapter(import.meta.env.DEV))
+    refreshCampaign()
+  }
+
+  // Các node 1.1–1.5 là chặng bên trong Chương 1; campaign chapters được quản lý riêng.
 
   const returnToMap = () => {
     if (session) {
@@ -353,7 +444,11 @@ export default function App() {
     saveGameLocally(fresh)
     setSaved(fresh)
     setSession(createMobileSession(fresh))
+    masterSession.selectChapter('chapter-1')
+    try { masterSession.saveCheckpoint('chapter-1', window.localStorage.getItem(GAME_SAVE_KEY)) } catch { /* The B18 session remains active if storage is unavailable. */ }
+    masterSession.markChapterProgress('chapter-1', 'in-progress', 0)
     setScreen('game')
+    refreshCampaign()
   }
 
   const [tutorial] = useState<'first' | null>(() => hasSeenTutorial() ? null : 'first')
@@ -367,6 +462,7 @@ export default function App() {
   const handlePlayNode = (node: MapNodeConfig) => {
     sound.playClick()
     void node.id
+    masterSession.selectChapter('chapter-1')
     if (saved && saved.phase !== 'finished') {
       setSession(createMobileSession(saved))
     } else {
@@ -405,6 +501,10 @@ export default function App() {
     setScreen('map')
   }
 
+  const chapterViews = masterSession.getChapters()
+  const selectedChapter = chapterViews.find(chapter => chapter.id === selectedChapterId)
+  const selectedDefinition = CHAPTERS.find(chapter => chapter.id === selectedChapterId)
+
   return (
     <>
       {screen === 'entrance' ? (
@@ -434,6 +534,40 @@ export default function App() {
             game={session ? session.getSnapshot() : (saved || undefined)}
             onOpenInventory={() => setMapOverlay('portfolio')}
             onOpenRules={() => setMapOverlay('rules')}
+            onOpenChapters={() => setScreen('campaign')}
+          />
+        </MobileContainer>
+      ) : screen === 'campaign' ? (
+        <MobileContainer>
+          <CampaignLibrary
+            chapters={chapterViews}
+            tier={masterSession.getTier()}
+            developerTools={import.meta.env.DEV}
+            onBack={() => setScreen('map')}
+            onSelect={handleSelectChapter}
+            onActivatePro={activateProMock}
+          />
+        </MobileContainer>
+      ) : screen === 'chapter-intro' && selectedChapter ? (
+        <MobileContainer>
+          <ChapterIntro
+            chapter={selectedChapter}
+            developerTools={import.meta.env.DEV}
+            hasCheckpoint={isCampaignRunState(masterSession.getCheckpoint(selectedChapter.id), selectedChapter.id as PlayableChapterId)}
+            onBack={() => setScreen('campaign')}
+            onStart={startCampaignChapter}
+            onResume={resumeCampaignChapter}
+          />
+        </MobileContainer>
+      ) : screen === 'chapter-run' && campaignRun && selectedDefinition ? (
+        <MobileContainer>
+          <ChapterRunScreen
+            chapter={selectedDefinition}
+            state={campaignRun}
+            onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
+            onContinue={() => handleCampaignAction({ type: 'continue' })}
+            onBack={() => setScreen('campaign')}
+            onReplay={replayCampaignChapter}
           />
         </MobileContainer>
       ) : screen === 'setup' ? (
@@ -454,6 +588,7 @@ export default function App() {
             onHome={returnToMap}
             onHelp={openHelp}
             helpOpen={guideHelpOpen}
+            onCheckpoint={handleChapter1Checkpoint}
           />
         )
       )}

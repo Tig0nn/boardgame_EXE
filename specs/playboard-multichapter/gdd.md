@@ -1,0 +1,45 @@
+---
+project: playboard-multichapter
+document: gdd
+status: draft
+---
+
+# PlayBoard — GDD campaign 5 chương
+
+## Định vị
+
+Game giáo dục tài chính bằng tiếng Việt, đưa người chơi từ quản lý vốn cá nhân đến vận hành, phòng thủ và mở rộng doanh nghiệp. Mỗi chương là một tình huống có thể chơi lại bằng seed; thị trường và doanh nghiệp trong game là hư cấu.
+
+## Vòng lặp chính
+
+Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực → trải qua bốn kỳ quyết định → xem P&L/dòng tiền và phản hồi → lưu checkpoint → tiếp tục hoặc chơi lại bằng challenge seed.
+
+## Trụ cột luật chung
+
+- Lưu tiền theo số nguyên VND; hiển thị có dấu chấm phân nhóm.
+- RNG xác định theo seed, không chỉnh xác suất ngầm theo hiệu quả người chơi và không để lộ dữ liệu tương lai.
+- Tình huống thị trường, mã tài sản và doanh nghiệp đều là dữ liệu giả lập; phản hồi giải thích trade-off, không hứa lợi nhuận.
+- Mỗi chương có vốn khởi đầu và mục tiêu riêng để cân bằng. Campaign giữ lịch sử hoàn thành, bài học và checkpoint, không chuyển nguyên số dư tiền sang chương kế tiếp.
+- Chương 1 giữ nguyên luật B18, bốn vòng và các save tương thích.
+
+## Campaign
+
+| Chương | Tier | Chủ đề và kỹ năng | Mục tiêu thiết kế |
+| --- | --- | --- | --- |
+| 1 | Free | B18: thanh khoản, tài sản, dự phòng và biến động | Giữ hành vi và luật đang có |
+| 2 | Free | Khởi nghiệp: sản phẩm, giá, chi phí, runway, hòa vốn | Duy trì dòng tiền và chứng minh mô hình có lãi |
+| 3 | Free | Vận hành/thị trường: nhu cầu, tồn kho, năng lực và mở rộng | Tăng trưởng mà không phá biên lợi nhuận hoặc dòng tiền |
+| 4 | Pro | Khủng hoảng thị trường: cú sốc vĩ mô, nợ và thanh khoản | Sống sót qua bốn cú sốc bằng quyết định có thứ tự ưu tiên |
+| 5 | Pro | Tăng trưởng/gọi vốn: vốn vay/cổ phần, cap table, pha loãng và mở rộng | Chọn phương án tăng trưởng bền vững và đánh giá kết quả cuối kỳ |
+
+## Kỳ quyết định và tiến trình độ khó
+
+Chương 1 giữ bốn vòng hiện tại. Chương 2–5 có bốn kỳ quyết định. Độ khó tăng theo số biến tương tác: một danh mục cá nhân → unit economics → vận hành nhiều yếu tố → khủng hoảng đồng thời → vốn, sở hữu và tăng trưởng dài hạn. Challenge seed đóng băng kịch bản, RNG và ruleset để chơi lại cùng điều kiện.
+
+## Kinh tế prototype
+
+Các tham số của Chương 2–5 là `draft/prototype`, chưa phải khuyến nghị tài chính. Engine phải biểu diễn tách biệt tiền mặt, doanh thu, chi phí biến đổi, định phí, nợ, tồn kho/vốn vận hành, giá trị doanh nghiệp và tỷ lệ sở hữu khi có liên quan. Mỗi kỳ ghi snapshot trước/sau và giải thích được quyết định nào làm thay đổi kết quả. Hệ số và ngưỡng thắng chỉ được giữ sau khi test bất biến, chạy nhiều seed và kiểm tra các chiến lược cực đoan.
+
+## Tier và giá trị Pro
+
+Free mở Chương 1–3. Pro mở Chương 4–5, AI Companion mở rộng và báo cáo chi tiết. Giai đoạn này chỉ có entitlement mock cho dev/test; không thu tiền, không tự đặt giá và không coi dữ liệu local là bằng chứng thanh toán.

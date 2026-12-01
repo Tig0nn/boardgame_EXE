@@ -1,0 +1,42 @@
+status: draft
+screens:
+  - id: campaign-library
+    purpose: Chọn một trong năm chương và hiểu tiến độ/quyền truy cập.
+    entry_points: [entrance, chapter-result, map]
+    primary_actions: [continue-chapter, select-chapter, learn-pro]
+    states: [loading, available, in-progress, completed, coming-soon, locked, storage-error]
+    layout: [campaign-header, chapter-list, tier-status, primary-navigation]
+    edge_cases: [unknown-chapter-id, stale-save, locked-pro-chapter, storage-unavailable]
+    data_needs: [chapter-registry, tier, progress, checkpoint-summary]
+  - id: chapter-intro
+    purpose: Giải thích mục tiêu, bối cảnh, rủi ro và cách chơi trước khi bắt đầu.
+    entry_points: [campaign-library]
+    primary_actions: [start, resume, choose-seed]
+    states: [ready, invalid-seed, checkpoint-available, unavailable]
+    layout: [chapter-title, learning-goal, financial-rules, setup-controls]
+    edge_cases: [invalid-checkpoint, missing-ruleset]
+    data_needs: [chapter-definition, seed, difficulty-profile]
+  - id: chapter-run
+    purpose: Hiển thị quyết định kỳ và hậu quả tài chính từ engine.
+    entry_points: [chapter-intro, checkpoint-resume]
+    primary_actions: [choose-decision, inspect-ledger, save-checkpoint]
+    states: [decision, resolving, report, insolvent, completed]
+    layout: [round-progress, financial-hud, scenario, decision-options, ledger-link]
+    edge_cases: [duplicate-action, stale-action, insufficient-cash, corrupted-save]
+    data_needs: [chapter-state, action-options, current-financial-snapshot]
+  - id: chapter-result
+    purpose: Tóm tắt kết quả, kỹ năng và bước tiếp theo.
+    entry_points: [chapter-run]
+    primary_actions: [return-to-library, replay-seed, export-report]
+    states: [victory, incomplete, insolvency, report-error]
+    layout: [outcome, financial-summary, learning-feedback, next-action]
+    edge_cases: [duplicate-settlement, no-next-chapter, locked-next-chapter]
+    data_needs: [final-snapshot, round-log, campaign-progress]
+  - id: pro-paywall
+    purpose: Giải thích Chương 4–5 và quyền lợi Pro.
+    entry_points: [locked-chapter, campaign-library]
+    primary_actions: [close, view-benefits]
+    states: [free-tier, pro-tier, mock-enabled-dev, mock-disabled-production]
+    layout: [pro-badge, benefit-list, access-state, close-action]
+    edge_cases: [mock-activation-unavailable, stale-tier]
+    data_needs: [tier, entitlement-adapter, chapter-requirement]
