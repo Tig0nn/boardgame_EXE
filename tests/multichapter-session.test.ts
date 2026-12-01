@@ -15,7 +15,7 @@ test('registry describes five chapters with Free 1–3 and Pro 4–5', () => {
   assert.deepEqual(CHAPTERS.map(chapter => chapter.id), ['chapter-1', 'chapter-2', 'chapter-3', 'chapter-4', 'chapter-5'])
   assert.ok(CHAPTERS.slice(0, 3).every(chapter => chapter.requiredTier === 'free'))
   assert.ok(CHAPTERS.slice(3).every(chapter => chapter.requiredTier === 'pro'))
-  assert.deepEqual(CHAPTERS.map(chapter => chapter.status), ['available', 'available', 'coming-soon', 'coming-soon', 'coming-soon'])
+  assert.deepEqual(CHAPTERS.map(chapter => chapter.status), ['available', 'available', 'available', 'coming-soon', 'coming-soon'])
 })
 
 test('entitlements allow only declared chapters and Pro features', () => {
@@ -37,8 +37,9 @@ test('chapter progression and staged release gate are checked before selection',
   session.markChapterProgress('chapter-1', 'completed', 1)
   assert.equal(session.selectChapter('chapter-2'), true)
   session.markChapterProgress('chapter-2', 'completed', 1)
+  assert.equal(session.selectChapter('chapter-3'), true)
   session.markChapterProgress('chapter-3', 'completed', 1)
-  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-3')?.lockReason, 'coming-soon')
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-3')?.lockReason, null)
   assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-4')?.lockReason, 'coming-soon')
   assert.equal(session.selectChapter('chapter-4'), false)
   session.applyEntitlementAdapter(new MockEntitlementAdapter(true))

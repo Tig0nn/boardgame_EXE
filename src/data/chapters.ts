@@ -28,10 +28,10 @@ export const CHAPTERS: readonly ChapterDefinition[] = [
     status: 'available', requiredTier: 'free', prerequisiteId: 'chapter-1', engine: 'chapter-2',
   },
   {
-    id: 'chapter-3', number: 3, title: 'Vận hành & thị trường',
-    subtitle: 'Tối ưu nhu cầu, tồn kho và năng lực',
-    learningGoal: 'Tăng trưởng mà vẫn giữ biên lợi nhuận và dòng tiền.',
-    status: 'coming-soon', requiredTier: 'free', prerequisiteId: 'chapter-2', engine: 'chapter-3',
+    id: 'chapter-3', number: 3, title: 'Sàn Chứng Khoán',
+    subtitle: 'Cổ phiếu, cổ tức, lệnh cắt lỗ & vượt bão Black Monday',
+    learningGoal: 'Đa dạng hóa ≥ 3 mã, tránh bẫy bơm xả, dùng lệnh cắt lỗ và bảo toàn tài sản qua 6 kỳ giao dịch.',
+    status: 'available', requiredTier: 'free', prerequisiteId: 'chapter-2', engine: 'chapter-3',
   },
   {
     id: 'chapter-4', number: 4, title: 'Khủng hoảng thị trường',

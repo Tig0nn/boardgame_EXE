@@ -1,10 +1,11 @@
 import type { RealEstateRunState } from '../../../src/game/chapter2-realestate/index.ts'
 import type { ChapterRunState } from '../../../src/game/chapter-runtime.ts'
 import type { CoffeeRunState } from '../../../src/game/chapter2-coffee/index.ts'
+import type { StocksRunState } from '../../../src/game/chapter3-stocks/index.ts'
 import type { createGameplayAnalytics } from './core.ts'
 import type { GameSignal, Outcome } from './schema.ts'
 
-type Run = RealEstateRunState | ChapterRunState | CoffeeRunState
+type Run = RealEstateRunState | ChapterRunState | CoffeeRunState | StocksRunState
 type Observer = Pick<ReturnType<typeof createGameplayAnalytics>, 'gameStarted' | 'transition'>
 
 /** Only canonical committed reports; no portfolio, seed or financial values leave the adapter. */
