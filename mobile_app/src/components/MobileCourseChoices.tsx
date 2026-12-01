@@ -238,7 +238,7 @@ export const MobileCourseChoices: React.FC<MobileCourseChoicesProps> = ({ game, 
                   textTransform: 'uppercase',
                   letterSpacing: '0.3px',
                   transition: 'transform 0.12s ease',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                 }}
                 onPointerDown={(e) => {
                   if (choice.canBuy) (e.currentTarget as HTMLElement).style.transform = 'scale(0.96)'
@@ -270,7 +270,7 @@ export const MobileCourseChoices: React.FC<MobileCourseChoicesProps> = ({ game, 
           cursor: 'pointer',
           textAlign: 'center',
           marginTop: '4px',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
         }}
       >
         Bỏ qua cơ hội này (Tiếp tục lượt)

@@ -71,7 +71,7 @@ export const EntranceScreen: React.FC<EntranceScreenProps> = ({
         padding: 'max(36px, env(safe-area-inset-top)) 32px max(120px, env(safe-area-inset-bottom)) 32px',
         boxSizing: 'border-box',
         zIndex: 10,
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
         userSelect: 'none',
         writingMode: 'horizontal-tb',
         pointerEvents: 'auto',
@@ -162,7 +162,7 @@ export const EntranceScreen: React.FC<EntranceScreenProps> = ({
                 fontWeight: 900,
                 textShadow: '0 0 8px #ffffff, 0 2px 4px rgba(0, 0, 0, 0.8)',
                 pointerEvents: 'none',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
               }}
             >
               ✕

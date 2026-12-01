@@ -1,6 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap');
-
 :root {
+  --font-display: 'Baloo 2', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --primary-gold: #FFB800;
   --gold-glow: rgba(255, 184, 0, 0.45);
   --dark-bg: #0F172A;
@@ -48,7 +48,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background-color: #080C14;
-  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-body);
   color: var(--text-main);
   margin: 0;
   padding: 0;
@@ -116,7 +116,7 @@ html, body {
 
 /* Tiện ích typography */
 .font-display {
-  font-family: 'Baloo 2', cursive, sans-serif;
+  font-family: var(--font-display);
 }
 
 .text-gold {

@@ -264,7 +264,7 @@ export const MobileRebalanceModal: React.FC<MobileRebalanceModalProps> = ({
               fontWeight: 900,
               color: '#0F172A',
               background: '#FFFFFF',
-              fontFamily: "'Fredoka', sans-serif",
+              fontFamily: 'var(--font-body)',
               boxSizing: 'border-box',
               fontVariantNumeric: 'tabular-nums',
               outline: 'none',
@@ -314,7 +314,7 @@ export const MobileRebalanceModal: React.FC<MobileRebalanceModalProps> = ({
                   opacity: isAffordable ? 1 : 0.6,
                   boxShadow: isMatch ? '0 2px 6px rgba(217, 119, 6, 0.2)' : '0 1px 2px rgba(0,0,0,0.02)',
                   transition: 'all 0.15s ease',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                 }}
               >
                 {pct === 100 ? 'Tất cả' : `${pct}%`}

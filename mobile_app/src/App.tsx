@@ -304,7 +304,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
               color: '#FFFFFF',
               boxShadow: '0 4px 16px rgba(217, 119, 6, 0.45), 0 1px 3px rgba(0,0,0,0.3)',
               cursor: 'pointer',
-              fontFamily: "'Fredoka', sans-serif",
+              fontFamily: 'var(--font-display)',
               transition: 'transform 0.15s ease',
             }}
             onPointerDown={(e) => {

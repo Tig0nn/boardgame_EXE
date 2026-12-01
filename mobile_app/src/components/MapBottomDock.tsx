@@ -20,7 +20,7 @@ export const MapBottomDock: React.FC<MapBottomDockProps> = ({ onOpenOverview }) 
         display: 'flex',
         justifyContent: 'center',
         paddingBottom: 'max(28px, env(safe-area-inset-bottom, 28px))',
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
       }}
     >
       <button

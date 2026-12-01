@@ -219,7 +219,7 @@ export const GamifiedModal: React.FC<GamifiedModalProps> = ({
           border: theme.cardBorder,
           borderRadius: '28px',
           boxShadow: theme.cardShadow,
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
           boxSizing: 'border-box',
           writingMode: 'horizontal-tb',
           textOrientation: 'mixed',
@@ -266,7 +266,7 @@ export const GamifiedModal: React.FC<GamifiedModalProps> = ({
               whiteSpace: 'nowrap',
               textAlign: 'center',
               textShadow: '0 1px 2px rgba(0, 0, 0, 0.6)',
-              fontFamily: "'Fredoka', sans-serif",
+              fontFamily: 'var(--font-body)',
             }}
           >
             {badgeText}
@@ -291,7 +291,7 @@ export const GamifiedModal: React.FC<GamifiedModalProps> = ({
             border: '1px solid rgba(180, 83, 9, 0.25)',
             boxShadow: 'inset 0 2px 8px rgba(184, 144, 91, 0.15)',
             color: '#381F0B',
-            fontFamily: "'Fredoka', sans-serif",
+            fontFamily: 'var(--font-body)',
             writingMode: 'horizontal-tb',
             textOrientation: 'mixed',
           }}

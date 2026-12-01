@@ -71,7 +71,7 @@ export const MobileBankPanel: React.FC<MobileBankPanelProps> = ({
         gap: '12px',
         width: '100%',
         boxSizing: 'border-box',
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
       }}
     >
       {/* 1. HIGHLIGHT BOX: Tiền mặt hiện có (Trang nhã, không dính chữ) */}
@@ -341,7 +341,7 @@ export const MobileBankPanel: React.FC<MobileBankPanelProps> = ({
                   padding: '8px 36px 8px 12px',
                   outline: 'none',
                   boxSizing: 'border-box',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               />
@@ -389,7 +389,7 @@ export const MobileBankPanel: React.FC<MobileBankPanelProps> = ({
                       opacity: isAffordable ? 1 : 0.6,
                       boxShadow: isSelected ? '0 2px 6px rgba(217, 119, 6, 0.2)' : '0 1px 2px rgba(0,0,0,0.02)',
                       transition: 'all 0.15s ease',
-                      fontFamily: "'Fredoka', sans-serif",
+                      fontFamily: 'var(--font-body)',
                     }}
                   >
                     {ratio === 1 ? 'Tối đa' : `${ratio * 100}%`}
@@ -554,7 +554,7 @@ export const MobileBankPanel: React.FC<MobileBankPanelProps> = ({
                   ? 'none'
                   : '0 4px 0 #9a3412, 0 6px 14px rgba(234, 88, 12, 0.35)',
               transition: 'transform 0.1s ease, filter 0.1s ease',
-              fontFamily: "'Fredoka', sans-serif",
+              fontFamily: 'var(--font-body)',
             }}
             onPointerDown={(e) => {
               if (preview.valid && !submitting) {
@@ -596,7 +596,7 @@ export const MobileBankPanel: React.FC<MobileBankPanelProps> = ({
           cursor: 'pointer',
           boxShadow: isTraded ? '0 3px 0 #047857' : 'none',
           transition: 'all 0.12s ease',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
         }}
       >
         {isTraded ? 'Hoàn tất · Về bàn chơi →' : 'Bỏ qua cơ hội'}

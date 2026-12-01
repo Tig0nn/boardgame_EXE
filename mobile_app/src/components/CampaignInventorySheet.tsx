@@ -3,6 +3,18 @@ import './campaign-overlays.css'
 
 const money = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
 
+const CONCEPT_LABELS: Record<string, string> = {
+  'chapter-1:completed': 'Hoàn thành Chương 1 · Tài chính cá nhân',
+  'chapter-2:completed': 'Hoàn thành Chương 2 · Quán Cà Phê',
+  'chapter-3:completed': 'Hoàn thành Chương 3 · Sàn Chứng Khoán',
+  runway: 'Quản trị dòng tiền (Runway)',
+  liquidity: 'Thanh khoản tiền mặt',
+}
+
+function formatConceptLabel(raw: string): string {
+  return CONCEPT_LABELS[raw] ?? raw.replace(/[:_-]+/g, ' ')
+}
+
 export function CampaignInventorySheet({
   chapters,
   wallet,
@@ -20,8 +32,9 @@ export function CampaignInventorySheet({
 }) {
   const activeCash = currentCash ?? wallet.cash
   const activeDebt = currentDebt ?? wallet.debt
+  const visibleChapters = chapters.filter(candidate => candidate.status === 'available')
   const sourceChapter = wallet.sourceChapterId
-    ? chapters.find(candidate => candidate.id === wallet.sourceChapterId)
+    ? visibleChapters.find(candidate => candidate.id === wallet.sourceChapterId)
     : undefined
 
   return (
@@ -34,7 +47,7 @@ export function CampaignInventorySheet({
       <section className="campaign-modal-card" role="dialog" aria-modal="true" aria-labelledby="campaign-inventory-title">
         <header className="campaign-modal-header">
           <div>
-            <p className="campaign-modal-eyebrow">TÚI ĐỒ XUYÊN SUỐT · HÀNH TRÌNH 5 CHƯƠNG</p>
+            <p className="campaign-modal-eyebrow">TÚI ĐỒ HÀNH TRÌNH · CHƯƠNG 1–3</p>
             <h2 id="campaign-inventory-title">Ví &amp; Dấu Ấn Hành Trình</h2>
           </div>
           <button type="button" className="campaign-modal-close" aria-label="Đóng túi đồ" onClick={onClose}>×</button>
@@ -63,7 +76,7 @@ export function CampaignInventorySheet({
           <section className="campaign-modal-section">
             <h3>Sổ dư theo từng chương</h3>
             <ol className="campaign-overview-chapters">
-              {chapters.map(chapter => {
+              {visibleChapters.map(chapter => {
                 const savedBalance = wallet.chapterBalances[chapter.id]
                 return (
                   <li key={chapter.id}>
@@ -72,21 +85,17 @@ export function CampaignInventorySheet({
                       <small>
                         {savedBalance
                           ? `Chốt chương: ${money(savedBalance.cash)} · Nợ ${money(savedBalance.debt)}`
-                          : chapter.status === 'coming-soon'
-                            ? 'Chưa mở khóa phát hành'
-                            : chapter.progress === 'in-progress'
-                              ? 'Đang trong hành trình'
-                              : 'Chưa hoàn thành'}
+                          : chapter.progress === 'in-progress'
+                            ? 'Đang trong hành trình'
+                            : 'Chưa hoàn thành'}
                       </small>
                     </div>
-                    <span className={`campaign-overview-tag ${chapter.requiredTier === 'pro' ? 'is-pro' : ''}`}>
+                    <span className="campaign-overview-tag">
                       {chapter.progress === 'completed'
                         ? 'Xong'
-                        : chapter.status === 'coming-soon'
-                          ? 'Đang cập nhật'
-                          : chapter.progress === 'in-progress'
-                            ? 'Đang chơi'
-                            : 'Sẵn sàng'}
+                        : chapter.progress === 'in-progress'
+                          ? 'Đang chơi'
+                          : 'Sẵn sàng'}
                     </span>
                   </li>
                 )
@@ -98,7 +107,7 @@ export function CampaignInventorySheet({
             <section className="campaign-modal-section">
               <h3>Cột mốc &amp; Bài học đã mở</h3>
               <div className="inventory-concepts">
-                {learnedConcepts.map(concept => <span key={concept}>{concept}</span>)}
+                {learnedConcepts.map(concept => <span key={concept}>{formatConceptLabel(concept)}</span>)}
               </div>
             </section>
           )}

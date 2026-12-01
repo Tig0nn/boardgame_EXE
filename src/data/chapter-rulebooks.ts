@@ -86,7 +86,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch2-carryover',
         title: 'Vốn từ Chương 1 & Chọn Mô Hình',
-        badge: 'KHỞI ĐẦU · 6 THÁNG',
+        badge: 'Khởi đầu',
         summary: 'Bạn mang nguyên 100% Tiền mặt & Nợ từ Chương 1 để khai trương quán cà phê và vận hành trong 6 Tháng.',
         bullets: [
           'Đầu Tháng 1, chọn 1 trong 3 mô hình: Xe Cà Phê Mang Đi (25M, định phí 12M), Quán Hẻm Ấm Cúng (45M, định phí 22M) hoặc Quán Mặt Tiền Phố (65M, định phí 36M).',
@@ -98,7 +98,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch2-board-stock',
         title: 'Kho Nguyên Liệu & Đánh Giá Quán',
-        badge: 'VẬN HÀNH · KHO',
+        badge: 'Vận hành',
         summary: 'Tung xúc xắc 3D (1–6) qua 18 ô để Nhập Kho, Nâng Cấp, chạy Marketing, Đào Tạo và xử lý Biến Cố.',
         bullets: [
           'Doanh thu tháng = Số ly bán được × Giá bán TB. Nếu Kho hết ly, khách bỏ về làm mất doanh thu và trừ 0,25★ đánh giá.',
@@ -110,7 +110,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch2-seasons',
         title: '6 Mùa Kinh Doanh & Quỹ Dự Phòng',
-        badge: 'MÙA VỤ · DÒNG TIỀN',
+        badge: 'Mùa vụ',
         summary: 'Thị trường F&B có tháng vắng khách (Tháng 3 mùa mưa −20% khách) và tháng cao điểm (Tháng 5 lễ hội +24%).',
         bullets: [
           'Tháng 3 mưa bão dễ khiến quán lỗ nếu định phí cao mà chưa nâng cấp giá trị ly hoặc chưa có dự phòng.',
@@ -122,7 +122,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch2-finish',
         title: 'Chấm Sao & Chuyển Sang Chương 3',
-        badge: 'VỀ ĐÍCH',
+        badge: 'Về đích',
         summary: 'Đạt đủ 3 điều kiện thắng ở cuối Tháng 6 để mở khóa Chương 3 với toàn bộ tiền mặt và nợ thực tế.',
         bullets: [
           '1★: Sống sót 6 tháng, Tháng 6 lãi dương và Tiền mặt ròng ≥ 120M.',
@@ -143,19 +143,19 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch3-board',
         title: '6 kỳ giao dịch trên bàn cờ 18 ô',
-        badge: 'KHỞI ĐẦU',
+        badge: 'Luật sàn',
         summary: 'Mang 100% Tiền mặt & Nợ từ Chương 2 bước vào Sàn Chứng Khoán qua 6 kỳ biến động thực chiến.',
         bullets: [
           '1 Kỳ = đi hết 1 vòng 18 ô qua ô Xuất Phát (chốt giá cuối kỳ, trả cổ tức & kích hoạt Lệnh Chờ).',
           'Dừng đúng ô cổ phiếu, Vàng SJC hoặc Sàn Giao Dịch để mua/bán miễn phí 0% phí.',
-          'Giao dịch nhanh bất kỳ lúc nào trong Tab Bảng Giá với mức phí 0,25%.',
+          'Giao dịch nhanh bất kỳ lúc nào trong Tab Bảng Điện với mức phí 0,25%.',
         ],
         tip: 'Không dùng Margin vay nợ — tập trung quản trị tỷ trọng danh mục và tiền mặt dự phòng.',
       },
       {
         id: 'ch3-assets',
         title: '6 cổ phiếu, IPO SolarX, Vàng & Quỹ an toàn',
-        badge: 'DANH MỤC',
+        badge: 'Danh mục',
         summary: 'Kết hợp nhóm cổ tức phòng thủ, tăng trưởng công nghệ và tài sản trú ẩn thay vì dồn tất tay 1 mã.',
         bullets: [
           'Phòng thủ & cổ tức cao: VNB (4%), FOODMART (3,5%), POWERGRID (6%) giữ giá tốt lúc thị trường sập.',
@@ -167,7 +167,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch3-orders',
         title: 'Lệnh Chờ & Né bẫy thao túng giá',
-        badge: 'PHÒNG THỦ',
+        badge: 'Lệnh chờ',
         summary: 'Thông tin báo cáo và Lệnh Chờ tự động giúp bảo vệ thành quả trước các cú sập bất ngờ.',
         bullets: [
           'Bật Lệnh Cắt Lỗ (-12%) hoặc Chốt Lời (+25%) chỉ với 1 chạm (tối đa 3 lệnh đang hoạt động).',
@@ -179,12 +179,12 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       {
         id: 'ch3-win',
         title: 'Điều kiện hoàn thành Chương 3',
-        badge: 'CHIẾN THẮNG',
+        badge: 'Chiến thắng',
         summary: 'Tăng trưởng tài sản bền vững và đa dạng danh mục để vượt qua Ngày Thứ Hai Đen Tối.',
         bullets: [
-          'Tài sản ròng cuối Kỳ 6 đạt tối thiểu 220.000.000 VND (Tiền mặt + Quỹ an toàn + Danh mục - Nợ).',
+          'Tài sản ròng cuối Kỳ 6 đạt tối thiểu 220.000.000 VND (Tiền mặt + Quỹ an toàn + Danh mục − Nợ).',
           'Sở hữu đa dạng tối thiểu 3 mã tài sản khác nhau để không phụ thuộc một cổ phiếu duy nhất.',
-          'Hoàn thành Kỳ 6 sẽ tất toán cổ phiếu thành tiền mặt để chuyển 100% sang Chương 4.',
+          'Kết thúc Kỳ 6 sẽ tổng hợp toàn bộ Tiền mặt, Quỹ an toàn & giá trị Danh mục làm thành tích tổng kết Chương 3.',
         ],
         tip: 'Mục tiêu Chương 3 không phải đoán trúng đỉnh từng phiên mà là sống sót với danh mục lành mạnh.',
       },

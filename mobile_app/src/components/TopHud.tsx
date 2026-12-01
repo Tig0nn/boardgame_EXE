@@ -62,7 +62,7 @@ export function TopHud({
         boxShadow: 'none',
         padding: '0',
         color: '#fcf5e5',
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
         boxSizing: 'border-box',
         pointerEvents: 'auto',
         maxWidth: '440px',
@@ -198,7 +198,7 @@ export function TopHud({
                 color: isDanger ? '#f87171' : '#fde68a',
                 fontWeight: 800,
                 lineHeight: 1,
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 textTransform: 'uppercase',
                 textShadow: '0 1px 2px rgba(0,0,0,0.8)',
               }}
@@ -212,7 +212,7 @@ export function TopHud({
                 color: '#ffffff',
                 textShadow: '0 2px 4px rgba(0,0,0,0.85), 0 0 8px rgba(251, 191, 36, 0.4)',
                 letterSpacing: '0.4px',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
                 lineHeight: 1.2,
@@ -417,7 +417,7 @@ export function TopHud({
             />
             <span
               style={{
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 fontWeight: 900,
                 fontSize: 'clamp(10px, 2.7vw, 12px)',
                 color: '#f3e8ff',
@@ -466,7 +466,7 @@ export function TopHud({
                 color: '#fde68a',
                 letterSpacing: '0.3px',
                 textShadow: '0 1.5px 3px rgba(0,0,0,0.85)',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 fontWeight: 800,
                 fontSize: 'clamp(10px, 2.7vw, 12px)',
                 whiteSpace: 'nowrap',
@@ -478,7 +478,7 @@ export function TopHud({
               style={{
                 color: '#ffffff',
                 textShadow: '0 2px 4px rgba(0,0,0,0.9), 0 0 6px rgba(251, 191, 36, 0.5)',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 fontWeight: 900,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,

@@ -83,7 +83,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         height: '100%',
         overflow: 'hidden',
         background: '#0ea5e9',
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
         userSelect: 'none',
         boxSizing: 'border-box',
         pointerEvents: 'auto',
@@ -307,7 +307,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                         letterSpacing: '0.3px',
                         lineHeight: 1.2,
                         whiteSpace: 'nowrap',
-                        fontFamily: "'Fredoka', sans-serif",
+                        fontFamily: 'var(--font-body)',
                       }}
                     >
                       {isLocked ? lockLabel(chapter, node.stageNumber) : chapter.title}
@@ -362,7 +362,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             boxShadow: '0 12px 30px rgba(0,0,0,0.8)',
             fontSize: '15px',
             fontWeight: 800,
-            fontFamily: "'Fredoka', sans-serif",
+            fontFamily: 'var(--font-body)',
             zIndex: 100,
             maxWidth: '90%',
             textAlign: 'center',

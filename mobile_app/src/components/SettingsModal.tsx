@@ -156,7 +156,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '10px',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
         }}
       >
         <button type="button" role="switch" aria-label="Thống kê gameplay ẩn danh"

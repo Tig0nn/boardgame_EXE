@@ -201,7 +201,7 @@ export function GameResultModal({
           overflow: 'hidden',
           backgroundColor: '#ffffff',
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
-          fontFamily: "'Fredoka', 'Baloo 2', system-ui, -apple-system, sans-serif",
+          fontFamily: 'var(--font-body)',
           boxSizing: 'border-box',
         }}
       >
@@ -772,7 +772,7 @@ export function GameResultModal({
                   borderRadius: '12px',
                   background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                   color: '#ffffff',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                   fontSize: '14px',
                   fontWeight: 800,
                   boxShadow: '0 4px 12px rgba(5, 150, 105, 0.35)',

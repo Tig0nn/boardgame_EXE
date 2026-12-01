@@ -7,7 +7,6 @@ import {
   COFFEE_WIN_GOALS,
   computeNetCash,
   computeProjectedMonthPnl,
-  getCoffeeCoachBrief,
   reduceCoffeeRun,
   type CoffeeAction,
   type CoffeeRunState,
@@ -48,16 +47,13 @@ function tileIconName(kind: CoffeeTileKind): MonoIconName {
 export function Chapter2CoffeeScreen({
   chapter,
   state,
-  aiCompanionExtended = false,
   isMuted = false,
   onToggleMute,
   onOpenSettings,
   onDispatch,
   onBack,
   onReplay,
-  onOpenInventory,
   onOpenRules,
-  onOpenPro,
 }: {
   chapter: ChapterDefinition
   state: CoffeeRunState
@@ -197,7 +193,6 @@ export function Chapter2CoffeeScreen({
   const projected = computeProjectedMonthPnl(state)
   const lowStock = state.stockCups < projected.demandCups
   const season = COFFEE_SEASONS[state.month - 1] ?? COFFEE_SEASONS[0]
-  const coach = aiCompanionExtended && state.modelId ? getCoffeeCoachBrief(state) : null
   const displayTileIndex = animation ? animatedTile : state.position
   const inspectedTile = inspectedTileId !== null ? COFFEE_TILES[inspectedTileId] ?? null : null
 
@@ -367,19 +362,6 @@ export function Chapter2CoffeeScreen({
                 <h2>Túi Đồ Quán Cà Phê</h2>
               </div>
               <div className="cf-sheet-header__actions">
-                {onOpenInventory && (
-                  <button
-                    type="button"
-                    className="cf-mini-link-btn"
-                    onClick={() => {
-                      setDrawerTab(null)
-                      onOpenInventory()
-                    }}
-                  >
-                    <MonoIcon name="cash" size={13} />
-                    <span>Ví xuyên suốt</span>
-                  </button>
-                )}
                 <button type="button" className="cf-close-btn" aria-label="Đóng túi đồ" onClick={() => setDrawerTab(null)}>✕</button>
               </div>
             </div>
@@ -410,12 +392,12 @@ export function Chapter2CoffeeScreen({
                     </span>
                   </header>
                   <div className="cf-stats-grid">
-                    <span>Giá bán TB: <strong>{Math.round(state.avgTicket / 1000)}k/ly</strong></span>
-                    <span>Định phí/tháng: <strong>{shortM(state.fixedCost)}</strong></span>
-                    <span>Khách dự kiến: <strong>{projected.demandCups} ly</strong></span>
-                    <span>Công suất tối đa: <strong>{state.maxCapacityCups} ly</strong></span>
-                    <span>Kho nguyên liệu: <strong>{state.stockCups} ly</strong></span>
-                    <span>Điểm hòa vốn: <strong>{projected.isBreakEven ? 'ĐÃ VƯỢT' : 'ĐANG LỖ'}</strong></span>
+                    <span>Giá bán TB<strong>{Math.round(state.avgTicket / 1000)}k/ly</strong></span>
+                    <span>Định phí / tháng<strong>{shortM(state.fixedCost)}</strong></span>
+                    <span>Khách dự kiến<strong>{projected.demandCups} ly</strong></span>
+                    <span>Công suất tối đa<strong>{state.maxCapacityCups} ly</strong></span>
+                    <span>Kho nguyên liệu<strong>{state.stockCups} ly</strong></span>
+                    <span>Điểm hòa vốn<strong>{projected.isBreakEven ? 'ĐÃ VƯỢT' : 'ĐANG LỖ'}</strong></span>
                   </div>
                 </article>
 
@@ -515,31 +497,12 @@ export function Chapter2CoffeeScreen({
                   </header>
                   <p>{season.headline}</p>
                   <div className="cf-stats-grid">
-                    <span>Doanh thu dự kiến: <strong>+{shortM(projected.revenue)}</strong></span>
-                    <span>Định phí + biến phí: <strong>−{shortM(projected.fixedCost + projected.variableCost)}</strong></span>
-                    <span>Lãi dự kiến: <strong className={projected.projectedProfit < 0 ? 'cf-red' : 'cf-green'}>{projected.projectedProfit >= 0 ? '+' : ''}{vnd(projected.projectedProfit)}</strong></span>
-                    <span>Tiền mặt ròng: <strong>{vnd(netCash)}</strong></span>
+                    <span>Doanh thu dự kiến<strong>+{shortM(projected.revenue)}</strong></span>
+                    <span>Định phí + biến phí<strong>−{shortM(projected.fixedCost + projected.variableCost)}</strong></span>
+                    <span>Lãi dự kiến<strong className={projected.projectedProfit < 0 ? 'cf-red' : 'cf-green'}>{projected.projectedProfit >= 0 ? '+' : ''}{vnd(projected.projectedProfit)}</strong></span>
+                    <span>Tiền mặt ròng<strong>{vnd(netCash)}</strong></span>
                   </div>
                 </article>
-
-                {coach ? (
-                  <aside className={`chapter-run__coach chapter-run__coach--${coach.severity}`}>
-                    <span className="cf-eyebrow">
-                      <MonoIcon name="sparkle" size={12} />
-                      <span>CỐ VẤN AI · PRO</span>
-                    </span>
-                    <strong>{coach.headline}</strong>
-                    <p>{coach.detail}</p>
-                    <ul className="cf-feed-list">
-                      {coach.bullets.map(b => <li key={b}>{b}</li>)}
-                    </ul>
-                  </aside>
-                ) : (
-                  <aside className="chapter-run__coach-teaser">
-                    <span>Cố vấn AI phân tích tồn kho &amp; điểm hòa vốn · PRO</span>
-                    {onOpenPro && <button type="button" onClick={onOpenPro}>Xem quyền lợi Pro</button>}
-                  </aside>
-                )}
 
                 <article className="cf-card">
                   <strong>Nhật ký gần đây</strong>

@@ -95,7 +95,7 @@ export function CompactForecastReality({ game, lap }: { game: GameState; lap: nu
           fontSize: '13px',
           fontWeight: 900,
           color: '#1e293b',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
         }}
       >
         Thị trường vòng này

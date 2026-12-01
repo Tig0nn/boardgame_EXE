@@ -56,7 +56,7 @@ export const MobileTradingPanel: React.FC<MobileTradingPanelProps> = ({
 
   // CÁC PHÂN HỆ KHÁC: GỌI TRADINGPANEL CHUẨN KÈM WRAPPER GAMIFIED
   return (
-    <div className="mobile-trading-wrapper w-full" style={{ fontFamily: "'Fredoka', sans-serif" }}>
+    <div className="mobile-trading-wrapper w-full" style={{ fontFamily: 'var(--font-body)' }}>
       <TradingPanel
         key={`${game.turn}-${game.log.length}`}
         game={game}
@@ -123,7 +123,7 @@ function MobileBondCreditView({
     <div
       className="mobile-bond-panel flex flex-col gap-3"
       style={{
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
         color: '#381F0B',
         writingMode: 'horizontal-tb',
       }}
@@ -236,7 +236,7 @@ function MobileBondCreditView({
                       position: 'relative',
                       transition: 'all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       transform: isSelected ? 'scale(1.02)' : 'scale(1)',
-                      fontFamily: "'Fredoka', sans-serif",
+                      fontFamily: 'var(--font-body)',
                     }}
                   >
                     {/* Header: Badge Hạng & Tên */}
@@ -379,7 +379,7 @@ function MobileBondCreditView({
                       opacity: canAfford ? 1 : 0.6,
                       boxShadow: isChipSelected ? '0 2px 6px rgba(217, 119, 6, 0.25)' : 'none',
                       transition: 'all 0.15s ease',
-                      fontFamily: "'Fredoka', sans-serif",
+                      fontFamily: 'var(--font-body)',
                     }}
                   >
                     {p.label}
@@ -506,7 +506,7 @@ function MobileBondCreditView({
                 textTransform: 'uppercase',
                 letterSpacing: '0.5px',
                 transition: 'transform 0.12s ease',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
               }}
               onPointerDown={(e) => {
                 if (preview.valid && available) {
@@ -543,7 +543,7 @@ function MobileBondCreditView({
                 fontWeight: 800,
                 cursor: 'pointer',
                 transition: 'opacity 0.15s ease',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 textDecoration: 'none',
               }}
             >
@@ -624,7 +624,7 @@ function MobileBondCreditView({
                 borderRadius: '8px',
                 border: '1px solid #CBD5E1',
                 fontSize: '12px',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
               }}
             >
               {availableLots.map((x) => (

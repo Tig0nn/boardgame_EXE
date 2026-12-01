@@ -214,7 +214,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
           border: '2.5px solid #D97706',
           boxShadow: '0 25px 60px rgba(0, 0, 0, 0.75), 0 0 25px rgba(217, 119, 6, 0.35), inset 0 0 0 2px rgba(254, 243, 199, 0.9)',
           boxSizing: 'border-box',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
           animation: 'guideScaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
           display: 'flex',
           flexDirection: 'column',
@@ -349,7 +349,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
                     : '0 1px 2px rgba(0,0,0,0.05)',
                   transform: active ? 'scale(1.04)' : 'scale(1)',
                   transition: 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                 }}
               >
                 <span style={{ fontSize: '13px' }}>{ch.icon}</span>
@@ -424,7 +424,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
                 color: '#1e1b4b',
                 lineHeight: 1.25,
                 textShadow: '0 1px 0 rgba(255, 255, 255, 0.8)',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -496,7 +496,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
             lineHeight: 1.45,
             wordBreak: 'break-word',
             overflowWrap: 'break-word',
-            fontFamily: "'Fredoka', sans-serif",
+            fontFamily: 'var(--font-body)',
             animation: 'chapterSlideFade 0.22s cubic-bezier(0.2, 0.9, 0.4, 1.0)',
           }}
         >
@@ -929,7 +929,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
                     currentTab === chapters.length - 1
                       ? '0 1px 1px rgba(255,255,255,0.6)'
                       : '0 1px 2px rgba(0,0,0,0.35)',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                 }}
                 onPointerDown={(e) => {
                   (e.currentTarget as HTMLElement).style.transform = 'scale(0.94)';

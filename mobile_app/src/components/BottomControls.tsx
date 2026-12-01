@@ -91,7 +91,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             marginBottom: '4px',
             pointerEvents: 'none',
             animation: 'popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
-            fontFamily: "'Fredoka', sans-serif",
+            fontFamily: 'var(--font-display)',
           }}
         >
           <img

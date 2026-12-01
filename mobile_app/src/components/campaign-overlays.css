@@ -7,7 +7,7 @@
   padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
   background: rgba(6, 15, 11, 0.78);
   backdrop-filter: blur(5px);
-  font-family: 'Fredoka', sans-serif;
+  font-family: var(--font-body);
 }
 
 .campaign-modal-card {
@@ -216,40 +216,30 @@
 
 .rulebook-tabs {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .rulebook-tabs button {
   min-height: 36px;
+  padding: 6px 10px;
   border-radius: 10px;
   border: 1px solid #e2c99d;
   background: #faf0da;
   color: #6c491b;
-  font: inherit;
+  font-family: var(--font-body);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rulebook-tabs button.is-active {
   border-color: #c84b17;
   background: #df4d1c;
   color: #ffffff;
-}
-
-.rulebook-carryover-pill {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px dashed #c89f54;
-  background: #fff6df;
-  font-size: 12px;
-  color: #5b3b12;
 }
 
 .rulebook-page-card {
@@ -267,25 +257,26 @@
   border-radius: 999px;
   background: #fce7d2;
   color: #a13a0e;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
 .rulebook-page-card h3 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 18px;
   color: #291807;
 }
 
 .rulebook-page-summary {
   margin: 0;
-  padding: 10px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #f5b9c5;
   background: #fff4f6;
   color: #4f1d28;
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
   font-weight: 600;
 }
 
@@ -293,20 +284,22 @@
   margin: 0;
   padding-left: 18px;
   display: grid;
-  gap: 6px;
+  gap: 7px;
   font-size: 12.5px;
-  line-height: 1.45;
+  font-weight: 500;
+  line-height: 1.5;
   color: #3d2c19;
 }
 
 .rulebook-page-tip {
   margin: 0;
-  padding: 9px 10px;
+  padding: 9px 11px;
   border-radius: 10px;
   background: #eef8f1;
   color: #165936;
   font-size: 12px;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .rulebook-nav-row {

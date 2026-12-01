@@ -5,7 +5,6 @@ import {
   computeStocksNetWorth,
   countActiveOrders,
   getAssetValuationLabel,
-  getStocksCoachBrief,
   reduceStocksRun,
   STOCK_ASSETS,
   STOCK_ROUND_SCRIPTS,
@@ -50,16 +49,13 @@ function tileIconName(kind: StockTileKind): MonoIconName {
 export function Chapter3StocksScreen({
   chapter,
   state,
-  aiCompanionExtended = false,
   isMuted = false,
   onToggleMute,
   onOpenSettings,
   onDispatch,
   onBack,
   onReplay,
-  onOpenInventory,
   onOpenRules,
-  onOpenPro,
 }: {
   chapter: ChapterDefinition
   state: StocksRunState
@@ -200,7 +196,6 @@ export function Chapter3StocksScreen({
   const distinctAssets = state.holdings.filter(h => h.shares > 0).length
   const activeOrders = countActiveOrders(state)
   const script = STOCK_ROUND_SCRIPTS[state.round - 1] ?? STOCK_ROUND_SCRIPTS[0]
-  const coach = aiCompanionExtended ? getStocksCoachBrief(state) : null
   const displayTileIndex = animation ? animatedTile : state.position
   const inspectedTile = inspectedTileId !== null ? STOCK_TILES[inspectedTileId] ?? null : null
   const canSubscribeIpo = state.ipoAvailable && !state.ipoSubscribed && state.phase === 'rolling'
@@ -336,19 +331,6 @@ export function Chapter3StocksScreen({
                 <h2>Bảng Điện &amp; Danh Mục</h2>
               </div>
               <div className="st-sheet-header__actions">
-                {onOpenInventory && (
-                  <button
-                    type="button"
-                    className="st-mini-link-btn"
-                    onClick={() => {
-                      setDrawerTab(null)
-                      onOpenInventory()
-                    }}
-                  >
-                    <MonoIcon name="cash" size={13} />
-                    <span>Ví xuyên suốt</span>
-                  </button>
-                )}
                 <button type="button" className="st-close-btn" aria-label="Đóng bảng điện" onClick={() => setDrawerTab(null)}>✕</button>
               </div>
             </div>
@@ -364,7 +346,7 @@ export function Chapter3StocksScreen({
               </button>
               <button type="button" className={drawerTab === 'news' ? 'is-active' : ''} onClick={() => setDrawerTab('news')}>
                 <MonoIcon name="report" size={15} />
-                <span>Bản Tin &amp; Pro</span>
+                <span>Quỹ &amp; Nhật ký</span>
               </button>
             </nav>
 
@@ -413,10 +395,10 @@ export function Chapter3StocksScreen({
                       </header>
                       <p>{asset.note}</p>
                       <div className="st-stats-grid">
-                        <span>Giá: <strong>{(livePrice / 1000).toFixed(1)}k</strong></span>
-                        <span>Kỳ trước: <strong className={pct < 0 ? 'st-red' : 'st-green'}>{pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</strong></span>
-                        <span>Cổ tức: <strong>{(asset.dividendBps / 100).toFixed(1)}%/năm</strong></span>
-                        <span>Đang giữ: <strong>{held ? held.shares.toLocaleString('vi-VN') : 0}</strong></span>
+                        <span>Giá hiện tại<strong>{(livePrice / 1000).toFixed(1)}k</strong></span>
+                        <span>Kỳ trước<strong className={pct < 0 ? 'st-red' : 'st-green'}>{pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</strong></span>
+                        <span>Cổ tức / năm<strong>{(asset.dividendBps / 100).toFixed(1)}%</strong></span>
+                        <span>Đang giữ<strong>{held ? held.shares.toLocaleString('vi-VN') : 0} cp</strong></span>
                       </div>
                       <div className="st-card-actions">
                         <button
@@ -450,8 +432,8 @@ export function Chapter3StocksScreen({
                     <span className="st-tag">{activeOrders}/{STOCKS_WIN_GOALS.maxConditionalOrders} lệnh chờ</span>
                   </header>
                   <div className="st-stats-grid">
-                    <span>Giá trị cổ phiếu/vàng: <strong>{vnd(portfolioVal)}</strong></span>
-                    <span>Đa dạng: <strong>{distinctAssets}/3 mã tối thiểu</strong></span>
+                    <span>Giá trị cổ phiếu / vàng<strong>{vnd(portfolioVal)}</strong></span>
+                    <span>Đa dạng mã<strong>{distinctAssets}/3 mã tối thiểu</strong></span>
                   </div>
                 </article>
 
@@ -471,10 +453,10 @@ export function Chapter3StocksScreen({
                         </span>
                       </header>
                       <div className="st-stats-grid">
-                        <span>Giá vốn: <strong>{(h.avgCost / 1000).toFixed(1)}k</strong></span>
-                        <span>Giá hiện tại: <strong>{(livePrice / 1000).toFixed(1)}k</strong></span>
-                        <span>Giá trị: <strong>{vnd(value)}</strong></span>
-                        <span>Bảo vệ: <strong>{h.stopLossActive ? 'Cắt lỗ ON' : h.takeProfitActive ? 'Chốt lời ON' : 'Chưa bật'}</strong></span>
+                        <span>Giá vốn TB<strong>{(h.avgCost / 1000).toFixed(1)}k</strong></span>
+                        <span>Giá hiện tại<strong>{(livePrice / 1000).toFixed(1)}k</strong></span>
+                        <span>Giá trị hiện tại<strong>{vnd(value)}</strong></span>
+                        <span>Lệnh bảo vệ<strong>{h.stopLossActive ? 'Cắt lỗ ON' : h.takeProfitActive ? 'Chốt lời ON' : 'Chưa bật'}</strong></span>
                       </div>
                       <div className="st-card-actions">
                         <button
@@ -561,25 +543,6 @@ export function Chapter3StocksScreen({
                   </div>
                 </article>
 
-                {coach ? (
-                  <aside className={`chapter-run__coach chapter-run__coach--${coach.severity}`}>
-                    <span className="st-eyebrow">
-                      <MonoIcon name="sparkle" size={12} />
-                      <span>CỐ VẤN AI · PRO</span>
-                    </span>
-                    <strong>{coach.headline}</strong>
-                    <p>{coach.detail}</p>
-                    <ul className="st-feed-list">
-                      {coach.bullets.map(b => <li key={b}>{b}</li>)}
-                    </ul>
-                  </aside>
-                ) : (
-                  <aside className="chapter-run__coach-teaser">
-                    <span>Cố vấn AI phân tích Cắt Lỗ &amp; bẫy cổ phiếu · PRO</span>
-                    {onOpenPro && <button type="button" onClick={onOpenPro}>Xem quyền lợi Pro</button>}
-                  </aside>
-                )}
-
                 {state.clues.length > 0 && (
                   <article className="st-card">
                     <strong>Cảnh báo đã thu thập</strong>
@@ -665,7 +628,7 @@ export function Chapter3StocksScreen({
               </div>
             </div>
             <p className="st-advisor-note">
-              Mang 100% sang Chương 4: <strong>{vnd(state.cash + state.savings + portfolioVal)}</strong> tiền mặt quy đổi · <strong>{vnd(state.debt)}</strong> nợ · Tổng TS ròng {vnd(netWorth)}.
+              Tổng kết Chương 3: <strong>{vnd(state.cash + state.savings + portfolioVal)}</strong> tiền mặt &amp; giá trị quy đổi · <strong>{vnd(state.debt)}</strong> nợ · Tài sản ròng {vnd(netWorth)}.
             </p>
             <button type="button" className="st-btn-gold" onClick={handleReplayClick}>Chơi lại Chương 3</button>
             <button type="button" className="st-btn-secondary" onClick={onBack}>Về bản đồ chương</button>

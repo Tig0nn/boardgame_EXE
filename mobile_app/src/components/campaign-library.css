@@ -5,7 +5,7 @@
   padding: max(28px, env(safe-area-inset-top)) clamp(18px, 5vw, 42px) max(28px, env(safe-area-inset-bottom));
   color: #f7f2e8;
   background: radial-gradient(ellipse at 50% -15%, #31472c 0, #15251d 45%, #09120f 100%);
-  font-family: 'Fredoka', sans-serif;
+  font-family: var(--font-body);
   scrollbar-width: thin;
 }
 .campaign-library__header { display:flex; align-items:center; gap:14px; max-width:760px; margin:0 auto; }

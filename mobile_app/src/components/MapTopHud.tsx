@@ -28,7 +28,7 @@ export const MapTopHud: React.FC<MapTopHudProps> = ({
         padding: '0 36px',
         boxSizing: 'border-box',
         pointerEvents: 'auto',
-        fontFamily: "'Fredoka', sans-serif",
+        fontFamily: 'var(--font-body)',
       }}
     >
       <div

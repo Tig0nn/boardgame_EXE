@@ -135,7 +135,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
           outline: '2px solid #5C3513',
           borderRadius: '28px',
           boxShadow: '0 25px 60px rgba(0, 0, 0, 0.85), inset 0 0 25px rgba(184, 144, 91, 0.25)',
-          fontFamily: "'Fredoka', sans-serif",
+          fontFamily: 'var(--font-body)',
           boxSizing: 'border-box',
           overflow: 'hidden',
           display: 'flex',
@@ -232,7 +232,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                 alignItems: 'center',
                 gap: '8px',
                 transition: 'all 0.15s ease',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -262,7 +262,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                 alignItems: 'center',
                 gap: '8px',
                 transition: 'all 0.15s ease',
-                fontFamily: "'Fredoka', sans-serif",
+                fontFamily: 'var(--font-body)',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -414,7 +414,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '5px',
-                    fontFamily: "'Fredoka', sans-serif",
+                    fontFamily: 'var(--font-body)',
                     color: '#381F0B',
                   }}
                 >
@@ -637,7 +637,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                           color: '#78350F',
                           cursor: 'pointer',
                           fontWeight: 600,
-                          fontFamily: "'Fredoka', sans-serif",
+                          fontFamily: 'var(--font-body)',
                           transition: 'all 0.15s ease',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -767,7 +767,7 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '4px',
-                  fontFamily: "'Fredoka', sans-serif",
+                  fontFamily: 'var(--font-body)',
                 }}
               >
                 {game.log.length === 0 ? (
@@ -799,14 +799,14 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                           alignItems: 'center',
                         }}
                       >
-                        <span style={{ fontFamily: "'Fredoka', sans-serif", whiteSpace: 'nowrap' }}>
+                        <span style={{ fontFamily: 'var(--font-body)', whiteSpace: 'nowrap' }}>
                           #{entry.sequence} · Vòng {entry.before.lap}
                         </span>
                         <strong
                           style={{
                             marginLeft: '6px',
                             color: '#2b1103',
-                            fontFamily: "'Fredoka', sans-serif",
+                            fontFamily: 'var(--font-body)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',

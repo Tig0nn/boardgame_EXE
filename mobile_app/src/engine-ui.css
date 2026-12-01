@@ -9,10 +9,10 @@
 }
 .modal::-webkit-scrollbar, .modal *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 .modal::backdrop { background: rgba(12, 10, 8, 0.75) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; }
-.modal h2 { font: 800 clamp(19px, 5.5vw, 24px)/1.25 'Fredoka', sans-serif; margin: 8px 0 16px; color: #451a03; overflow-wrap: break-word; word-break: break-word; }
-.modal h3 { font-size: clamp(15px, 4vw, 18px); margin-block: 8px; font-family: 'Fredoka', sans-serif; overflow-wrap: break-word; word-break: break-word; }
+.modal h2 { font: 800 clamp(19px, 5.5vw, 24px)/1.25 var(--font-display); margin: 8px 0 16px; color: #451a03; overflow-wrap: break-word; word-break: break-word; }
+.modal h3 { font-size: clamp(15px, 4vw, 18px); margin-block: 8px; font-family: var(--font-display); overflow-wrap: break-word; word-break: break-word; }
 .modal p { margin-block: 10px; overflow-wrap: break-word; word-break: break-word; }
-.modal label { display: block; margin-block: 10px 4px; font-family: 'Fredoka', sans-serif; }
+.modal label { display: block; margin-block: 10px 4px; font-family: var(--font-body); font-weight: 600; }
 .modal select, .modal input:not([type='radio']) {
   font: inherit; font-size: 15px; width: 100%; min-height: 40px; padding: 8px 10px;
   color: #2c1808; background: rgba(254, 252, 243, 0.95); border: 1.5px solid #b8905b; border-radius: 3px;
@@ -25,7 +25,7 @@
 .button, .decision-button, .funding-source {
   min-height: 40px; padding: 8px 12px; border-radius: 3px; border: 1.5px solid #b8905b;
   color: #2c1808; background: linear-gradient(180deg, #fefae0 0%, #ecd9b3 100%);
-  font-family: 'Fredoka', sans-serif;
+  font-family: var(--font-body);
 }
 .full-button { display: block; width: 100%; margin-top: 10px; }
 .primary { background: linear-gradient(180deg, #fefae0 0%, #ecd9b3 100%); color: #451a03; border-color: #b45309; font-weight: 800; }
@@ -36,19 +36,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 .modal:focus-visible { outline: none; }
 .modal-close { float: right; min-width: 36px; min-height: 36px; background: transparent; color: #991b1b; border: 0; font-size: 18px; font-weight: 900; }
-.section-kicker { display: block; font-size: 11px; font-weight: 800; color: #b45309; letter-spacing: .05em; font-family: 'Fredoka', sans-serif; }
-.modal small, .inline-note { font-size: 12.5px; color: #5c3513; }
+.section-kicker { display: block; font-size: 11px; font-weight: 700; color: #b45309; letter-spacing: .05em; font-family: var(--font-body); }
+.modal small, .inline-note { font-size: 12.5px; color: #5c3513; font-weight: 500; }
 .event-cash { padding-block: 6px; border-block: 1px dashed rgba(184, 144, 91, 0.45); }
 .decision-button { display: flex; flex-direction: column; text-align: left; width: 100%; gap: 4px; margin-top: 8px; }
-.decision-button span { font-size: 12px; }
+.decision-button span { font-size: 12px; font-weight: 500; }
 /* Financial sheets keep one native scroll surface, with scrollbar hidden for sleek touch immersion. */
 .modal.financial-modal { scrollbar-width: none; -ms-overflow-style: none; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 .financial-modal .decision-button { gap: 6px; padding: 10px 14px; }
 .financial-modal .decision-button strong { font-size: 15px; line-height: 1.4; color: #451a03; }
 .financial-modal .decision-button span { font-size: 12.5px; line-height: 1.4; color: #5c3513; }
 .financial-modal .payment-comparison { color: #991b1b; }
-.financial-modal .trade-facts strong { font-size: 16px; font-variant-numeric: tabular-nums; color: #2c1808; }
-.financial-modal .trade-facts > div { gap: 4px 12px; }
+.financial-modal .trade-facts strong { font-size: 15px; font-variant-numeric: tabular-nums; color: #2c1808; }
+.financial-modal .trade-facts > div { gap: 6px 16px; }
 .financial-modal .trade-risk { line-height: 1.5; }
 .financial-modal .savings-period-note { margin-block: 8px; }
 .money-input { position: relative; }
@@ -57,16 +57,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .input-error, .negative { color: #991b1b; }
 .positive, .transaction-feedback { color: #15803d; }
 .trade-facts, .business-purchase-facts, .decision-preview, .summary-lines,
-.rebalance-balances, .debt-box, .asset-list, .forecast-assets { display: grid; gap: 8px; margin-block: 12px; }
+.rebalance-balances, .debt-box, .asset-list, .forecast-assets { display: grid; gap: 10px; margin-block: 12px; }
 .trade-facts > div, .business-purchase-facts > div, .decision-preview > span,
 .summary-lines > div, .rebalance-balances > div, .debt-box > span, .forecast-assets > div {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0;
-  overflow-wrap: break-word; word-break: break-word;
+  display: flex; justify-content: space-between; align-items: center; gap: 6px 16px; padding: 5px 4px;
+  border-bottom: 1px dashed rgba(184, 144, 91, 0.24);
+  flex-wrap: wrap; min-width: 0; overflow-wrap: break-word; word-break: break-word;
+}
+.trade-facts > div:last-child, .business-purchase-facts > div:last-child,
+.summary-lines > div:last-child, .rebalance-balances > div:last-child, .forecast-assets > div:last-child {
+  border-bottom: none;
+}
+.trade-facts > div > span:first-child, .trade-facts dt,
+.business-purchase-facts dt, .business-purchase-facts > div > span:first-child,
+.summary-lines > div > span:first-child, .rebalance-balances > div > span:first-child,
+.forecast-assets > div > span:first-child, .goal-conditions > div > span:first-child {
+  font-weight: 500; color: #5c3513; flex: 1 1 auto; min-width: 0;
 }
 .trade-facts > div { flex-wrap: wrap; }
 .trade-facts small { flex-basis: 100%; }
-.trade-remaining { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
-.decision-preview strong, .summary-lines strong { text-align: right; white-space: nowrap; margin-left: auto; }
+.trade-remaining { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-block: 12px; }
+.decision-preview strong, .summary-lines strong, .trade-facts strong, .rebalance-balances strong, .forecast-assets strong, .trade-remaining strong {
+  text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto;
+}
+.decision-preview strong, .summary-lines strong { white-space: nowrap; }
 .modal fieldset { border: 0; padding: 0; margin-block: 14px; min-width: 0; }
 .funding-sources { display: grid; gap: 6px; }
 .funding-source { display: flex; align-items: center; gap: 8px; text-align: left; flex-wrap: wrap; }
@@ -89,10 +103,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .asset-row > div { flex: 1; }
 .asset-row small { display: block; }
 .net-worth > span, .net-worth > small, .result-worth > span { display: block; }
-.net-worth > strong, .result-worth > strong { font-size: 24px; color: #2c1808; font-family: 'Fredoka', sans-serif; }
+.net-worth > strong, .result-worth > strong { font-size: 24px; color: #2c1808; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
 .goal-track progress { width: 100%; accent-color: #b45309; }
 .goal-conditions, .cashflow { margin-block: 14px; }
-.goal-conditions > div { display: flex; align-items: baseline; gap: 8px; }
+.goal-conditions > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
 .full-log pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; user-select: text; }
 .game-error { position: fixed; z-index: 10000; bottom: 16px; left: 12px; right: 12px; margin: auto;
   max-width: 460px; background: #4c1827; color: #fff; border: 1px solid #fda4af; padding: 12px; border-radius: 6px; }
@@ -110,9 +124,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .mobile-hud { position: absolute; top: max(40px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 30;
   padding: 6px 10px; border: none; border-radius: 0; background: transparent; box-shadow: none; }
 .hud-row, .hud-actions, .hud-goal { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hud-wallet span { display: block; font-size: 10.5px; letter-spacing: .08em; color: #fde68a; font-family: 'Fredoka', sans-serif; }
-.hud-wallet strong { font: 800 22px/1.2 'Fredoka', sans-serif; color: #ffffff; }
-.hud-help { width: 40px; height: 40px; border: none; border-radius: 50%; background: transparent; color: white; font: 800 18px 'Fredoka', sans-serif; cursor: pointer; }
+.hud-wallet span { display: block; font-size: 10.5px; letter-spacing: .08em; color: #fde68a; font-family: var(--font-body); }
+.hud-wallet strong { font: 800 22px/1.2 var(--font-display); color: #ffffff; font-variant-numeric: tabular-nums; }
+.hud-help { width: 40px; height: 40px; border: none; border-radius: 50%; background: transparent; color: white; font: 800 18px var(--font-display); cursor: pointer; }
 .hud-goal { margin-top: 4px; font-size: 12px; color: #fef3c7; }
 .mobile-hud progress { display: block; width: 100%; height: 6px; margin-top: 4px; accent-color: #b45309; }
 .mobile-hud > small { display: block; margin-top: 3px; color: #fde68a; font-size: 10.5px; }
@@ -120,7 +134,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .business-intro { display: flex; gap: 10px; align-items: center; color: #78350f; }
 .business-intro span { font-size: 11px; letter-spacing: .08em; }
 .business-intro h3 { color: #451a03; }
-.business-purchase-facts dd { font-weight: 800; text-align: right; }
+.business-purchase-facts dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; margin-left: auto; }
 .business-purchase-facts { padding: 10px 0; border-block: 1px dashed rgba(184, 144, 91, 0.45); }
 .result-medal { font-size: 56px; text-align: center; clear: both; }
 .game-result h2, .game-result .result-worth { text-align: center; }
@@ -235,7 +249,7 @@ fieldset.savings-terms label small {
 .game-result-container {
   writing-mode: horizontal-tb !important;
   text-orientation: mixed !important;
-  font-family: 'Fredoka', 'Baloo 2', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   box-sizing: border-box;
 }
 
@@ -341,21 +355,23 @@ fieldset.savings-terms label small {
 }
 
 /* ==========================================================================
-   UNIVERSAL FREDOKA FONT ENFORCEMENT & ENCOUNTER BUTTON GAMIFICATION
+   VIETNAMESE TYPOGRAPHY CONSISTENCY & ENCOUNTER BUTTON GAMIFICATION
    ========================================================================== */
 .mobile-app-root button,
 .mobile-trading-wrapper button,
-.mobile-trading-wrapper input,
-.mobile-trading-wrapper select,
-.mobile-trading-wrapper details summary,
 .gamified-modal-card button,
-.gamified-modal-card input,
-.gamified-modal-card select,
-.gamified-modal-card details summary,
 .business-modal button,
 .stock-modal button,
 .trading-panel button {
-  font-family: 'Fredoka', 'Baloo 2', system-ui, -apple-system, sans-serif !important;
+  font-family: var(--font-display) !important;
+}
+.mobile-trading-wrapper input,
+.mobile-trading-wrapper select,
+.mobile-trading-wrapper details summary,
+.gamified-modal-card input,
+.gamified-modal-card select,
+.gamified-modal-card details summary {
+  font-family: var(--font-body) !important;
 }
 
 
