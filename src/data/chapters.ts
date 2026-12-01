@@ -22,9 +22,9 @@ export const CHAPTERS: readonly ChapterDefinition[] = [
     status: 'available', requiredTier: 'free', engine: 'chapter-1',
   },
   {
-    id: 'chapter-2', number: 2, title: 'Cơn Sốt Địa Ốc & Tín Dụng',
-    subtitle: 'Bất động sản, đòn bẩy LTV, pháp lý & vượt bong bóng',
-    learningGoal: 'Làm chủ đòn bẩy LTV, thanh khoản, lãi suất thả nổi và vượt Boss 4 sóng sau 8 vòng.',
+    id: 'chapter-2', number: 2, title: 'Khởi Nghiệp Quán Cà Phê',
+    subtitle: 'Mở quán F&B, quản lý thu–chi & vượt điểm hòa vốn',
+    learningGoal: 'Vận hành quán cà phê qua 6 tháng (6 vòng bàn cờ), cân đối doanh thu, định phí, tồn kho và đạt lãi ròng dương.',
     status: 'available', requiredTier: 'free', prerequisiteId: 'chapter-1', engine: 'chapter-2',
   },
   {

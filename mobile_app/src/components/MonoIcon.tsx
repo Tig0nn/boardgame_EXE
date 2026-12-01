@@ -15,6 +15,11 @@ const paths: Record<MonoIconName, ReactNode> = {
   arrow: <path d="M4 12h16m-6-6 6 6-6 6"/>,
   back: <path d="M20 12H4m6-6-6 6 6 6"/>,
   check: <path d="m5 12 4 4L19 6"/>,
+  coffee: <><path d="M5 10h11v4a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 4v3M12 4v3"/></>,
+  box: <><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5 12 13l8-4.5M12 13v7"/></>,
+  star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/>,
+  bank: <><path d="M3 10h18L12 4zM5 10v8M10 10v8M14 10v8M19 10v8M3 19h18"/></>,
+  megaphone: <><path d="M4 13v-2a2 2 0 0 1 2-2h4l8-4v14l-8-4H6a2 2 0 0 1-2-2z"/><path d="M8 15v4a2 2 0 0 0 2 2h1"/></>,
 }
 
 export function MonoIcon({ name, size = 24, label, className, ...props }: SVGProps<SVGSVGElement> & { name: MonoIconName; size?: number; label?: string }) {
