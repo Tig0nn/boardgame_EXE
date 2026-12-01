@@ -8,10 +8,10 @@ status: draft
 
 ## Điều hướng
 
-- Từ Entrance, người chơi vào bản đồ Chương 1 như hiện tại; một CTA riêng mở thư viện campaign.
-- Thư viện đọc registry: thẻ chương hiện trạng thái `available`, `in-progress`, `completed`, `coming-soon` hoặc `locked` và badge Free/Pro.
-- Chọn chương khả dụng mở intro/setup. Chọn chương Pro khi Free mở paywall; nút đóng/quay lại luôn trả về vị trí trước đó.
-- Trong ván, các panel giao dịch và sổ tay không reset state. Kết quả có đường về thư viện, chơi lại hoặc tiếp tục chương.
+- **Tab 1 (`Entrance`)**: Bấm Play để mở **Tab 2 (`Map`)**.
+- **Tab 2 (`Map`)**: Thanh đáy chỉ hiển thị **1 icon duy nhất: Tổng quan** (mở modal giải thích chi tiết về PlayBoard, 5 Chương và quy tắc xuyên suốt). 5 hòn đảo trên Map nối trực tiếp với 5 Chương trong registry (`available`, `completed`, `coming-soon`, `locked`).
+- **Tab 3 (Sổ tay luật chơi Chương N)**: Bấm vào đảo đã mở sẽ mở ngay Sổ tay luật chơi riêng của chương đó (tôn trọng Cài đặt tự hiện), bấm Bắt đầu để vào ván.
+- Trong ván chơi của mọi chương đều có nút **Túi đồ xuyên suốt** (xem Tiền mặt/Nợ mang từ chương trước & tiến trình 5 chương) và nút **Luật chơi (`?`)** của đúng chương đó. Kết quả cuối chương ghi nhận 100% Tiền mặt & Nợ mang sang chương kế tiếp.
 
 ## Màn hình dùng chung
 

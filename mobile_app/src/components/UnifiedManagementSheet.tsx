@@ -382,6 +382,9 @@ export const UnifiedManagementSheet: React.FC<UnifiedManagementSheetProps> = ({
                       <GoalChecks game={game} />
                     </div>
                   </details>
+                  <p style={{ margin: '4px 0 0', padding: '5px 8px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.14)', fontSize: '10.5px', lineHeight: 1.35, color: '#78350F', fontWeight: 600 }}>
+                    Túi đồ xuyên suốt: 100% Tiền mặt thực nhận &amp; Nợ còn lại cuối Chương 1 sẽ chuyển sang Chương 2.
+                  </p>
                 </div>
               </div>
 

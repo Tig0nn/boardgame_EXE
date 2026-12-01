@@ -67,7 +67,19 @@ function CashflowSparkline({ startingCash, history }: { startingCash: number; hi
   )
 }
 
-export function ChapterRunScreen({ chapter, state, detailedReports = false, aiCompanionExtended = false, onChoose, onContinue, onBack, onReplay, onOpenPro }: {
+export function ChapterRunScreen({
+  chapter,
+  state,
+  detailedReports = false,
+  aiCompanionExtended = false,
+  onChoose,
+  onContinue,
+  onBack,
+  onReplay,
+  onOpenPro,
+  onOpenInventory,
+  onOpenRules,
+}: {
   chapter: ChapterDefinition
   state: ChapterRunState
   detailedReports?: boolean
@@ -77,6 +89,8 @@ export function ChapterRunScreen({ chapter, state, detailedReports = false, aiCo
   onBack: () => void
   onReplay: () => void
   onOpenPro?: () => void
+  onOpenInventory?: () => void
+  onOpenRules?: () => void
 }) {
   const last = state.history.at(-1)
   const isFinished = state.phase === 'finished'
@@ -96,10 +110,22 @@ export function ChapterRunScreen({ chapter, state, detailedReports = false, aiCo
   return (
     <main className="chapter-run" aria-labelledby="chapter-run-title">
       <header className="chapter-run__header">
-        <button className="campaign-icon-button" type="button" aria-label="Về danh sách chương" onClick={onBack}><MonoIcon name="back" /></button>
+        <button className="campaign-icon-button" type="button" aria-label="Về bản đồ chương" onClick={onBack}><MonoIcon name="back" /></button>
         <div>
           <p className="campaign-eyebrow">CHƯƠNG {chapter.number} · KỲ {Math.min(state.round, 4)}/4</p>
           <h1 id="chapter-run-title">{chapter.title}</h1>
+        </div>
+        <div className="chapter-run__header-actions">
+          {onOpenInventory && (
+            <button className="chapter-run__tool-button" type="button" aria-label="Mở Túi đồ xuyên suốt" onClick={onOpenInventory}>
+              Túi đồ
+            </button>
+          )}
+          {onOpenRules && (
+            <button className="campaign-icon-button chapter-run__help-button" type="button" aria-label="Mở Sổ tay luật chơi chương" onClick={onOpenRules}>
+              ?
+            </button>
+          )}
         </div>
       </header>
 
@@ -265,7 +291,7 @@ export function ChapterRunScreen({ chapter, state, detailedReports = false, aiCo
           )}
 
           <button className="campaign-primary-button" type="button" onClick={onReplay}>Chơi lượt mới</button>
-          <button className="campaign-secondary-button" type="button" onClick={onBack}>Về danh sách chương</button>
+          <button className="campaign-secondary-button" type="button" onClick={onBack}>Về bản đồ chương</button>
         </section>
       )}
     </main>

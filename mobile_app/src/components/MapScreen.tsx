@@ -1,90 +1,76 @@
 import React, { useState, useRef, useEffect } from 'react';
+import type { ChapterId } from '../../../src/data/chapters.ts';
+import type { ChapterView } from '../../../src/game/master-session.ts';
 import {
   MAP_1_NODES,
   type MapNodeConfig,
-  type PlayerMapProgress,
-  loadMapProgress,
 } from '../game/map-progress';
 import { MapTopHud } from './MapTopHud';
 import { MapBottomDock } from './MapBottomDock';
-import { UnifiedGameGuide } from './UnifiedGameGuide';
-import { UnifiedManagementSheet } from './UnifiedManagementSheet';
-import type { GameState } from '../../../src/game/types';
-import { createMvpMobileGame } from '../game/session';
-import { loadGameLocally } from '../../../src/game/saved-game';
 import { sound } from '../utils/audio';
 import { assetUrl } from '../utils/assets';
 
 interface MapScreenProps {
   onBack: () => void;
-  onPlayNode: (node: MapNodeConfig) => void;
+  onSelectChapter: (chapterId: ChapterId) => void;
   onOpenSettings: () => void;
+  onOpenOverview: () => void;
+  chapters: ChapterView[];
   isMuted?: boolean;
   onToggleMute?: () => void;
-  game?: GameState;
-  onOpenInventory?: () => void;
-  onOpenRules?: () => void;
-  onOpenChapters?: () => void;
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({
   onBack,
-  onPlayNode,
+  onSelectChapter,
   onOpenSettings,
+  onOpenOverview,
+  chapters,
   isMuted = false,
   onToggleMute,
-  game,
-  onOpenInventory,
-  onOpenRules,
-  onOpenChapters,
 }) => {
-  const [activeGame] = useState<GameState>(() => game || loadGameLocally() || createMvpMobileGame());
-  const [progress] = useState<PlayerMapProgress>(() => loadMapProgress());
-  const [showInventory, setShowInventory] = useState(false);
-  const [showRules, setShowRules] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleOpenInventory = () => {
-    if (onOpenInventory) onOpenInventory();
-    else setShowInventory(true);
-  };
-
-  const handleOpenRules = () => {
-    if (onOpenRules) onOpenRules();
-    else setShowRules(true);
-  };
-
-  // Tự động định vị camera cuộn về Node 1 (vùng xuất phát) khi mở màn hình
+  // Tự động định vị camera cuộn về Đảo 1 (vùng xuất phát) khi mở màn hình
   useEffect(() => {
     if (scrollContainerRef.current) {
-      // Chiều cao canvas 2400px, viewport 1672px -> max scroll là 728px.
-      // Cuộn xuống 728px sẽ đưa Node 1 (ở 86.5%) vào vị trí quan sát lý tưởng
       scrollContainerRef.current.scrollTop = 728;
     }
   }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2400);
+    window.setTimeout(() => setToastMessage(null), 2400);
   };
 
-  const getNodeStatus = (node: MapNodeConfig): 'completed' | 'active' | 'locked' => {
-    // Chỉ duy nhất Chương 1 (Node 1 / id: '1.1') là mở khóa để chơi (gồm 4 vòng). Các Chương 2-5 đang cập nhật.
-    if (node.id === progress.activeNodeId || node.stageNumber === 1) return 'active';
-    return 'locked';
+  const chapterForNode = (node: MapNodeConfig): ChapterView | undefined =>
+    chapters.find(chapter => chapter.number === node.stageNumber);
+
+  const lockLabel = (chapter: ChapterView | undefined, stageNumber: number): string => {
+    if (!chapter || chapter.lockReason === 'coming-soon') {
+      return chapter?.requiredTier === 'pro' ? 'PRO · Đang cập nhật' : 'Đang cập nhật';
+    }
+    if (chapter.lockReason === 'pro') return 'Cần PlayBoard Pro';
+    if (chapter.lockReason === 'progression') return `Xong Chương ${Math.max(1, stageNumber - 1)} để mở`;
+    return 'Đang cập nhật';
   };
 
-  // Chạm trực tiếp vào Node: Nếu active/completed -> vào thẳng ván game ngay lập tức!
-  const handleNodeClick = (node: MapNodeConfig) => {
-    const status = getNodeStatus(node);
+  const handleNodeClick = (node: MapNodeConfig, chapter: ChapterView | undefined) => {
     sound.playClick();
-    if (status === 'locked') {
-      showToast(`Chương ${node.stageNumber}: Đang cập nhật!`);
+    if (!chapter || chapter.locked) {
+      if (chapter?.lockReason === 'coming-soon') {
+        showToast(`Chương ${node.stageNumber} (${chapter.title}): Đang cập nhật!`);
+      } else if (chapter?.lockReason === 'progression') {
+        showToast(`Hoàn thành Chương ${Math.max(1, node.stageNumber - 1)} để mở Chương ${node.stageNumber}!`);
+      } else if (chapter?.lockReason === 'pro') {
+        showToast(`Chương ${node.stageNumber}: Cần gói PlayBoard Pro!`);
+      } else {
+        showToast(`Chương ${node.stageNumber}: Đang cập nhật!`);
+      }
       return;
     }
-    // Chạm Node mở là vào thẳng game loop, không qua popup trung gian
-    onPlayNode(node);
+    onSelectChapter(chapter.id);
   };
 
   return (
@@ -130,13 +116,12 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             background: '#0284c7',
           }}
         >
-          {/* HÌNH NỀN BẢN ĐỒ TỐI ƯU map-no-nodes.webp (1080x2160, ~160KB) */}
           <img
             src={assetUrl('assets/map-no-nodes.webp')}
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = assetUrl('assets/map-no-nodes.jpg');
             }}
-            alt="Bản đồ phiêu lưu Chương 1"
+            alt="Bản đồ phiêu lưu 5 Chương"
             className="pointer-events-none select-none"
             style={{
               position: 'absolute',
@@ -149,7 +134,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             }}
           />
 
-          {/* ĐÈN CHIẾU & ĐÁM MÂY TRANG TRÍ TRÊN BẢN ĐỒ */}
           <div
             style={{
               position: 'absolute',
@@ -164,32 +148,31 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             }}
           />
 
-          {/* 4 INTERACTIVE LEVEL NODES (VÒNG 1 -> VÒNG 4) TRÊN 4 HÒN ĐẢO */}
+          {/* 5 ĐẢO TƯƠNG ỨNG 5 CHƯƠNG TRONG CAMPAIGN REGISTRY */}
           {MAP_1_NODES.map((node) => {
-            const status = getNodeStatus(node);
-            const isCompleted = status === 'completed';
-            const isActive = status === 'active';
-            const isLocked = status === 'locked';
+            const chapter = chapterForNode(node);
+            const isCompleted = chapter?.progress === 'completed';
+            const isLocked = !chapter || chapter.locked;
+            const isActive = !isLocked && !isCompleted;
 
             return (
               <div
                 key={node.id}
                 data-node-id={node.id}
                 data-testid={`map-node-${node.id}`}
-                onClick={() => handleNodeClick(node)}
+                onClick={() => handleNodeClick(node, chapter)}
                 style={{
                   position: 'absolute',
                   top: `${node.y}%`,
                   left: `${node.x}%`,
                   transform: 'translate(-50%, -50%)',
-                  zIndex: isActive ? 30 : 20,
+                  zIndex: !isLocked ? 30 : 20,
                   cursor: isLocked ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                 }}
               >
-                {/* Ghim Map Pin bồng bềnh trên Node Active */}
                 {isActive && (
                   <div
                     style={{
@@ -216,7 +199,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                   </div>
                 )}
 
-                {/* Vòng hào quang lan tỏa (Halo Pulse Ring) cho Node Active */}
                 {isActive && (
                   <div
                     style={{
@@ -231,7 +213,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                   />
                 )}
 
-                {/* KHỐI FLOATING NODE SẠCH SẼ - KHÔNG VIỀN CARD THÔ HỘP */}
                 <div
                   className={`floating-node-container ${isActive ? 'active-floating-node' : ''}`}
                   style={{
@@ -258,7 +239,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                     if (!isLocked) (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
                   }}
                 >
-                  {/* Ảnh Icon Node PNG / WebP Tối Ưu Nổi Tự Nhiên */}
                   <img
                     src={assetUrl(`assets/map-chapter-${node.stageNumber}.png`)}
                     onError={(e) => {
@@ -279,9 +259,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                     }}
                   />
 
-                  {/* TUYỆT ĐỐI KHÔNG HIỂN THỊ ICON Ổ KHÓA 🔒 Ở ĐÂY */}
-
-                  {/* Huy Hiệu Hoàn Thành (Completed State) */}
                   {isCompleted && (
                     <div
                       style={{
@@ -305,17 +282,17 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                   )}
                 </div>
 
-                {/* Badge trạng thái "Đang cập nhật" dưới Node bị khóa */}
-                {isLocked && (
+                {chapter && (
                   <div
                     style={{
                       marginTop: '6px',
                       background: 'rgba(15, 23, 42, 0.88)',
-                      border: '1.5px solid rgba(148, 163, 184, 0.3)',
-                      padding: '3px 14px',
+                      border: `1.5px solid ${isLocked ? 'rgba(148, 163, 184, 0.3)' : 'rgba(251, 191, 36, 0.65)'}`,
+                      padding: '3px 12px',
                       borderRadius: '14px',
                       boxShadow: '0 4px 10px rgba(0, 0, 0, 0.6)',
                       display: 'flex',
+                      flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
                       backdropFilter: 'blur(4px)',
@@ -326,14 +303,14 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                       style={{
                         fontSize: '12px',
                         fontWeight: 800,
-                        color: '#fbbf24',
-                        letterSpacing: '0.4px',
+                        color: isLocked ? '#fbbf24' : '#fef3c7',
+                        letterSpacing: '0.3px',
                         lineHeight: 1.2,
                         whiteSpace: 'nowrap',
                         fontFamily: "'Fredoka', sans-serif",
                       }}
                     >
-                      Đang cập nhật
+                      {isLocked ? lockLabel(chapter, node.stageNumber) : chapter.title}
                     </span>
                   </div>
                 )}
@@ -343,7 +320,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         </div>
       </div>
 
-      {/* 2. HIỆU ỨNG MỜ GRADIENT ĐẦU TRANG ĐẢM BẢO HUD LUÔN RÕ RÀNG */}
+      {/* 2. HIỆU ỨNG MỜ GRADIENT ĐẦU TRANG */}
       <div
         style={{
           position: 'absolute',
@@ -357,7 +334,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         }}
       />
 
-      {/* 3. TOP HUD CỐ ĐỊNH (TỐI GIẢN: LOGO MỎ HỖN + ÂM THANH + CÀI ĐẶT) */}
+      {/* 3. TOP HUD CỐ ĐỊNH */}
       <MapTopHud
         onBack={onBack}
         onOpenSettings={onOpenSettings}
@@ -365,32 +342,30 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         onToggleMute={onToggleMute}
       />
 
-      {/* 4. BOTTOM UTILITY DOCK CỐ ĐỊNH (TÚI ĐỒ VÀ KIẾN THỨC NEO 2 GÓC BIÊN, KHÔNG VIỀN THẺ) */}
-      <MapBottomDock
-        onOpenInventory={handleOpenInventory}
-        onOpenRules={handleOpenRules}
-        onOpenChapters={onOpenChapters}
-      />
+      {/* 4. DUY NHẤT 1 NÚT TỔNG QUAN Ở ĐÁY BẢN ĐỒ */}
+      <MapBottomDock onOpenOverview={onOpenOverview} />
 
-      {/* 6. TOAST THÔNG BÁO NHANH */}
+      {/* 5. TOAST THÔNG BÁO NHANH */}
       {toastMessage && (
         <div
+          role="status"
           style={{
             position: 'absolute',
-            bottom: '150px',
+            bottom: '110px',
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'rgba(15, 23, 42, 0.96)',
             color: '#fef3c7',
-            padding: '12px 26px',
-            borderRadius: '24px',
-            border: '2.5px solid #f59e0b',
+            padding: '10px 20px',
+            borderRadius: '20px',
+            border: '2px solid #f59e0b',
             boxShadow: '0 12px 30px rgba(0,0,0,0.8)',
-            fontSize: '20px',
+            fontSize: '15px',
             fontWeight: 800,
             fontFamily: "'Fredoka', sans-serif",
             zIndex: 100,
-            whiteSpace: 'nowrap',
+            maxWidth: '90%',
+            textAlign: 'center',
             animation: 'fadeIn 0.2s ease',
           }}
         >
@@ -398,22 +373,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         </div>
       )}
 
-      {/* 7. MODAL TÚI ĐỒ (FALLBACK NẾU KHÔNG CÓ onOpenInventory TỪ ROOT LAYER) */}
-      {!onOpenInventory && showInventory && (
-        <UnifiedManagementSheet
-          game={activeGame}
-          initialTab="portfolio"
-          onClose={() => setShowInventory(false)}
-          onHelp={() => handleOpenRules()}
-        />
-      )}
-
-      {/* 8. MODAL KIẾN THỨC & LUẬT CHƠI (FALLBACK NẾU KHÔNG CÓ onOpenRules TỪ ROOT LAYER) */}
-      {!onOpenRules && showRules && (
-        <UnifiedGameGuide firstTime={false} onClose={() => setShowRules(false)} />
-      )}
-
-      {/* CSS KEYFRAMES CHO MAP SCREEN VÀ CUỘN MƯỢT MÀ */}
       <style>{`
         .map-scroll-viewport::-webkit-scrollbar {
           display: none;
@@ -445,5 +404,4 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   );
 };
 
-// Export tương thích
 export const MapSelectScreen = MapScreen;

@@ -1,21 +1,37 @@
 status: draft
 screens:
-  - id: campaign-library
-    purpose: Chọn một trong năm chương và hiểu tiến độ/quyền truy cập.
-    entry_points: [entrance, chapter-result, map]
-    primary_actions: [continue-chapter, select-chapter, learn-pro]
-    states: [loading, available, in-progress, completed, coming-soon, locked, storage-error]
-    layout: [campaign-header, chapter-list, tier-status, primary-navigation]
-    edge_cases: [unknown-chapter-id, stale-save, locked-pro-chapter, storage-unavailable]
-    data_needs: [chapter-registry, tier, progress, checkpoint-summary]
-  - id: chapter-intro
-    purpose: Giải thích mục tiêu, bối cảnh, rủi ro và cách chơi trước khi bắt đầu.
-    entry_points: [campaign-library]
-    primary_actions: [start, resume]
-    states: [ready, checkpoint-available, unavailable]
-    layout: [chapter-title, learning-goal, financial-rules, setup-controls]
+  - id: map-hub
+    purpose: Bản đồ 5 Đảo gắn 5 Chương và duy nhất 1 nút Tổng quan giới thiệu chi tiết game.
+    entry_points: [entrance, chapter-run, chapter-1]
+    primary_actions: [select-chapter-island, open-overview]
+    states: [available, completed, coming-soon, locked-progression, locked-pro]
+    layout: [top-hud, five-chapter-islands, single-overview-dock]
+    edge_cases: [locked-chapter-toast, storage-unavailable]
+    data_needs: [chapter-registry, persistent-wallet]
+  - id: game-overview
+    purpose: Giới thiệu chi tiết trò chơi, hành trình 5 chương, ví carryover, Túi đồ xuyên suốt và quyền lợi Pro.
+    entry_points: [map-hub, chapter-run]
+    primary_actions: [close, activate-pro-mock-dev]
+    states: [free-tier, pro-tier, mock-enabled-dev, mock-disabled-production]
+    layout: [intro-lead, core-rules, persistent-wallet-summary, five-chapter-list, tier-benefits]
+    edge_cases: [mock-activation-unavailable]
+    data_needs: [chapter-registry, tier, persistent-wallet]
+  - id: chapter-rulebook
+    purpose: Hiển thị Sổ tay luật chơi riêng biệt của Chương N ngay khi người chơi bấm vào chương hoặc bấm icon Luật chơi.
+    entry_points: [map-hub, chapter-run]
+    primary_actions: [start-chapter, step-page, close]
+    states: [first-time-entry, in-game-help]
+    layout: [chapter-header, step-tabs, carryover-pill, rulebook-card, navigation-footer]
     edge_cases: [invalid-checkpoint, missing-ruleset]
-    data_needs: [chapter-definition, difficulty-profile]
+    data_needs: [chapter-rulebook, persistent-wallet]
+  - id: campaign-inventory
+    purpose: Túi đồ xuyên suốt từ Chương 1 đến Chương cuối, theo dõi Tiền mặt/Nợ carryover và số dư từng chương.
+    entry_points: [chapter-1, chapter-run]
+    primary_actions: [inspect-wallet, inspect-chapter-balances, close]
+    states: [in-progress, completed]
+    layout: [current-wallet, carryover-source, chapter-balance-ledger, learned-concepts]
+    edge_cases: [negative-net-carryover, no-completed-chapters]
+    data_needs: [chapter-registry, persistent-wallet, learned-concepts]
   - id: chapter-run
     purpose: Hiển thị quyết định kỳ và hậu quả tài chính từ engine (ẩn hoàn toàn seed và thông số % ẩn).
     entry_points: [chapter-intro, checkpoint-resume]

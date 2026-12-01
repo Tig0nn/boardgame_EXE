@@ -1,7 +1,10 @@
 .chapter-run { position:absolute; inset:0; overflow-y:auto; padding:max(20px,env(safe-area-inset-top)) clamp(14px,4vw,36px) max(24px,env(safe-area-inset-bottom)); color:#f7f2e8; background:radial-gradient(ellipse at 50% -10%,#31472c,#15251d 48%,#09120f); font-family:'Fredoka',sans-serif; }
-.chapter-run__header { display:flex; align-items:center; gap:12px; max-width:760px; margin:0 auto 12px; }
-.chapter-run__header>div { min-width:0; }
-.chapter-run__header h1 { margin:0; font-size:clamp(20px,5vw,32px); line-height:1.1; overflow-wrap:anywhere; }
+.chapter-run__header { display:flex; align-items:center; gap:10px; max-width:760px; margin:0 auto 12px; }
+.chapter-run__header>div:not(.chapter-run__header-actions) { min-width:0; flex:1 1 auto; }
+.chapter-run__header h1 { margin:0; font-size:clamp(19px,5vw,30px); line-height:1.1; overflow-wrap:anywhere; }
+.chapter-run__header-actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.chapter-run__tool-button { min-height:36px; padding:0 11px; border:1px solid #8a7441; border-radius:999px; background:rgba(184,148,63,.2); color:#f7e5a8; font:inherit; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; }
+.chapter-run__help-button { width:36px; height:36px; font-size:18px; font-weight:900; }
 
 .chapter-run__steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; max-width:760px; margin:0 auto 16px; padding:0; list-style:none; }
 .chapter-run__steps li { position:relative; padding:6px 4px; border-radius:999px; border:1px solid #485843; background:rgba(255,255,255,.04); color:#9eaf9a; font-size:11px; font-weight:700; text-align:center; }

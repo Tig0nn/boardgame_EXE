@@ -19,8 +19,10 @@ function scenario(seed: string, round: number): ChapterScenario {
   return makeScenario('chapter-3', seed, round, { title, description }, { demand: [8_000, 12_000], cost: [9_000, 11_800], shock: [0, 0] })
 }
 
-export function createChapter3Run(seed = 'market-capacity-2026'): ChapterRunState {
-  return createChapterRun('chapter-3', seed, STARTING_CASH, { serviceLevelBps: 9_000, inventoryIndex: 50, capacityIndex: 50, growthIndex: 0 }, scenario(seed, 1), OPTIONS)
+export function createChapter3Run(seed = 'market-capacity-2026', overrides?: { startingCash?: number; initialDebt?: number }): ChapterRunState {
+  const startingCash = Number.isFinite(overrides?.startingCash) ? Math.max(0, Math.round(overrides!.startingCash!)) : STARTING_CASH
+  const initialDebt = Number.isFinite(overrides?.initialDebt) ? Math.max(0, Math.round(overrides!.initialDebt!)) : 0
+  return createChapterRun('chapter-3', seed, startingCash, { serviceLevelBps: 9_000, inventoryIndex: 50, capacityIndex: 50, growthIndex: 0 }, scenario(seed, 1), OPTIONS, initialDebt)
 }
 
 export function chooseChapter3(state: ChapterRunState, decisionId: string): ChapterRunState {
@@ -56,5 +58,5 @@ export function chooseChapter3(state: ChapterRunState, decisionId: string): Chap
 export function advanceChapter3(state: ChapterRunState): ChapterRunState {
   if (state.chapterId !== 'chapter-3') return state
   return continueChapterRun(state, round => scenario(state.seed, round), OPTIONS, current =>
-    cumulativeProfit(current) >= 0 && current.cash >= STARTING_CASH * 0.75 && current.metrics.serviceLevelBps >= 5_000 ? 'won' : 'survived')
+    cumulativeProfit(current) >= 0 && current.cash >= current.startingCash * 0.75 && current.metrics.serviceLevelBps >= 5_000 ? 'won' : 'survived')
 }

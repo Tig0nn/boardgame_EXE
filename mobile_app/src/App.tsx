@@ -31,17 +31,19 @@ import { UnifiedManagementSheet } from './components/UnifiedManagementSheet'
 import { SettingsModal } from './components/SettingsModal'
 import { hasSeenTutorial } from './game/onboarding'
 import { MapScreen } from './components/MapScreen'
-import type { MapNodeConfig } from './game/map-progress'
 import { CHAPTERS } from '../../src/data/chapters.ts'
 import type { ChapterId } from '../../src/data/chapters.ts'
-import { MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
+import { extractChapterOneCarryover, MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
 import { MockEntitlementAdapter } from '../../src/game/entitlements.ts'
-import { victory } from '../../src/game/selectors.ts'
+import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import type { GameState } from '../../src/game/types.ts'
 const CampaignLibrary = lazy(() => import('./components/CampaignLibrary').then(module => ({ default: module.CampaignLibrary })))
 const ChapterIntro = lazy(() => import('./components/ChapterIntro').then(module => ({ default: module.ChapterIntro })))
 const ChapterRunScreen = lazy(() => import('./components/ChapterRunScreen').then(module => ({ default: module.ChapterRunScreen })))
+const GameOverviewModal = lazy(() => import('./components/GameOverviewModal').then(module => ({ default: module.GameOverviewModal })))
+const ChapterRulebookModal = lazy(() => import('./components/ChapterRulebookModal').then(module => ({ default: module.ChapterRulebookModal })))
+const CampaignInventorySheet = lazy(() => import('./components/CampaignInventorySheet').then(module => ({ default: module.CampaignInventorySheet })))
 import { createCampaignRun, isCampaignRunState, reduceCampaignRun, type PlayableChapterId } from './game/campaign-engines'
 
 // Coordinates are artwork metadata; category/order/labels come from the official C20 or B18 board.
@@ -349,7 +351,10 @@ export default function App() {
   const [saveNotice, setSaveNotice] = useState('')
   const [muted, setMuted] = useState(() => sound.isMuted)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [mapOverlay, setMapOverlay] = useState<'portfolio' | 'rules' | null>(null)
+  const [overviewOpen, setOverviewOpen] = useState(false)
+  const [pendingRulebookChapterId, setPendingRulebookChapterId] = useState<ChapterId | null>(null)
+  const [runRulesOpen, setRunRulesOpen] = useState(false)
+  const [runInventoryOpen, setRunInventoryOpen] = useState(false)
 
   useEffect(() => { preloadGameAssets() }, [])
   useEffect(() => {
@@ -367,6 +372,15 @@ export default function App() {
     } catch { /* The current run remains playable without durable storage. */ }
     const completed = game.phase === 'finished' && victory(game).won
     masterSession.markChapterProgress('chapter-1', completed ? 'completed' : 'in-progress', completed ? 1 : Math.min(0.99, Math.max(0, (game.lap - 1) / game.totalLaps)))
+    if (game.phase === 'finished') {
+      const carry = extractChapterOneCarryover(
+        liquidatableFunds(game),
+        game.portfolio.debt,
+        game.obligations,
+        game.pendingPayment?.remaining ?? 0,
+      )
+      masterSession.recordChapterCarryover('chapter-1', carry.cash, carry.debt, victory(game).won ? 'won' : game.termination ?? 'finished')
+    }
     setCampaignRevision(revision => revision + 1)
   }, [masterSession])
 
@@ -380,7 +394,11 @@ export default function App() {
 
   const startCampaignChapter = () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
-    const run = createCampaignRun(selectedChapterId as PlayableChapterId)
+    const wallet = masterSession.getWallet()
+    const run = createCampaignRun(selectedChapterId as PlayableChapterId, '', {
+      startingCash: wallet.cash,
+      initialDebt: wallet.debt,
+    })
     setCampaignRun(run)
     masterSession.saveCheckpoint(run.chapterId, run)
     masterSession.markChapterProgress(run.chapterId, 'in-progress', 0)
@@ -405,12 +423,19 @@ export default function App() {
     const won = next.phase === 'finished' && next.outcome === 'won'
     masterSession.markChapterProgress(next.chapterId, won ? 'completed' : 'in-progress', won ? 1 : Math.min(0.99, next.history.length / next.totalRounds))
     if (won) masterSession.addLearnedConcepts([`${next.chapterId}:completed`])
+    if (next.phase === 'finished') {
+      masterSession.recordChapterCarryover(next.chapterId, next.cash, next.debt, next.outcome ?? 'survived')
+    }
     refreshCampaign()
   }
 
   const replayCampaignChapter = () => {
     if (!campaignRun) return
-    const replay = createCampaignRun(campaignRun.chapterId)
+    const wallet = masterSession.getWallet()
+    const replay = createCampaignRun(campaignRun.chapterId, '', {
+      startingCash: wallet.cash,
+      initialDebt: wallet.debt,
+    })
     setCampaignRun(replay)
     masterSession.saveCheckpoint(replay.chapterId, replay)
     masterSession.markChapterProgress(replay.chapterId, 'in-progress', 0)
@@ -456,35 +481,61 @@ export default function App() {
   // Quản lý popup Luật chơi theo Chương (Chapter-specific rules)
   const [chapterRulesTab, setChapterRulesTab] = useState<number | null>(null)
   const [guideHelpOpen, setGuideHelpOpen] = useState(false)
-  const openHelp = () => setGuideHelpOpen(true)
+  const openHelp = () => {
+    if (screen === 'chapter-run' && campaignRun) setRunRulesOpen(true)
+    else setGuideHelpOpen(true)
+  }
 
-  // Chạm Node trên Bản Đồ (Chương 1)
-  const handlePlayNode = (node: MapNodeConfig) => {
+  // Chạm Đảo Chương trên Bản Đồ (Chương 1 -> 5)
+  const handleSelectMapChapter = (chapterId: ChapterId) => {
     sound.playClick()
-    void node.id
-    masterSession.selectChapter('chapter-1')
-    if (saved && saved.phase !== 'finished') {
-      setSession(createMobileSession(saved))
-    } else {
-      const fresh = createMvpMobileGame(undefined, 0, 1)
-      saveGameLocally(fresh)
-      setSaved(fresh)
-      setSession(createMobileSession(fresh))
+    if (!masterSession.selectChapter(chapterId)) return
+    setSelectedChapterId(chapterId)
+
+    if (chapterId === 'chapter-1') {
+      if (saved && saved.phase !== 'finished') {
+        setSession(createMobileSession(saved))
+      } else {
+        const fresh = createMvpMobileGame(undefined, 0, 1)
+        saveGameLocally(fresh)
+        setSaved(fresh)
+        setSession(createMobileSession(fresh))
+      }
+
+      if (isAutoShowRulesEnabled()) setChapterRulesTab(0)
+      else setScreen('game')
+      refreshCampaign()
+      return
     }
 
-    if (isAutoShowRulesEnabled()) {
-      // Mở ngay Luật chơi Chương tương ứng (Chương 1: tab 0)
-      const tabIndex = Math.max(0, (node.stageNumber || 1) - 1)
-      setChapterRulesTab(tabIndex)
+    const playableId = chapterId as PlayableChapterId
+    const checkpoint = masterSession.getCheckpoint<unknown>(chapterId)
+    if (isCampaignRunState(checkpoint, playableId) && checkpoint.phase !== 'finished') {
+      setCampaignRun(checkpoint)
     } else {
-      // Tắt tự động -> vào thẳng bàn cờ
-      setScreen('game')
+      const wallet = masterSession.getWallet()
+      const freshRun = createCampaignRun(playableId, '', {
+        startingCash: wallet.cash,
+        initialDebt: wallet.debt,
+      })
+      setCampaignRun(freshRun)
+      masterSession.saveCheckpoint(freshRun.chapterId, freshRun)
+      masterSession.markChapterProgress(freshRun.chapterId, 'in-progress', 0)
     }
+
+    if (isAutoShowRulesEnabled()) setPendingRulebookChapterId(chapterId)
+    else setScreen('chapter-run')
+    refreshCampaign()
   }
 
   const handleCloseChapterRules = () => {
     setChapterRulesTab(null)
     setScreen('game')
+  }
+
+  const handleStartFromChapterRulebook = () => {
+    setPendingRulebookChapterId(null)
+    setScreen('chapter-run')
   }
 
   const handleToggleSound = () => {
@@ -527,14 +578,12 @@ export default function App() {
         <MobileContainer>
           <MapScreen
             onBack={() => setScreen('entrance')}
-            onPlayNode={handlePlayNode}
+            onSelectChapter={handleSelectMapChapter}
             onOpenSettings={() => setSettingsOpen(true)}
+            onOpenOverview={() => setOverviewOpen(true)}
+            chapters={chapterViews}
             isMuted={muted}
             onToggleMute={handleToggleSound}
-            game={session ? session.getSnapshot() : (saved || undefined)}
-            onOpenInventory={() => setMapOverlay('portfolio')}
-            onOpenRules={() => setMapOverlay('rules')}
-            onOpenChapters={() => setScreen('campaign')}
           />
         </MobileContainer>
       ) : screen === 'campaign' ? (
@@ -557,7 +606,7 @@ export default function App() {
               chapter={selectedChapter}
               developerTools={import.meta.env.DEV}
               hasCheckpoint={isCampaignRunState(masterSession.getCheckpoint(selectedChapter.id), selectedChapter.id as PlayableChapterId)}
-              onBack={() => setScreen('campaign')}
+              onBack={() => setScreen('map')}
               onStart={startCampaignChapter}
               onResume={resumeCampaignChapter}
             />
@@ -573,9 +622,11 @@ export default function App() {
               aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
               onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
               onContinue={() => handleCampaignAction({ type: 'continue' })}
-              onBack={() => setScreen('campaign')}
+              onBack={() => setScreen('map')}
               onReplay={replayCampaignChapter}
-              onOpenPro={() => setScreen('campaign')}
+              onOpenPro={() => setOverviewOpen(true)}
+              onOpenInventory={() => setRunInventoryOpen(true)}
+              onOpenRules={() => setRunRulesOpen(true)}
             />
           </Suspense>
         </MobileContainer>
@@ -602,24 +653,59 @@ export default function App() {
         )
       )}
 
-      {/* Root Layer Modals cho Map Screen (chuẩn hóa kích thước tương đương Playboard, tránh scale-down) */}
-      {screen === 'map' && mapOverlay === 'portfolio' && (
-        <UnifiedManagementSheet
-          game={session ? session.getSnapshot() : (saved || createMvpMobileGame('map-preview', 0, 1))}
-          initialTab="portfolio"
-          onClose={() => setMapOverlay(null)}
-          onHelp={() => setMapOverlay('rules')}
-        />
-      )}
-      {screen === 'map' && mapOverlay === 'rules' && (
-        <UnifiedGameGuide
-          firstTime={false}
-          onClose={() => setMapOverlay(null)}
-          game={session?.getSnapshot() || saved || undefined}
-        />
+      {/* Tổng quan trò chơi (Tab 2 nút Tổng quan & xem quyền lợi Pro) */}
+      {overviewOpen && (
+        <Suspense fallback={null}>
+          <GameOverviewModal
+            chapters={chapterViews}
+            tier={masterSession.getTier()}
+            wallet={masterSession.getWallet()}
+            developerTools={import.meta.env.DEV}
+            onActivatePro={activateProMock}
+            onClose={() => setOverviewOpen(false)}
+          />
+        </Suspense>
       )}
 
-      {/* Popup Luật chơi theo Chương (Chương 1: tab 0) kích hoạt khi chạm Node Chương trên Bản đồ */}
+      {/* Sổ tay luật chơi riêng Chương 2–5 khi mở từ Đảo Bản Đồ (Tab 3) */}
+      {pendingRulebookChapterId && (
+        <Suspense fallback={null}>
+          <ChapterRulebookModal
+            chapterId={pendingRulebookChapterId}
+            wallet={masterSession.getWallet()}
+            firstTime={true}
+            onStartPlay={handleStartFromChapterRulebook}
+            onClose={handleStartFromChapterRulebook}
+          />
+        </Suspense>
+      )}
+
+      {/* Sổ tay luật chơi & Túi đồ xuyên suốt trong màn chơi Chương 2–5 */}
+      {screen === 'chapter-run' && campaignRun && runRulesOpen && (
+        <Suspense fallback={null}>
+          <ChapterRulebookModal
+            chapterId={campaignRun.chapterId}
+            wallet={masterSession.getWallet()}
+            firstTime={false}
+            onStartPlay={() => setRunRulesOpen(false)}
+            onClose={() => setRunRulesOpen(false)}
+          />
+        </Suspense>
+      )}
+      {screen === 'chapter-run' && campaignRun && runInventoryOpen && (
+        <Suspense fallback={null}>
+          <CampaignInventorySheet
+            chapters={chapterViews}
+            wallet={masterSession.getWallet()}
+            currentCash={campaignRun.cash}
+            currentDebt={campaignRun.debt}
+            learnedConcepts={masterSession.getSnapshot().learnedConcepts}
+            onClose={() => setRunInventoryOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Popup Luật chơi Chương 1 kích hoạt khi chạm Đảo Chương 1 trên Bản đồ */}
       {chapterRulesTab !== null && (
         <UnifiedGameGuide
           firstTime={true}

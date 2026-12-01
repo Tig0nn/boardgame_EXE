@@ -19,8 +19,10 @@ function scenario(seed: string, round: number): ChapterScenario {
   return makeScenario('chapter-5', seed, round, { title, description }, { demand: [8_000, 13_000], cost: [9_000, 12_000], shock: [-1_000, 1_500] })
 }
 
-export function createChapter5Run(seed = 'patient-growth-2026'): ChapterRunState {
-  return createChapterRun('chapter-5', seed, STARTING_CASH, { ownershipBps: 10_000, companyValue: 400_000_000, growthIndex: 0, capitalRaised: 0 }, scenario(seed, 1), OPTIONS, 60_000_000)
+export function createChapter5Run(seed = 'patient-growth-2026', overrides?: { startingCash?: number; initialDebt?: number }): ChapterRunState {
+  const startingCash = Number.isFinite(overrides?.startingCash) ? Math.max(0, Math.round(overrides!.startingCash!)) : STARTING_CASH
+  const initialDebt = Number.isFinite(overrides?.initialDebt) ? Math.max(0, Math.round(overrides!.initialDebt!)) : 60_000_000
+  return createChapterRun('chapter-5', seed, startingCash, { ownershipBps: 10_000, companyValue: 400_000_000, growthIndex: 0, capitalRaised: 0 }, scenario(seed, 1), OPTIONS, initialDebt)
 }
 
 export function chooseChapter5(state: ChapterRunState, decisionId: string): ChapterRunState {

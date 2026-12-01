@@ -9,13 +9,17 @@ import { createChapter5Run, chooseChapter5, advanceChapter5 } from '../../../src
 export type PlayableChapterId = Exclude<ChapterId, 'chapter-1'>
 export type CampaignRunAction = { type: 'choose'; decisionId: string } | { type: 'continue' }
 
-export function createCampaignRun(chapterId: PlayableChapterId, seed = ''): ChapterRunState {
+export function createCampaignRun(
+  chapterId: PlayableChapterId,
+  seed = '',
+  overrides?: { startingCash?: number; initialDebt?: number },
+): ChapterRunState {
   const internalSeed = seed.trim() || generateGameSeed()
   switch (chapterId) {
-    case 'chapter-2': return createChapter2Run(internalSeed)
-    case 'chapter-3': return createChapter3Run(internalSeed)
-    case 'chapter-4': return createChapter4Run(internalSeed)
-    case 'chapter-5': return createChapter5Run(internalSeed)
+    case 'chapter-2': return createChapter2Run(internalSeed, overrides)
+    case 'chapter-3': return createChapter3Run(internalSeed, overrides)
+    case 'chapter-4': return createChapter4Run(internalSeed, overrides)
+    case 'chapter-5': return createChapter5Run(internalSeed, overrides)
   }
 }
 

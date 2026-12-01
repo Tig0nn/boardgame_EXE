@@ -1,0 +1,115 @@
+import type { ChapterView, PersistentWallet } from '../../../src/game/master-session.ts'
+import './campaign-overlays.css'
+
+const money = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
+
+export function CampaignInventorySheet({
+  chapters,
+  wallet,
+  currentCash,
+  currentDebt,
+  learnedConcepts,
+  onClose,
+}: {
+  chapters: ChapterView[]
+  wallet: PersistentWallet
+  currentCash?: number
+  currentDebt?: number
+  learnedConcepts: readonly string[]
+  onClose: () => void
+}) {
+  const activeCash = currentCash ?? wallet.cash
+  const activeDebt = currentDebt ?? wallet.debt
+  const sourceChapter = wallet.sourceChapterId
+    ? chapters.find(candidate => candidate.id === wallet.sourceChapterId)
+    : undefined
+
+  return (
+    <div
+      className="campaign-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <section className="campaign-modal-card" role="dialog" aria-modal="true" aria-labelledby="campaign-inventory-title">
+        <header className="campaign-modal-header">
+          <div>
+            <p className="campaign-modal-eyebrow">TÚI ĐỒ XUYÊN SUỐT · HÀNH TRÌNH 5 CHƯƠNG</p>
+            <h2 id="campaign-inventory-title">Ví &amp; Dấu Ấn Hành Trình</h2>
+          </div>
+          <button type="button" className="campaign-modal-close" aria-label="Đóng túi đồ" onClick={onClose}>×</button>
+        </header>
+
+        <div className="campaign-modal-body">
+          <section className="campaign-modal-section">
+            <h3>Tài chính hiện tại</h3>
+            <div className="inventory-wallet-grid">
+              <div className="inventory-wallet-box">
+                <span>Tiền mặt hiện có</span>
+                <strong>{money(activeCash)}</strong>
+              </div>
+              <div className={`inventory-wallet-box ${activeDebt > 0 ? 'is-debt' : ''}`}>
+                <span>Khoản nợ hiện tại</span>
+                <strong>{money(activeDebt)}</strong>
+              </div>
+            </div>
+            <p className="campaign-modal-lead">
+              {sourceChapter
+                ? `Nguồn vốn chuyển từ Chương ${sourceChapter.number} (${sourceChapter.title}): ${money(wallet.cash)} tiền mặt · ${money(wallet.debt)} nợ.`
+                : 'Toàn bộ Tiền mặt & Nợ còn lại khi kết thúc mỗi chương sẽ được mang nguyên 100% sang chương tiếp theo.'}
+            </p>
+          </section>
+
+          <section className="campaign-modal-section">
+            <h3>Sổ dư theo từng chương</h3>
+            <ol className="campaign-overview-chapters">
+              {chapters.map(chapter => {
+                const savedBalance = wallet.chapterBalances[chapter.id]
+                return (
+                  <li key={chapter.id}>
+                    <div>
+                      <strong>Chương {chapter.number}: {chapter.title}</strong>
+                      <small>
+                        {savedBalance
+                          ? `Chốt chương: ${money(savedBalance.cash)} · Nợ ${money(savedBalance.debt)}`
+                          : chapter.status === 'coming-soon'
+                            ? 'Chưa mở khóa phát hành'
+                            : chapter.progress === 'in-progress'
+                              ? 'Đang trong hành trình'
+                              : 'Chưa hoàn thành'}
+                      </small>
+                    </div>
+                    <span className={`campaign-overview-tag ${chapter.requiredTier === 'pro' ? 'is-pro' : ''}`}>
+                      {chapter.progress === 'completed'
+                        ? 'Xong'
+                        : chapter.status === 'coming-soon'
+                          ? 'Đang cập nhật'
+                          : chapter.progress === 'in-progress'
+                            ? 'Đang chơi'
+                            : 'Sẵn sàng'}
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+
+          {learnedConcepts.length > 0 && (
+            <section className="campaign-modal-section">
+              <h3>Cột mốc &amp; Bài học đã mở</h3>
+              <div className="inventory-concepts">
+                {learnedConcepts.map(concept => <span key={concept}>{concept}</span>)}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <footer className="campaign-modal-footer">
+          <button type="button" className="campaign-modal-btn-primary" onClick={onClose}>
+            Tiếp tục chơi
+          </button>
+        </footer>
+      </section>
+    </div>
+  )
+}

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHAPTERS } from '../src/data/chapters.ts'
 import { Entitlements, MockEntitlementAdapter } from '../src/game/entitlements.ts'
-import { MasterSessionManager, MASTER_SESSION_STORAGE_KEY, migrateLegacyChapterOneSave, type SessionStorageAdapter } from '../src/game/master-session.ts'
+import { extractChapterOneCarryover, MasterSessionManager, MASTER_SESSION_STORAGE_KEY, migrateLegacyChapterOneSave, type SessionStorageAdapter } from '../src/game/master-session.ts'
+import { createCampaignRun } from '../mobile_app/src/game/campaign-engines.ts'
 
 class MemoryStorage implements SessionStorageAdapter {
   readonly values = new Map<string, string>()
@@ -83,4 +84,53 @@ test('invalid session JSON falls back safely to Free Chapter 1', () => {
   assert.equal(session.getTier(), 'free')
   assert.equal(session.getSnapshot().activeChapterId, 'chapter-1')
   assert.equal(session.selectChapter('unknown'), false)
+})
+
+test('persistent wallet carries 100% cash and debt across chapters with no floor and preserves legacy snapshots', () => {
+  const storage = new MemoryStorage()
+  const session = new MasterSessionManager(storage)
+  assert.equal(session.getWallet().cash, 50_000_000)
+  assert.equal(session.getWallet().debt, 0)
+
+  assert.equal(session.recordChapterCarryover('chapter-1', 12_500_000, 4_000_000, 'won'), true)
+  const restored = new MasterSessionManager(storage)
+  assert.deepEqual(restored.getWallet(), {
+    cash: 12_500_000,
+    debt: 4_000_000,
+    sourceChapterId: 'chapter-1',
+    chapterBalances: {
+      'chapter-1': { cash: 12_500_000, debt: 4_000_000, outcome: 'won' },
+    },
+  })
+
+  const run = createCampaignRun('chapter-2', 'carryover-test', {
+    startingCash: restored.getWallet().cash,
+    initialDebt: restored.getWallet().debt,
+  })
+  assert.equal(run.startingCash, 12_500_000)
+  assert.equal(run.cash, 12_500_000)
+  assert.equal(run.debt, 4_000_000)
+
+  // Backward compatibility with legacy snapshot missing wallet
+  const legacySnapshot = JSON.parse(storage.getItem(MASTER_SESSION_STORAGE_KEY)!)
+  delete legacySnapshot.wallet
+  storage.setItem(MASTER_SESSION_STORAGE_KEY, JSON.stringify(legacySnapshot))
+  const migrated = new MasterSessionManager(storage)
+  assert.equal(migrated.getWallet().cash, 50_000_000)
+  assert.equal(migrated.getWallet().debt, 0)
+})
+
+test('extractChapterOneCarryover preserves exact net liquid funds and debt without double counting', () => {
+  assert.deepEqual(extractChapterOneCarryover(90_000_000, 10_000_000, 0, 0), {
+    cash: 100_000_000,
+    debt: 10_000_000,
+  })
+  assert.deepEqual(extractChapterOneCarryover(-5_000_000, 20_000_000, 0, 0), {
+    cash: 15_000_000,
+    debt: 20_000_000,
+  })
+  assert.deepEqual(extractChapterOneCarryover(-15_000_000, 10_000_000, 0, 0), {
+    cash: 0,
+    debt: 15_000_000,
+  })
 })

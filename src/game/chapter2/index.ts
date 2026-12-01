@@ -19,8 +19,10 @@ function scenario(seed: string, round: number): ChapterScenario {
   return makeScenario('chapter-2', seed, round, { title, description }, { demand: [9_000, 11_000], cost: [9_500, 11_200], shock: [0, 0] })
 }
 
-export function createChapter2Run(seed = 'startup-steady-2026'): ChapterRunState {
-  return createChapterRun('chapter-2', seed, STARTING_CASH, {
+export function createChapter2Run(seed = 'startup-steady-2026', overrides?: { startingCash?: number; initialDebt?: number }): ChapterRunState {
+  const startingCash = Number.isFinite(overrides?.startingCash) ? Math.max(0, Math.round(overrides!.startingCash!)) : STARTING_CASH
+  const initialDebt = Number.isFinite(overrides?.initialDebt) ? Math.max(0, Math.round(overrides!.initialDebt!)) : 0
+  return createChapterRun('chapter-2', seed, startingCash, {
     breakEvenPeriods: 0,
     runwayPeriods: 12,
     modelScore: 0,
@@ -30,7 +32,7 @@ export function createChapter2Run(seed = 'startup-steady-2026'): ChapterRunState
     fixedCosts: 0,
     variableCostPerUnit: 0,
     grossMarginBps: 0,
-  }, scenario(seed, 1), OPTIONS)
+  }, scenario(seed, 1), OPTIONS, initialDebt)
 }
 
 export function chooseChapter2(state: ChapterRunState, decisionId: string): ChapterRunState {
@@ -76,5 +78,5 @@ export function chooseChapter2(state: ChapterRunState, decisionId: string): Chap
 export function advanceChapter2(state: ChapterRunState): ChapterRunState {
   if (state.chapterId !== 'chapter-2') return state
   return continueChapterRun(state, round => scenario(state.seed, round), OPTIONS, current =>
-    cumulativeProfit(current) >= 0 && current.metrics.breakEvenPeriods >= 2 && current.cash >= STARTING_CASH * 0.5 ? 'won' : 'survived')
+    cumulativeProfit(current) >= 0 && current.metrics.breakEvenPeriods >= 2 && current.cash >= current.startingCash * 0.5 ? 'won' : 'survived')
 }

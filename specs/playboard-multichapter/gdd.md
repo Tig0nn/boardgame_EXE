@@ -12,14 +12,14 @@ Game giáo dục tài chính bằng tiếng Việt, đưa người chơi từ qu
 
 ## Vòng lặp chính
 
-Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực → trải qua bốn kỳ quyết định → xem P&L/dòng tiền và phản hồi → lưu checkpoint → tiếp tục hoặc bắt đầu lượt mới với kịch bản tự random ngầm.
+Tab 1 (`Entrance`: bấm Play) → Tab 2 (`Map`: xem `Tổng quan` về trò chơi hoặc chạm Đảo Chương 1–5) → Tab 3 (Sổ tay luật chơi riêng của Chương đang chọn) → Màn chơi Chương (mang nguyên Tiền mặt/Nợ từ chương trước, mở Túi đồ xuyên suốt và Sổ tay luật bất kỳ lúc nào) → Chốt 4 kỳ / hoàn thành → Lưu 100% Tiền mặt & Nợ sang chương kế tiếp.
 
 ## Trụ cột luật chung
 
 - Lưu tiền theo số nguyên VND; hiển thị có dấu chấm phân nhóm.
 - RNG nội bộ xác định theo seed phục vụ engine/QA, **tuyệt đối ẩn khỏi người chơi**; hệ thống tự động random kịch bản ngầm mới mỗi khi bắt đầu hoặc chơi lại (không cho phép nhập/chọn/sao chép seed ở UI, không hiển thị % nhu cầu/chi phí thô để chống bắt bài), không chỉnh xác suất ngầm theo hiệu quả người chơi và không để lộ dữ liệu tương lai.
 - Tình huống thị trường, mã tài sản và doanh nghiệp đều là dữ liệu giả lập; phản hồi giải thích trade-off, không hứa lợi nhuận.
-- Mỗi chương có vốn khởi đầu và mục tiêu riêng để cân bằng. Campaign giữ lịch sử hoàn thành, bài học và checkpoint, không chuyển nguyên số dư tiền sang chương kế tiếp.
+- **Ví hành trình & Túi đồ xuyên suốt (100% Carryover):** Sau khi kết thúc mỗi chương, 100% Tiền mặt thực nhận và Nợ còn lại (không có mức sàn bảo hộ) được mang nguyên qua chương kế tiếp và hiển thị xuyên suốt trong Túi đồ (`MasterSessionManager.wallet`). Mỗi chương có Sổ tay luật chơi riêng biệt tương ứng với cơ chế kinh tế của chương đó.
 - Chương 1 giữ nguyên luật B18, bốn vòng và các save tương thích.
 
 ## Campaign

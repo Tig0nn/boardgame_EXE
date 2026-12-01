@@ -12,6 +12,19 @@ export interface ChapterProgress {
   checkpoint?: unknown
 }
 
+export interface ChapterBalanceSnapshot {
+  cash: number
+  debt: number
+  outcome: string
+}
+
+export interface PersistentWallet {
+  cash: number
+  debt: number
+  sourceChapterId: ChapterId | null
+  chapterBalances: Record<string, ChapterBalanceSnapshot>
+}
+
 export interface MasterSessionSnapshot {
   schemaVersion: 1
   activeChapterId: ChapterId
@@ -19,6 +32,7 @@ export interface MasterSessionSnapshot {
   legacySaveMigrated: boolean
   chapters: Record<string, ChapterProgress>
   learnedConcepts: string[]
+  wallet?: PersistentWallet
 }
 
 export interface SessionStorageAdapter {
@@ -39,6 +53,15 @@ const isTier = (value: unknown): value is SubscriptionTier => value === 'free' |
 const isProgressStatus = (value: unknown): value is ChapterProgressStatus =>
   value === 'not-started' || value === 'in-progress' || value === 'completed'
 
+function defaultWallet(): PersistentWallet {
+  return {
+    cash: 50_000_000,
+    debt: 0,
+    sourceChapterId: null,
+    chapterBalances: {},
+  }
+}
+
 function initialSnapshot(chapters: readonly ChapterDefinition[]): MasterSessionSnapshot {
   return {
     schemaVersion: 1,
@@ -47,6 +70,7 @@ function initialSnapshot(chapters: readonly ChapterDefinition[]): MasterSessionS
     legacySaveMigrated: false,
     chapters: Object.fromEntries(chapters.map(chapter => [chapter.id, { status: 'not-started', progress: 0 }])),
     learnedConcepts: [],
+    wallet: defaultWallet(),
   }
 }
 
@@ -59,6 +83,7 @@ export class MasterSessionManager {
     this.storage = storage
     this.registry = registry
     this.snapshot = this.readSnapshot() ?? initialSnapshot(registry)
+    this.snapshot.wallet ??= defaultWallet()
     for (const chapter of registry) this.snapshot.chapters[chapter.id] ??= { status: 'not-started', progress: 0 }
     if (!registry.some(chapter => chapter.id === this.snapshot.activeChapterId)) this.snapshot.activeChapterId = registry[0]?.id ?? 'chapter-1'
     this.persist()
@@ -143,6 +168,31 @@ export class MasterSessionManager {
     this.persist()
   }
 
+  getWallet(): PersistentWallet {
+    const wallet = this.snapshot.wallet ?? defaultWallet()
+    return JSON.parse(JSON.stringify(wallet)) as PersistentWallet
+  }
+
+  /** Carry over 100% of remaining cash and debt directly from the completed chapter. */
+  recordChapterCarryover(chapterId: ChapterId, cash: number, debt: number, outcome: string): boolean {
+    if (!this.registry.some(chapter => chapter.id === chapterId)) return false
+    if (!Number.isFinite(cash) || !Number.isFinite(debt)) return false
+    const carriedCash = Math.max(0, Math.round(cash))
+    const carriedDebt = Math.max(0, Math.round(debt))
+    const currentWallet = this.snapshot.wallet ?? defaultWallet()
+    this.snapshot.wallet = {
+      cash: carriedCash,
+      debt: carriedDebt,
+      sourceChapterId: chapterId,
+      chapterBalances: {
+        ...currentWallet.chapterBalances,
+        [chapterId]: { cash: carriedCash, debt: carriedDebt, outcome },
+      },
+    }
+    this.persist()
+    return true
+  }
+
   applyEntitlementAdapter(adapter: EntitlementAdapter): SubscriptionTier {
     try {
       const tier = adapter.activatePro()
@@ -171,6 +221,28 @@ export class MasterSessionManager {
         const progress = typeof entry.progress === 'number' && Number.isFinite(entry.progress) && entry.progress >= 0 && entry.progress <= 1 ? entry.progress : 0
         chapters[id] = { status: entry.status, progress, ...(entry.checkpoint === undefined ? {} : { checkpoint: entry.checkpoint }) }
       }
+      const walletRaw = data.wallet
+      const chapterBalances: Record<string, ChapterBalanceSnapshot> = {}
+      if (walletRaw && typeof walletRaw === 'object' && walletRaw.chapterBalances && typeof walletRaw.chapterBalances === 'object') {
+        for (const [id, entry] of Object.entries(walletRaw.chapterBalances)) {
+          if (!entry || typeof entry !== 'object') continue
+          const snap = entry as Partial<ChapterBalanceSnapshot>
+          if (Number.isFinite(snap.cash) && Number.isFinite(snap.debt) && typeof snap.outcome === 'string') {
+            chapterBalances[id] = { cash: Math.max(0, Math.round(snap.cash!)), debt: Math.max(0, Math.round(snap.debt!)), outcome: snap.outcome }
+          }
+        }
+      }
+      const wallet: PersistentWallet = walletRaw && typeof walletRaw === 'object'
+        && Number.isFinite(walletRaw.cash) && Number.isFinite(walletRaw.debt)
+        ? {
+            cash: Math.max(0, Math.round(walletRaw.cash)),
+            debt: Math.max(0, Math.round(walletRaw.debt)),
+            sourceChapterId: typeof walletRaw.sourceChapterId === 'string' && this.registry.some(c => c.id === walletRaw.sourceChapterId)
+              ? walletRaw.sourceChapterId as ChapterId
+              : null,
+            chapterBalances,
+          }
+        : defaultWallet()
       return {
         schemaVersion: 1,
         activeChapterId: data.activeChapterId,
@@ -178,6 +250,7 @@ export class MasterSessionManager {
         legacySaveMigrated: data.legacySaveMigrated === true,
         chapters,
         learnedConcepts: Array.isArray(data.learnedConcepts) ? data.learnedConcepts.filter((value): value is string => typeof value === 'string') : [],
+        wallet,
       }
     } catch {
       return null
@@ -187,6 +260,25 @@ export class MasterSessionManager {
   private persist(): void {
     try { this.storage?.setItem(MASTER_SESSION_STORAGE_KEY, JSON.stringify(this.snapshot)) } catch { /* A blocked/full store must not block a current run. */ }
   }
+}
+
+export interface ChapterCarryoverOverrides {
+  startingCash?: number
+  initialDebt?: number
+}
+
+/** Split liquidatable net funds and unpaid obligations without double-counting debt. */
+export function extractChapterOneCarryover(
+  liquidatableFundsAmount: number,
+  debt: number,
+  obligations: number,
+  pendingRemaining: number,
+): { cash: number; debt: number } {
+  const rawObligations = Math.max(0, debt) + Math.max(0, obligations) + Math.max(0, pendingRemaining)
+  const rawGrossAssets = liquidatableFundsAmount + rawObligations
+  const cash = Math.max(0, Math.round(rawGrossAssets))
+  const finalDebt = Math.max(0, Math.round(rawObligations + Math.max(0, cash - rawGrossAssets)))
+  return { cash, debt: finalDebt }
 }
 
 /** Preserve a previous B18 save until its chapter checkpoint has been copied successfully. */
