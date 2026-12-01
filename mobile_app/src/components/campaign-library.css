@@ -1,0 +1,59 @@
+.campaign-library {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: max(28px, env(safe-area-inset-top)) clamp(18px, 5vw, 42px) max(28px, env(safe-area-inset-bottom));
+  color: #f7f2e8;
+  background: radial-gradient(ellipse at 50% -15%, #31472c 0, #15251d 45%, #09120f 100%);
+  font-family: 'Fredoka', sans-serif;
+  scrollbar-width: thin;
+}
+.campaign-library__header { display:flex; align-items:center; gap:14px; max-width:760px; margin:0 auto; }
+.campaign-library__header h1 { margin:0; font-size:clamp(26px,6vw,42px); line-height:1.05; }
+.campaign-eyebrow { margin:0 0 3px; color:#b7c8a5; font-size:11px; font-weight:800; letter-spacing:1.3px; }
+.campaign-icon-button { display:grid; place-items:center; flex:0 0 auto; width:42px; height:42px; border:1px solid #71816b; border-radius:50%; color:#f6efd9; background:rgba(255,255,255,.07); font-size:25px; line-height:1; }
+.campaign-tier { margin-left:auto; padding:6px 13px; border-radius:999px; color:#e5f0dc; background:#375438; font-size:12px; font-weight:900; letter-spacing:.6px; }
+.campaign-tier--pro { color:#fff1c9; background:#725519; }
+.campaign-library__intro { max-width:760px; margin:18px auto 22px; color:#c3cebc; font-size:15px; }
+.campaign-chapter-list { display:grid; gap:12px; max-width:760px; margin:0 auto; padding:0; list-style:none; }
+.campaign-chapter { width:100%; min-height:88px; display:grid; grid-template-columns:36px 38px minmax(0,1fr) auto 18px; align-items:center; gap:11px; padding:12px; border:1px solid rgba(195,214,174,.25); border-radius:16px; color:#f5f1e9; background:linear-gradient(120deg,rgba(53,76,48,.92),rgba(20,36,29,.96)); text-align:left; box-shadow:0 9px 25px rgba(0,0,0,.18); }
+.campaign-chapter:not(.is-locked) { cursor:pointer; }
+.campaign-chapter:not(.is-locked):active { transform:scale(.99); }
+.campaign-chapter.is-locked { color:#9aa398; background:rgba(28,38,32,.74); }
+.campaign-chapter.is-complete { border-color:#8da973; }
+.campaign-chapter__number { color:#c1d1ad; font-size:15px; font-weight:900; }
+.campaign-chapter__icon { display:grid; place-items:center; width:38px; height:38px; border:1px solid #87977a; border-radius:12px; color:#e2ebd7; }
+.campaign-chapter.is-locked .campaign-chapter__icon { color:#a9b0a3; }
+.campaign-chapter__copy { min-width:0; display:grid; gap:2px; }
+.campaign-chapter__copy strong { overflow:hidden; font-size:16px; text-overflow:ellipsis; white-space:nowrap; }
+.campaign-chapter__copy small { color:#bdc8b8; font-size:11px; line-height:1.3; }
+.campaign-progress { height:3px; overflow:hidden; margin-top:4px; border-radius:4px; background:rgba(255,255,255,.12); }
+.campaign-progress span { display:block; height:100%; border-radius:inherit; background:#a9ca7c; }
+.campaign-chapter__badge { display:flex; align-items:center; gap:4px; padding:5px 8px; border-radius:999px; color:#dbe8d1; background:rgba(139,165,114,.22); font-size:9px; font-weight:900; white-space:nowrap; }
+.campaign-chapter__badge.is-pro { color:#f5dfa2; background:rgba(174,133,47,.2); }
+.campaign-chapter__arrow { color:#c8d2c1; font-size:24px; }
+.campaign-library__footer { display:flex; justify-content:space-between; gap:10px; max-width:760px; margin:18px auto 0; color:#bdc8b8; font-size:11px; }
+.campaign-library__footer button { color:#e8d49e; font-weight:800; text-decoration:underline; }
+.campaign-dev-tools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:9px; max-width:760px; margin:22px auto 0; padding:10px; border:1px dashed #a58139; border-radius:12px; color:#f2daa0; font-size:10px; }
+.campaign-dev-tools button { padding:6px 9px; border-radius:8px; color:#15220f; background:#d9bf78; font-size:11px; font-weight:800; }
+.campaign-toast { position:fixed; z-index:120; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:90%; padding:10px 16px; border:1px solid #9aa891; border-radius:12px; color:#fff; background:#26362d; text-align:center; }
+.campaign-paywall-backdrop { position:fixed; z-index:110; inset:0; display:grid; place-items:center; padding:18px; background:rgba(0,0,0,.68); }
+.campaign-paywall { position:relative; width:min(100%,430px); padding:30px 25px 22px; border:1px solid #8b7848; border-radius:22px; color:#f8f3e9; background:linear-gradient(150deg,#293c2a,#111e19); box-shadow:0 24px 80px #0009; }
+.campaign-paywall__close { position:absolute; top:13px; right:13px; }
+.campaign-paywall__symbol { color:#e3c572; }
+.campaign-paywall h2 { margin:2px 0 12px; font-size:30px; }
+.campaign-paywall ul { padding-left:20px; color:#d5dfce; line-height:1.8; }
+.campaign-paywall__note { color:#b9c3b4; font-size:12px; line-height:1.5; }
+.campaign-primary-button,.campaign-secondary-button { width:100%; min-height:46px; margin-top:10px; border-radius:12px; font-weight:900; }
+.campaign-primary-button { color:#172216; background:#dbc77e; }
+.campaign-secondary-button { border:1px solid #70816c; color:#e5eadf; background:transparent; }
+@media (min-width:769px) { .campaign-library { padding-top:44px; } }
+.chapter-intro__panel { max-width:620px; margin:9vh auto 0; padding:24px; border:1px solid #65765c; border-radius:20px; color:#f4f0e6; background:linear-gradient(145deg,rgba(43,64,43,.96),rgba(17,30,23,.98)); box-shadow:0 20px 55px #0004; }
+.chapter-intro__panel>svg { display:block; margin:0 auto 14px; color:#ddc97e; }
+.chapter-intro__panel>p:not(.campaign-eyebrow) { color:#d6dfd1; line-height:1.55; }
+.chapter-intro__rounds { display:grid; gap:5px; margin:18px 0; padding:12px; border-radius:12px; background:rgba(255,255,255,.06); }
+.chapter-intro__rounds span,.chapter-intro__dev-note { color:#b9c4b4; font-size:12px; }
+.chapter-intro__rounds code { color:#eedb9d; }
+.chapter-intro__panel label { display:block; margin:15px 0 6px; color:#cbd7c4; font-size:12px; font-weight:800; }
+.chapter-intro__panel input { width:100%; min-height:44px; padding:9px 12px; border:1px solid #71836a; border-radius:10px; color:#fff; background:#101b15; }
+.chapter-intro__dev-note { max-width:620px; margin:12px auto; text-align:center; }
