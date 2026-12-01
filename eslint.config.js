@@ -9,6 +9,10 @@ export default defineConfig([
   // A user-owned nested checkout is not part of this package's lint boundary.
   globalIgnores(['**/dist/**','xoay-vong-tien-lui/**']),
   {
+    files: ['apps/api/**/*.ts', 'scripts/qa/payment-browser.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,

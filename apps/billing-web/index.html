@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>EXE Premium Lifetime</title></head>
+<body><main><p class="eyebrow">EXE · PILOT NỘI BỘ</p><h1>Premium Lifetime</h1><p>Mua một lần · Gắn với tài khoản Billing riêng.</p>
+<section><h2>29.000 ₫</h2><ul><li>Phân tích tài chính nâng cao và xuất kết quả.</li><li>Lịch sử, so sánh và tiến bộ qua các ván.</li></ul><p>Các chức năng chơi miễn phí hiện tại được giữ nguyên.</p></section>
+<p id="config-message" role="status"></p><p id="environment"></p>
+<form id="login" hidden><h2>Tài khoản Billing</h2><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required minlength="6"></label><button id="signin" type="submit">Đăng nhập Billing</button><p>Tài khoản nội bộ đã xác nhận email. Không dùng tài khoản game để suy ra quyền mua.</p></form>
+<section id="purchase" hidden><h2 id="status" aria-live="polite">Đang kiểm tra quyền…</h2><p id="message" role="status"></p><p id="order"></p><button id="buy" type="button" disabled>Mua Premium · 29.000 ₫</button><a id="checkout" hidden target="_blank" rel="noopener noreferrer">Mở trang thanh toán payOS</a><button id="check" type="button">Kiểm tra / Khôi phục quyền</button><button id="logout" type="button">Đăng xuất Billing</button></section>
+<p>Redirect thành công không xác nhận đã trả tiền. Chỉ backend xác minh mới cấp Premium. Nếu mất mạng, giữ đơn hiện có và kiểm tra lại; không thanh toán thêm.</p>
+</main><script type="module" src="/src/main.ts"></script></body></html>

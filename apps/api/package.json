@@ -1,0 +1,30 @@
+{
+  "name": "@exe/billing-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint src tests scripts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:integration": "node --experimental-strip-types --test --test-concurrency=1 tests/pilot.integration.ts tests/pilot-failure.integration.ts tests/independent-pilot.integration.ts",
+    "billing:migration": "node --experimental-strip-types scripts/billing-migrate.ts",
+    "start": "node dist/apps/api/src/billing/pilot-entrypoint.js"
+  },
+  "dependencies": {
+    "@payos/node": "2.0.6",
+    "fastify": "5.12.8",
+    "jose": "6.2.17",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "8.23.1",
+    "typescript": "~6.0.2"
+  }
+}

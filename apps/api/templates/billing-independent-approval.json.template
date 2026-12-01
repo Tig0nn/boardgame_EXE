@@ -1,0 +1,17 @@
+{
+  "format": "EXE_INDEPENDENT_INTERNAL_PILOT_APPROVAL_V1",
+  "action": "apply-empty-independent-billing-pilot",
+  "projectRef": "whafkpoyjevhicmsfwtr",
+  "sqlHash": "4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2",
+  "sourceCommit": "REPLACE_WITH_REVIEWED_40_CHAR_COMMIT",
+  "issuedAt": "REPLACE_AFTER_OWNER_CLOUD_APPROVAL",
+  "expiresAt": "REPLACE_WITHIN_TWO_HOURS_OF_ISSUED_AT",
+  "synthetic": false,
+  "preflightSha256": "REPLACE_WITH_CURRENT_READ_ONLY_PREFLIGHT_SHA256",
+  "maxBuyers": 2,
+  "maxCheckoutAttempts": 2,
+  "amountVnd": 29000,
+  "acceptNoVerifiedDisasterRecovery": true,
+  "requireEmptyBillingRealm": true,
+  "v5Status": "CHECKPOINT_BLOCKED"
+}

@@ -1,0 +1,12 @@
+{
+  "format": "EXE_BILLING_CHECKPOINT_V1",
+  "projectRef": "whafkpoyjevhicmsfwtr",
+  "sqlHash": "4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2",
+  "stage": "pre-migration",
+  "createdAt": "REAL_BACKUP_ISO_TIMESTAMP_REQUIRED",
+  "synthetic": false,
+  "preflightSha256": "RUNNER_READONLY_PREFLIGHT_HASH_REQUIRED",
+  "archive": { "file": "PRIVATE_ENCRYPTED_ARCHIVE_PATH_REQUIRED", "sha256": "REAL_ARCHIVE_SHA256_REQUIRED" },
+  "independentCopy": { "file": "INDEPENDENT_PRIVATE_COPY_PATH_REQUIRED", "sha256": "REAL_COPY_SHA256_REQUIRED", "ownerAttestedIndependent": false },
+  "restore": { "status": "NOT_VERIFIED", "ledgerParity": false, "aclParity": false, "authBoundaryAcknowledged": false }
+}

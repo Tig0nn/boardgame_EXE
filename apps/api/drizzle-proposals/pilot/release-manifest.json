@@ -1,0 +1,21 @@
+{
+  "status": "PROPOSED_NOT_APPLIED",
+  "targetProject": "whafkpoyjevhicmsfwtr",
+  "bundleSha256": "4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2",
+  "journal": [
+    {
+      "id": "billing-pilot-0000",
+      "hash": "2d81e512619baf1588546f7c68f4df67c932f2d0160e6243ad1252d559f9cb4e"
+    },
+    {
+      "id": "billing-pilot-0001",
+      "hash": "08524a5f425308928ee14b60db7c74a9093e20236fea3bfbdf92ce4f4fdaa2de"
+    }
+  ],
+  "freshDatabaseOnly": true,
+  "existingApplied0000": "STOP_FOR_SEPARATE_UPGRADE_REVIEW",
+  "sql": [
+    "0000_billing_pilot.PROPOSED.sql",
+    "0001_order_outcomes.PROPOSED.sql"
+  ]
+}
