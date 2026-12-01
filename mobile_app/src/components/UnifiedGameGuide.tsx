@@ -9,6 +9,8 @@ import { tileDisplayLabel } from '../../../src/components/player-language';
 import type { GameState } from '../../../src/game/types';
 import { sound } from '../utils/audio';
 import { assetUrl } from '../utils/assets';
+import { MonoIcon } from './MonoIcon';
+import type { MonoIconName } from './mono-icon-types';
 
 // Hàm rút gọn số tiền sang đơn vị M/k giúp tiết kiệm diện tích tối đa trên giao diện giấy kem
 const formatCompactMoney = (value: number): string => {
@@ -65,14 +67,27 @@ const ChapterIcon: React.FC<ChapterIconProps> = ({
   );
 };
 
-const chapters = [
+const chapters: Array<{
+  id: number;
+  tabNum: string;
+  tabColorClass: string;
+  chapterLabel: string;
+  title: string;
+  monoIcon: MonoIconName;
+  iconAsset: string;
+  primaryColor: string;
+  gradient: string;
+  borderColor: string;
+  glowColor: string;
+  accentBg: string;
+}> = [
   {
     id: 0,
     tabNum: '1',
     tabColorClass: 'tab-red',
     chapterLabel: 'MỤC 1',
     title: 'Đích Đến 90M',
-    icon: '🏆',
+    monoIcon: 'star',
     iconAsset: assetUrl('assets/champion-icon.png'),
     primaryColor: '#e11d48',
     gradient: 'linear-gradient(135deg, #ff2e93 0%, #e11d48 100%)',
@@ -86,7 +101,7 @@ const chapters = [
     tabColorClass: 'tab-green',
     chapterLabel: 'MỤC 2',
     title: 'Bàn Cờ Cơ Hội',
-    icon: '🗺️',
+    monoIcon: 'chapter',
     iconAsset: assetUrl('assets/game-category-icon.png'),
     primaryColor: '#059669',
     gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
@@ -100,7 +115,7 @@ const chapters = [
     tabColorClass: 'tab-blue',
     chapterLabel: 'MỤC 3',
     title: 'Quy Trình Lượt Chơi',
-    icon: '⚡',
+    monoIcon: 'operations',
     iconAsset: assetUrl('assets/game-rule.png'),
     primaryColor: '#2563eb',
     gradient: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
@@ -114,7 +129,7 @@ const chapters = [
     tabColorClass: 'tab-amber',
     chapterLabel: 'MỤC 4',
     title: 'Phân Bổ Danh Mục',
-    icon: '📖',
+    monoIcon: 'growth',
     iconAsset: assetUrl('assets/knowledge-icon.png'),
     primaryColor: '#7c3aed',
     gradient: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
@@ -128,7 +143,7 @@ const chapters = [
     tabColorClass: 'tab-slate',
     chapterLabel: 'MỤC 5',
     title: 'Phòng Thủ & Về Đích',
-    icon: '🔥',
+    monoIcon: 'market-shock',
     iconAsset: assetUrl('assets/game-defense-icon.png'),
     primaryColor: '#ea580c',
     gradient: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
@@ -352,7 +367,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
                   fontFamily: 'var(--font-body)',
                 }}
               >
-                <span style={{ fontSize: '13px' }}>{ch.icon}</span>
+                <MonoIcon name={ch.monoIcon} size={14} />
                 <span style={{ fontSize: '11.5px', whiteSpace: 'nowrap' }}>{ch.tabNum}</span>
               </button>
             );

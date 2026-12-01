@@ -88,7 +88,7 @@
 .st-sheet-card,
 .st-modal-card {
   width: min(100%, 440px);
-  max-height: 86vh;
+  max-height: min(86dvh, 740px);
   overflow-y: auto;
   padding: 16px;
   border-radius: 22px;
@@ -103,7 +103,9 @@
 .st-sheet-card {
   border-bottom-left-radius: 18px;
   border-bottom-right-radius: 18px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .st-modal-card--crash {
@@ -135,6 +137,7 @@
 }
 
 .st-sheet-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -178,6 +181,7 @@
 }
 
 .st-tabs {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -207,6 +211,13 @@
 }
 
 .st-list-stack {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding-bottom: 6px;
   display: grid;
   gap: 10px;
 }
