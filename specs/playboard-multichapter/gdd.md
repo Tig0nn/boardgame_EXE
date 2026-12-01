@@ -36,6 +36,17 @@ Chọn chương → đọc mục tiêu và rủi ro → phân bổ nguồn lực
 
 Chương 1 giữ bốn vòng hiện tại. Chương 2–5 có bốn kỳ quyết định. Độ khó tăng theo số biến tương tác: một danh mục cá nhân → unit economics → vận hành nhiều yếu tố → khủng hoảng đồng thời → vốn, sở hữu và tăng trưởng dài hạn. Challenge seed đóng băng kịch bản, RNG và ruleset để chơi lại cùng điều kiện.
 
+## Chương 2 — vòng lặp khởi nghiệp prototype
+
+Mỗi kỳ người chơi chọn một cách định giá/sản lượng: phổ thông, cao cấp hoặc mở rộng sản lượng. Kết quả được tính từ sản lượng theo nhu cầu seed, giá bán/đơn vị, biến phí/đơn vị và định phí của phương án. Báo cáo chỉ rõ doanh thu, tổng chi phí, lãi/lỗ, điểm hòa vốn đơn vị và runway.
+
+- Điểm hòa vốn đơn vị = làm tròn lên `định phí / (giá bán mỗi đơn vị − biến phí mỗi đơn vị)`.
+- Biên đóng góp = `(doanh thu − tổng biến phí) / doanh thu`.
+- Runway theo kỳ prototype = tiền cuối kỳ chia mức lỗ vận hành của kỳ; khi kỳ có lãi, hiển thị mức trần 12 kỳ.
+- Các mức giá, sản lượng và chi phí trong engine là dữ liệu hư cấu để thử cân bằng, chưa phải định mức kinh doanh Việt Nam đã duyệt.
+
+Điều kiện thắng prototype yêu cầu ít nhất hai kỳ có lãi, tổng lãi vận hành không âm và còn ít nhất một nửa vốn đầu kỳ. Những ngưỡng này cần được giữ trong GDD draft cho tới khi Phát duyệt sau mô phỏng và playtest.
+
 ## Kinh tế prototype
 
 Các tham số của Chương 2–5 là `draft/prototype`, chưa phải khuyến nghị tài chính. Engine phải biểu diễn tách biệt tiền mặt, doanh thu, chi phí biến đổi, định phí, nợ, tồn kho/vốn vận hành, giá trị doanh nghiệp và tỷ lệ sở hữu khi có liên quan. Mỗi kỳ ghi snapshot trước/sau và giải thích được quyết định nào làm thay đổi kết quả. Hệ số và ngưỡng thắng chỉ được giữ sau khi test bất biến, chạy nhiều seed và kiểm tra các chiến lược cực đoan.

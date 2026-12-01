@@ -9,9 +9,9 @@ const SCENARIOS = [
   ['Kỳ chốt hòa vốn', 'Đánh giá mô hình có đủ dòng tiền để tiếp tục vận hành.'],
 ] as const
 const OPTIONS = [
-  { id: 'lean', title: 'Vận hành tinh gọn', detail: 'Giữ chi phí thấp, doanh thu vừa phải và runway ổn định.' },
-  { id: 'value', title: 'Tạo khác biệt', detail: 'Đầu tư chất lượng để tăng doanh thu, đổi lại định phí cao hơn.' },
-  { id: 'expand', title: 'Đẩy mạnh tăng trưởng', detail: 'Tăng công suất và tiếp thị; lợi nhuận phụ thuộc sức mua.' },
+  { id: 'lean', title: 'Giá phổ thông', detail: 'Giá 30.000 VND · biên đóng góp 18.000 VND/đơn vị · định phí 12.000.000 VND/kỳ.' },
+  { id: 'value', title: 'Định vị cao cấp', detail: 'Giá 48.000 VND · biên đóng góp 28.000 VND/đơn vị · định phí 16.000.000 VND/kỳ.' },
+  { id: 'expand', title: 'Mở rộng sản lượng', detail: 'Giá 28.000 VND · biên đóng góp 16.000 VND/đơn vị · định phí 30.000.000 VND/kỳ.' },
 ]
 
 function scenario(seed: string, round: number): ChapterScenario {
@@ -20,7 +20,17 @@ function scenario(seed: string, round: number): ChapterScenario {
 }
 
 export function createChapter2Run(seed = 'startup-steady-2026'): ChapterRunState {
-  return createChapterRun('chapter-2', seed, STARTING_CASH, { breakEvenPeriods: 0, runwayPeriods: 4, modelScore: 0 }, scenario(seed, 1), OPTIONS)
+  return createChapterRun('chapter-2', seed, STARTING_CASH, {
+    breakEvenPeriods: 0,
+    runwayPeriods: 12,
+    modelScore: 0,
+    unitsSold: 0,
+    breakEvenUnits: 0,
+    pricePerUnit: 0,
+    fixedCosts: 0,
+    variableCostPerUnit: 0,
+    grossMarginBps: 0,
+  }, scenario(seed, 1), OPTIONS)
 }
 
 export function chooseChapter2(state: ChapterRunState, decisionId: string): ChapterRunState {
@@ -28,21 +38,37 @@ export function chooseChapter2(state: ChapterRunState, decisionId: string): Chap
   return commitChapterDecision(state, decisionId, current => {
     const { demandBps, costBps } = current.scenario
     const plans = {
-      lean: { revenue: 36_000_000, fixed: 14_000_000, variableBps: 5_300 },
-      value: { revenue: 45_000_000, fixed: 19_000_000, variableBps: 5_500 },
-      expand: { revenue: 58_000_000, fixed: 27_000_000, variableBps: 6_000 },
+      lean: { price: 30_000, variableCost: 12_000, fixedCost: 12_000_000, expectedUnits: 1_400 },
+      value: { price: 48_000, variableCost: 20_000, fixedCost: 16_000_000, expectedUnits: 1_000 },
+      expand: { price: 28_000, variableCost: 12_000, fixedCost: 30_000_000, expectedUnits: 2_000 },
     } as const
     const plan = plans[decisionId as keyof typeof plans]
     if (!plan) return { revenue: 0, operatingCosts: 0, insight: 'Lựa chọn không hợp lệ.', metrics: current.metrics }
-    const revenue = scaleByBasisPoints(plan.revenue, demandBps)
-    const costs = plan.fixed + scaleByBasisPoints(scaleByBasisPoints(plan.revenue, plan.variableBps), costBps)
+    const unitsSold = Math.max(0, Math.round(scaleByBasisPoints(plan.expectedUnits, demandBps)))
+    const revenue = unitsSold * plan.price
+    const variableCosts = unitsSold * scaleByBasisPoints(plan.variableCost, costBps)
+    const costs = plan.fixedCost + variableCosts
     const profit = revenue - costs
+    const breakEvenUnits = Math.ceil(plan.fixedCost / (plan.price - plan.variableCost))
+    const cashAfterPeriod = Math.max(0, current.cash + profit)
     const breakEvenPeriods = current.metrics.breakEvenPeriods + (profit >= 0 ? 1 : 0)
     return {
       revenue,
       operatingCosts: costs,
-      metrics: { breakEvenPeriods, runwayPeriods: revenue >= costs ? 4 : Math.max(0, current.metrics.runwayPeriods - 1), modelScore: current.metrics.modelScore + (profit >= 0 ? 1 : 0) },
-      insight: profit >= 0 ? 'Kỳ này đạt hòa vốn vận hành; hãy tiếp tục theo dõi runway và chất lượng doanh thu.' : 'Kỳ này lỗ vận hành; so sánh biên đóng góp với định phí trước khi mở rộng.',
+      metrics: {
+        breakEvenPeriods,
+        runwayPeriods: profit >= 0 ? 12 : Math.min(12, Math.floor(cashAfterPeriod / Math.abs(profit))),
+        modelScore: current.metrics.modelScore + (profit >= 0 ? 1 : 0),
+        unitsSold,
+        breakEvenUnits,
+        pricePerUnit: plan.price,
+        fixedCosts: plan.fixedCost,
+        variableCostPerUnit: scaleByBasisPoints(plan.variableCost, costBps),
+        grossMarginBps: revenue > 0 ? Math.round((revenue - variableCosts) * 10_000 / revenue) : 0,
+      },
+      insight: profit >= 0
+        ? `Đã bán ${unitsSold.toLocaleString('vi-VN')} đơn vị; điểm hòa vốn của phương án là ${breakEvenUnits.toLocaleString('vi-VN')} đơn vị/kỳ. Kỳ này có lãi, nhưng hãy theo dõi sức mua và chi phí đầu vào.`
+        : `Kỳ này lỗ ${Math.abs(profit).toLocaleString('vi-VN')} VND. So sánh sản lượng ${unitsSold.toLocaleString('vi-VN')} với điểm hòa vốn ${breakEvenUnits.toLocaleString('vi-VN')} đơn vị trước khi tăng định phí.`,
     }
   })
 }

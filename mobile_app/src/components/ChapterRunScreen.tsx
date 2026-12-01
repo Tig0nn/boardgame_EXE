@@ -6,12 +6,14 @@ import './chapter-run.css'
 const money = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
 
 const metricLabels: Record<string, string> = {
-  breakEvenPeriods: 'Kỳ hòa vốn', runwayPeriods: 'Runway ước tính', modelScore: 'Kỳ có lãi',
+  breakEvenPeriods: 'Kỳ hòa vốn', runwayPeriods: 'Runway ước tính (kỳ)', modelScore: 'Kỳ có lãi',
+  unitsSold: 'Sản lượng bán', breakEvenUnits: 'Điểm hòa vốn (đơn vị)',
+  pricePerUnit: 'Giá bán / đơn vị', fixedCosts: 'Định phí / kỳ', variableCostPerUnit: 'Biến phí / đơn vị', grossMarginBps: 'Biên đóng góp',
   serviceLevelBps: 'Mức phục vụ', inventoryIndex: 'Chỉ số tồn kho', capacityIndex: 'Năng lực', growthIndex: 'Tăng trưởng',
   riskBps: 'Rủi ro danh mục', exposure: 'Mức tiếp xúc', liquidityBuffer: 'Đệm thanh khoản', missedObligations: 'Nghĩa vụ trễ',
   ownershipBps: 'Sở hữu nhà sáng lập', companyValue: 'Giá trị doanh nghiệp', capitalRaised: 'Vốn cổ phần đã gọi',
 }
-const moneyMetrics = new Set(['exposure', 'liquidityBuffer', 'companyValue', 'capitalRaised'])
+const moneyMetrics = new Set(['exposure', 'liquidityBuffer', 'companyValue', 'capitalRaised', 'pricePerUnit', 'fixedCosts', 'variableCostPerUnit'])
 
 function metricValue(key: string, value: number): string {
   if (moneyMetrics.has(key)) return money(value)

@@ -52,6 +52,26 @@ for (const engine of engines) {
   })
 }
 
+test('startup decisions expose unit economics and calculate quarterly break-even from price and costs', () => {
+  const initial = createChapter2Run('startup-unit-economics')
+  const state = chooseChapter2(initial, 'lean')
+  const unitsSold = Math.round(1_400 * initial.scenario.demandBps / 10_000)
+  const variableCostPerUnit = Math.round(12_000 * initial.scenario.costBps / 10_000)
+  const revenue = unitsSold * 30_000
+  const operatingCosts = 12_000_000 + unitsSold * variableCostPerUnit
+
+  assert.equal(state.metrics.unitsSold, unitsSold)
+  assert.equal(state.metrics.breakEvenUnits, Math.ceil(12_000_000 / (30_000 - 12_000)))
+  assert.equal(state.metrics.pricePerUnit, 30_000)
+  assert.equal(state.metrics.variableCostPerUnit, variableCostPerUnit)
+  assert.equal(state.history[0].revenue, revenue)
+  assert.equal(state.history[0].operatingCosts, operatingCosts)
+  assert.equal(state.history[0].operatingProfit, revenue - operatingCosts)
+  assert.equal(state.metrics.breakEvenPeriods, revenue >= operatingCosts ? 1 : 0)
+  assert.ok(state.metrics.runwayPeriods >= 0 && state.metrics.runwayPeriods <= 12)
+  assert.match(state.history[0].insight, /điểm hòa vốn/)
+})
+
 test('campaign checkpoints reject malformed state before the UI resumes it', () => {
   const valid = createChapter2Run('checkpoint-seed')
   assert.equal(isCampaignRunState(valid, 'chapter-2'), true)
