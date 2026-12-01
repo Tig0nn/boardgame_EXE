@@ -15,6 +15,7 @@ interface BoardViewProps {
   isPawnMoving?: boolean;
   isDancing?: boolean;
   shakeScreen?: boolean;
+  onSelectTile?: (index: number) => void;
   children?: React.ReactNode;
   game?: GameState;
 }
@@ -27,6 +28,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   isPawnMoving = false,
   isDancing = false,
   shakeScreen = false,
+  onSelectTile,
   children,
   game,
 }) => {
@@ -116,7 +118,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
           data-b18-tile={i}
           aria-label={`Ô ${i + 1}: ${tileDisplayLabel(tile.label)}`}
           aria-current={currentTileIndex === i ? 'step' : undefined}
-          onClick={() => setSelectedTile(i)}
+          onClick={() => (onSelectTile ? onSelectTile(i) : setSelectedTile(i))}
           style={{
             position: 'absolute',
             left: `${tile.x}px`,

@@ -153,7 +153,7 @@ export interface RealEstateSecondaryGoal {
 }
 
 export interface RealEstateRunState {
-  schemaVersion: 2
+  schemaVersion: 3
   chapterId: 'chapter-2'
   seed: string
   rng: number
@@ -161,7 +161,7 @@ export interface RealEstateRunState {
   totalRounds: 8
   phase: RealEstatePhase
   position: number
-  lastDice: [number, number] | null
+  lastDice: number | null
   startingCash: number
   initialDebt: number
   cash: number

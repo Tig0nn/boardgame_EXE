@@ -37,10 +37,12 @@ test('createRealEstateRun generates unique internal seeds and applies 100% Chapt
 })
 
 test('same seed replays dice rolls deterministically across identical actions', () => {
+  assert.equal(REAL_ESTATE_TILES.length, 18)
   const playSequence = (seed: string) => {
     let s = createRealEstateRun(seed)
     s = reduceRealEstateRun(s, { type: 'resolve_npc', choiceId: 'accept_promo' })
     s = reduceRealEstateRun(s, { type: 'roll_dice' })
+    assert.ok(s.lastDice !== null && Number.isInteger(s.lastDice) && s.lastDice >= 1 && s.lastDice <= 6)
     if (s.phase === 'event') s = reduceRealEstateRun(s, { type: 'resolve_event' })
     return s
   }
@@ -234,8 +236,8 @@ test('property renovation supports Level 1 and Level 2 with 1-per-round cap and 
 test('short-term vs long-term lease scales with liquidity, enforces 2-round lock, and charges break penalty on early sale', () => {
   let state = createRealEstateRun('lease-test-2026', { startingCash: 600_000_000, initialDebt: 0 })
   state = reduceRealEstateRun(state, { type: 'resolve_npc', choiceId: 'careful_skip' })
-  state = { ...state, position: 20, actionsLeft: 4 }
-  state = reduceRealEstateRun(state, { type: 'buy_property', tileId: 20, loanPercent: 0 }) // Kho Xưởng B (330M, 185 bps)
+  state = { ...state, position: 16, actionsLeft: 4 }
+  state = reduceRealEstateRun(state, { type: 'buy_property', tileId: 16, loanPercent: 0 }) // Kho Xưởng B (330M, 185 bps)
 
   let prop = state.properties[0]
   assert.equal(prop.leaseMode, 'short_term')

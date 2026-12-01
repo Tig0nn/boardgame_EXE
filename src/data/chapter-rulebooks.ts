@@ -97,9 +97,9 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
       },
       {
         id: 'ch2-board-legal',
-        title: 'Bàn cờ 24 ô 4 khu & Pháp lý',
+        title: 'Bàn cờ 18 ô 4 khu & Pháp lý',
         badge: 'BÀN CỜ & PHÁP LÝ',
-        summary: 'Tung 2d6 di chuyển qua Chợ Cũ, Dân Cư Mới, Thương Mại và Công Nghiệp; chỉ được mua ô đang dừng (hoặc qua Sàn BĐS).',
+        summary: 'Tung xúc xắc 3D (1–6) di chuyển nhân vật qua Chợ Cũ, Dân Cư Mới, Thương Mại và Công Nghiệp; chỉ được mua ô đang dừng (hoặc qua Sàn BĐS ở ô 11) và mở Túi đồ để quản lý.',
         bullets: [
           'Mỗi giao dịch chịu ~1,8% phí khi mua và ~3,8% phí + 12% thuế lãi khi bán: mua bán ngay cùng vòng sẽ lỗ.',
           '5 nhóm tài sản có độ nhạy (Beta) & dòng tiền thuê khác nhau: Đất nền tăng bốc nhưng không có thuê; Kho xưởng ổn định nhất.',

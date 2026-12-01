@@ -14,37 +14,31 @@ export const ZONE_LABELS: Record<ZoneId, string> = {
 }
 
 export const REAL_ESTATE_TILES: readonly BoardTile[] = [
-  // Khu 1: Chợ Cũ (0–5)
+  // Khu 1: Chợ Cũ (0–4)
   { id: 0, name: 'Xuất Phát · Chợ Cũ', shortName: 'Xuất Phát', zone: 'old_market', kind: 'start', note: 'Đi qua nhận 3M hỗ trợ vận hành & cập nhật bản tin.' },
   { id: 1, name: 'Đất Nền Ngõ Hẻm', shortName: 'Ngõ Hẻm', zone: 'old_market', kind: 'property', propertyClass: 'land', basePrice: 120_000_000, rentYieldBps: 0, maintenanceBps: 10, legal: 'red_book', betaUp: 1.5, betaDown: 1.3, liquidityRounds: 1, note: 'Đất nền vốn nhỏ, nhạy sóng nhưng không có dòng tiền thuê.' },
   { id: 2, name: 'Thẻ Tin Tức', shortName: 'Tin Tức', zone: 'old_market', kind: 'news', note: 'Đón tin tức vĩ mô hoặc quy hoạch mới.' },
   { id: 3, name: 'Nhà Cấp 4 Chợ Cũ', shortName: 'Cấp 4 Cũ', zone: 'old_market', kind: 'property', propertyClass: 'townhouse', basePrice: 170_000_000, rentYieldBps: 130, maintenanceBps: 20, legal: 'handwritten', betaUp: 1.1, betaDown: 1.1, liquidityRounds: 1, note: 'Giá mềm nhưng giấy tay — rủi ro tranh chấp pháp lý.' },
   { id: 4, name: 'Đất Nền Ven Sông', shortName: 'Ven Sông', zone: 'old_market', kind: 'property', propertyClass: 'land', basePrice: 140_000_000, rentYieldBps: 0, maintenanceBps: 20, legal: 'planning_hold', betaUp: 1.4, betaDown: 1.3, liquidityRounds: 2, note: 'Quy hoạch treo: có thể ×1,8 nếu giải tỏa hoặc đóng băng.' },
-  { id: 5, name: 'Căn Hộ Mini Chợ Cũ', shortName: 'Mini Cũ', zone: 'old_market', kind: 'property', propertyClass: 'apartment', basePrice: 160_000_000, rentYieldBps: 120, maintenanceBps: 22, legal: 'pink_book', betaUp: 1.0, betaDown: 1.2, liquidityRounds: 1, note: 'Sổ hồng chuẩn, cho thuê ổn định cho người mới.' },
 
-  // Khu 2: Dân Cư Mới (6–11)
-  { id: 6, name: 'Ngân Hàng · Cô Lan', shortName: 'Ngân Hàng', zone: 'new_residential', kind: 'bank', note: 'Gặp Cô Lan vay vốn, gửi tiết kiệm hoặc tất toán nợ.' },
-  { id: 7, name: 'Đất Nền Dân Cư Mới', shortName: 'Đất KDC', zone: 'new_residential', kind: 'property', propertyClass: 'land', basePrice: 155_000_000, rentYieldBps: 0, maintenanceBps: 10, legal: 'red_book', betaUp: 1.5, betaDown: 1.3, liquidityRounds: 1, note: 'Đất sổ đỏ khu mới, tăng nhanh lúc sốt đất.' },
+  // Khu 2: Dân Cư Mới (5–8)
+  { id: 5, name: 'Căn Hộ Mini Chợ Cũ', shortName: 'Mini Cũ', zone: 'new_residential', kind: 'property', propertyClass: 'apartment', basePrice: 160_000_000, rentYieldBps: 120, maintenanceBps: 22, legal: 'pink_book', betaUp: 1.0, betaDown: 1.2, liquidityRounds: 1, note: 'Sổ hồng chuẩn, cho thuê ổn định cho người mới.' },
+  { id: 6, name: 'Ngân Hàng · Cô Lan', shortName: 'Ngân Hàng', zone: 'new_residential', kind: 'bank', note: 'Gặp Cô Lan vay vốn, gửi tiết kiệm hoặc tất toán nợ (+1 hành động).' },
+  { id: 7, name: 'Nhà Phố Liền Kề A', shortName: 'Liền Kề A', zone: 'new_residential', kind: 'property', propertyClass: 'townhouse', basePrice: 280_000_000, rentYieldBps: 135, maintenanceBps: 20, legal: 'pink_book', betaUp: 1.1, betaDown: 1.1, liquidityRounds: 1, note: 'Cân bằng giữa dòng tiền thuê và tăng giá.' },
   { id: 8, name: 'Căn Hộ Green Park', shortName: 'Green Park', zone: 'new_residential', kind: 'property', propertyClass: 'apartment', basePrice: 220_000_000, rentYieldBps: 120, maintenanceBps: 25, legal: 'pink_book', betaUp: 1.0, betaDown: 1.2, liquidityRounds: 1, note: 'Nhu cầu ở thực cao, lấp đầy tốt.' },
-  { id: 9, name: 'Thẻ Cơ Hội', shortName: 'Cơ Hội', zone: 'new_residential', kind: 'opportunity', note: 'Cơ hội đầu tư, hoàn thuế hoặc hợp đồng thuê.' },
-  { id: 10, name: 'Nhà Phố Liền Kề A', shortName: 'Liền Kề A', zone: 'new_residential', kind: 'property', propertyClass: 'townhouse', basePrice: 280_000_000, rentYieldBps: 135, maintenanceBps: 20, legal: 'pink_book', betaUp: 1.1, betaDown: 1.1, liquidityRounds: 1, note: 'Cân bằng giữa dòng tiền thuê và tăng giá.' },
-  { id: 11, name: 'Căn Hộ Sky Garden', shortName: 'Sky Garden', zone: 'new_residential', kind: 'property', propertyClass: 'apartment', basePrice: 250_000_000, rentYieldBps: 120, maintenanceBps: 25, legal: 'pink_book', betaUp: 1.05, betaDown: 1.25, liquidityRounds: 1, note: 'Nhạy với tin đồn hạ tầng và dư cung.' },
 
-  // Khu 3: Thương Mại Trung Tâm (12–17)
-  { id: 12, name: 'Sàn Giao Dịch BĐS', shortName: 'Sàn BĐS', zone: 'commercial', kind: 'exchange', note: 'Theo dõi thanh khoản & mua bán tài sản nhanh.' },
-  { id: 13, name: 'Mặt Bằng Phố Đi Bộ', shortName: 'Phố Đi Bộ', zone: 'commercial', kind: 'property', propertyClass: 'retail', basePrice: 320_000_000, rentYieldBps: 170, maintenanceBps: 30, legal: 'pink_book', betaUp: 0.9, betaDown: 1.0, liquidityRounds: 2, note: 'Dòng tiền thuê cao, phụ thuộc sức mua.' },
-  { id: 14, name: 'Thẻ Khí Vận', shortName: 'Khí Vận', zone: 'commercial', kind: 'risk', note: 'Rủi ro bất ngờ: tranh chấp, ngập lụt hoặc siết nợ.' },
-  { id: 15, name: 'Căn Hộ Penthouse', shortName: 'Penthouse', zone: 'commercial', kind: 'property', propertyClass: 'apartment', basePrice: 360_000_000, rentYieldBps: 110, maintenanceBps: 30, legal: 'pink_book', betaUp: 1.25, betaDown: 1.35, liquidityRounds: 2, note: 'Tăng mạnh khi FOMO nhưng sụt sâu khi đảo chiều.' },
-  { id: 16, name: 'Thuế Tài Sản', shortName: 'Thuế BĐS', zone: 'commercial', kind: 'tax_property', note: 'Nộp 0,25% tổng giá trị BĐS đang nắm giữ.' },
-  { id: 17, name: 'Văn Phòng Hạng A', shortName: 'Văn Phòng', zone: 'commercial', kind: 'property', propertyClass: 'retail', basePrice: 400_000_000, rentYieldBps: 175, maintenanceBps: 30, legal: 'pink_book', betaUp: 0.9, betaDown: 1.0, liquidityRounds: 2, note: 'Thu nhập thuê ổn định cho người theo dòng tiền.' },
+  // Khu 3: Thương Mại Trung Tâm (9–13)
+  { id: 9, name: 'Thẻ Cơ Hội', shortName: 'Cơ Hội', zone: 'commercial', kind: 'opportunity', note: 'Cơ hội đầu tư, hoàn thuế hoặc hợp đồng thuê.' },
+  { id: 10, name: 'Sàn Giao Dịch BĐS', shortName: 'Sàn BĐS', zone: 'commercial', kind: 'exchange', note: 'Theo dõi thanh khoản & mua bất kỳ BĐS chưa có chủ nào.' },
+  { id: 11, name: 'Mặt Bằng Phố Đi Bộ', shortName: 'Phố Đi Bộ', zone: 'commercial', kind: 'property', propertyClass: 'retail', basePrice: 320_000_000, rentYieldBps: 170, maintenanceBps: 30, legal: 'pink_book', betaUp: 0.9, betaDown: 1.0, liquidityRounds: 2, note: 'Dòng tiền thuê cao, phụ thuộc sức mua.' },
+  { id: 12, name: 'Thẻ Khí Vận', shortName: 'Khí Vận', zone: 'commercial', kind: 'risk', note: 'Rủi ro bất ngờ: tranh chấp, ngập lụt hoặc siết nợ.' },
+  { id: 13, name: 'Căn Hộ Penthouse', shortName: 'Penthouse', zone: 'commercial', kind: 'property', propertyClass: 'apartment', basePrice: 360_000_000, rentYieldBps: 110, maintenanceBps: 30, legal: 'pink_book', betaUp: 1.25, betaDown: 1.35, liquidityRounds: 2, note: 'Tăng mạnh khi FOMO nhưng sụt sâu khi đảo chiều.' },
 
-  // Khu 4: Công Nghiệp Ven Đô (18–23)
-  { id: 18, name: 'Cục Quy Hoạch', shortName: 'Quy Hoạch', zone: 'industrial', kind: 'planning', note: 'Thẩm định pháp lý (8M) hoặc nhận tin quy hoạch.' },
-  { id: 19, name: 'Đất Khu Công Nghiệp', shortName: 'Đất KCN', zone: 'industrial', kind: 'property', propertyClass: 'land', basePrice: 195_000_000, rentYieldBps: 0, maintenanceBps: 10, legal: 'red_book', betaUp: 1.35, betaDown: 1.15, liquidityRounds: 2, note: 'Hưởng lợi từ làn sóng hạ tầng và Logistics.' },
-  { id: 20, name: 'Kho Xưởng B', shortName: 'Kho Xưởng', zone: 'industrial', kind: 'property', propertyClass: 'industrial', basePrice: 330_000_000, rentYieldBps: 185, maintenanceBps: 25, legal: 'pink_book', betaUp: 0.65, betaDown: 0.6, liquidityRounds: 2, note: 'Ít bị bong bóng, dòng tiền thuê rất khỏe.' },
-  { id: 21, name: 'Thẻ Tin Tức', shortName: 'Tin Tức', zone: 'industrial', kind: 'news', note: 'Tin tức tín dụng & dòng vốn FDI.' },
-  { id: 22, name: 'Trung Tâm Logistics', shortName: 'Logistics', zone: 'industrial', kind: 'property', propertyClass: 'industrial', basePrice: 430_000_000, rentYieldBps: 190, maintenanceBps: 28, legal: 'pink_book', betaUp: 0.65, betaDown: 0.6, liquidityRounds: 2, note: 'Trụ cột phòng thủ & dòng tiền cuối chương.' },
-  { id: 23, name: 'Thuế Hạ Tầng', shortName: 'Thuế Phí', zone: 'industrial', kind: 'tax_income', note: 'Nộp 2M phí hạ tầng + 0,15% tài sản.' },
+  // Khu 4: Công Nghiệp Ven Đô (14–17)
+  { id: 14, name: 'Thuế Tài Sản', shortName: 'Thuế BĐS', zone: 'industrial', kind: 'tax_property', note: 'Nộp 0,25% tổng giá trị BĐS đang nắm giữ.' },
+  { id: 15, name: 'Cục Quy Hoạch', shortName: 'Quy Hoạch', zone: 'industrial', kind: 'planning', note: 'Cập nhật quy hoạch & nhận thêm +1 hành động để thẩm định.' },
+  { id: 16, name: 'Kho Xưởng B', shortName: 'Kho Xưởng', zone: 'industrial', kind: 'property', propertyClass: 'industrial', basePrice: 330_000_000, rentYieldBps: 185, maintenanceBps: 25, legal: 'pink_book', betaUp: 0.65, betaDown: 0.6, liquidityRounds: 2, note: 'Ít bị bong bóng, dòng tiền thuê rất khỏe.' },
+  { id: 17, name: 'Văn Phòng Hạng A', shortName: 'Văn Phòng', zone: 'industrial', kind: 'property', propertyClass: 'retail', basePrice: 400_000_000, rentYieldBps: 175, maintenanceBps: 30, legal: 'pink_book', betaUp: 0.9, betaDown: 1.0, liquidityRounds: 2, note: 'Thu nhập thuê ổn định cho người theo dòng tiền.' },
 ] as const
 
 export const MACRO_SCRIPT: readonly MacroState[] = [

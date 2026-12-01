@@ -193,7 +193,7 @@ export function createRealEstateRun(
 
   const macro = { ...MACRO_SCRIPT[0] }
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     chapterId: 'chapter-2',
     seed: internalSeed,
     rng: hashSeed(internalSeed),
@@ -670,7 +670,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
         const uid = `sunrise-r${next.round}-${i + 1}-${next.properties.length + i}`
         newProps.push({
           uid,
-          tileId: 15,
+          tileId: 13,
           name: `Sunrise City #${i + 1}`,
           zone: 'new_residential',
           propertyClass: 'apartment',
@@ -714,23 +714,21 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
     case 'roll_dice': {
       if (state.phase !== 'playing' || state.rolledThisRound) return state
       const [r1, rng1] = nextRand(state)
-      const [r2, rng2] = random(rng1)
-      const d1 = 1 + Math.floor(r1 * 6)
-      const d2 = 1 + Math.floor(r2 * 6)
-      const isDoubles = d1 === d2
-      const nextPos = (state.position + d1 + d2) % REAL_ESTATE_TILES.length
-      const passedStart = state.position + d1 + d2 >= REAL_ESTATE_TILES.length
+      const dice = 1 + Math.floor(r1 * 6)
+      const isSix = dice === 6
+      const nextPos = (state.position + dice) % REAL_ESTATE_TILES.length
+      const passedStart = state.position + dice >= REAL_ESTATE_TILES.length
       const landed = REAL_ESTATE_TILES[nextPos]
 
       let next: RealEstateRunState = {
         ...state,
-        rng: rng2,
+        rng: rng1,
         position: nextPos,
-        lastDice: [d1, d2],
+        lastDice: dice,
         rolledThisRound: true,
-        actionsLeft: state.actionsLeft + (isDoubles ? 1 : 0) + (landed.kind === 'bank' || landed.kind === 'planning' ? 1 : 0),
+        actionsLeft: state.actionsLeft + (isSix ? 1 : 0) + (landed.kind === 'bank' || landed.kind === 'planning' ? 1 : 0),
         cash: state.cash + (passedStart ? 3_000_000 : 0),
-        feed: addFeed(state, `Tung ${d1}+${d2}${isDoubles ? ' (Đôi! +1 hành động)' : ''} → Tới ${landed.name}.`),
+        feed: addFeed(state, `Tung xúc xắc được ${dice}${isSix ? ' (Mặt 6! +1 hành động)' : ''} → Tới ${landed.name}.`),
       }
 
       if (landed.kind === 'tax_property') {
@@ -771,7 +769,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
       if (state.phase !== 'playing' || state.actionsLeft <= 0) return state
       const tile = REAL_ESTATE_TILES.find(t => t.id === action.tileId)
       if (!tile || tile.kind !== 'property' || !tile.propertyClass || !tile.legal) return state
-      if (state.position !== tile.id && state.position !== 12) return state
+      if (state.position !== tile.id && state.position !== 10) return state
       if (state.properties.some(p => p.tileId === tile.id)) return state
 
       const marketPrice = state.tilePrices[tile.id] ?? tile.basePrice ?? 150_000_000
@@ -1418,7 +1416,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
         next.bottomBoughtCount += 1
         next.properties.push({
           uid: `foreclosure-${lot.id}-${next.properties.length}`,
-          tileId: lot.zone === 'old_market' ? 5 : 20,
+          tileId: lot.zone === 'old_market' ? 5 : 16,
           name: lot.name,
           zone: lot.zone,
           propertyClass: lot.propertyClass,
@@ -1463,12 +1461,15 @@ export function getRealEstateCoachBrief(state: RealEstateRunState) {
 export function isRealEstateRunState(value: unknown): value is RealEstateRunState {
   if (!value || typeof value !== 'object') return false
   const candidate = value as Partial<RealEstateRunState>
-  return candidate.schemaVersion === 2
+  return candidate.schemaVersion === 3
     && candidate.chapterId === 'chapter-2'
     && typeof candidate.seed === 'string'
     && Number.isInteger(candidate.round)
     && candidate.round! >= 1
     && candidate.round! <= 8
+    && Number.isInteger(candidate.position)
+    && candidate.position! >= 0
+    && candidate.position! < REAL_ESTATE_TILES.length
     && Array.isArray(candidate.properties)
     && Array.isArray(candidate.loans)
     && Number.isSafeInteger(candidate.cash)

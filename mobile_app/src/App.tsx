@@ -764,21 +764,22 @@ export default function App() {
           </Suspense>
         </MobileContainer>
       ) : screen === 'chapter-run' && selectedDefinition?.id === 'chapter-2' && realEstateRun ? (
-        <MobileContainer>
-          <Suspense fallback={null}>
-            <Chapter2RealEstateScreen
-              chapter={selectedDefinition}
-              state={realEstateRun}
-              aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
-              onDispatch={handleRealEstateAction}
-              onBack={() => setScreen('map')}
-              onReplay={replayRealEstateChapter}
-              onOpenPro={() => setOverviewOpen(true)}
-              onOpenInventory={() => setRunInventoryOpen(true)}
-              onOpenRules={() => setRunRulesOpen(true)}
-            />
-          </Suspense>
-        </MobileContainer>
+        <Suspense fallback={null}>
+          <Chapter2RealEstateScreen
+            chapter={selectedDefinition}
+            state={realEstateRun}
+            aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+            isMuted={muted}
+            onToggleMute={handleToggleSound}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onDispatch={handleRealEstateAction}
+            onBack={() => setScreen('map')}
+            onReplay={replayRealEstateChapter}
+            onOpenPro={() => setOverviewOpen(true)}
+            onOpenInventory={() => setRunInventoryOpen(true)}
+            onOpenRules={() => setRunRulesOpen(true)}
+          />
+        </Suspense>
       ) : screen === 'chapter-run' && campaignRun && selectedDefinition ? (
         <MobileContainer>
           <Suspense fallback={null}>
