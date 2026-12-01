@@ -37,10 +37,19 @@ import { extractChapterOneCarryover, MasterSessionManager, migrateLegacyChapterO
 import { MockEntitlementAdapter } from '../../src/game/entitlements.ts'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
+import {
+  computeTotalDebt,
+  createRealEstateRun,
+  isRealEstateRunState,
+  reduceRealEstateRun,
+  type RealEstateAction,
+  type RealEstateRunState,
+} from '../../src/game/chapter2-realestate/index.ts'
 import type { GameState } from '../../src/game/types.ts'
 const CampaignLibrary = lazy(() => import('./components/CampaignLibrary').then(module => ({ default: module.CampaignLibrary })))
 const ChapterIntro = lazy(() => import('./components/ChapterIntro').then(module => ({ default: module.ChapterIntro })))
 const ChapterRunScreen = lazy(() => import('./components/ChapterRunScreen').then(module => ({ default: module.ChapterRunScreen })))
+const Chapter2RealEstateScreen = lazy(() => import('./components/Chapter2RealEstateScreen').then(module => ({ default: module.Chapter2RealEstateScreen })))
 const GameOverviewModal = lazy(() => import('./components/GameOverviewModal').then(module => ({ default: module.GameOverviewModal })))
 const ChapterRulebookModal = lazy(() => import('./components/ChapterRulebookModal').then(module => ({ default: module.ChapterRulebookModal })))
 const CampaignInventorySheet = lazy(() => import('./components/CampaignInventorySheet').then(module => ({ default: module.CampaignInventorySheet })))
@@ -349,6 +358,7 @@ export default function App() {
   const [masterSession] = useState(createMasterSession)
   const [selectedChapterId, setSelectedChapterId] = useState<ChapterId | null>(null)
   const [campaignRun, setCampaignRun] = useState<ChapterRunState | null>(null)
+  const [realEstateRun, setRealEstateRun] = useState<RealEstateRunState | null>(null)
   const [, setCampaignRevision] = useState(0)
   const [saveNotice, setSaveNotice] = useState('')
   const [muted, setMuted] = useState(() => sound.isMuted)
@@ -397,11 +407,22 @@ export default function App() {
   const startCampaignChapter = () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
     const wallet = masterSession.getWallet()
+    if (selectedChapterId === 'chapter-2') {
+      const run = createRealEstateRun('', { startingCash: wallet.cash, initialDebt: wallet.debt })
+      setRealEstateRun(run)
+      setCampaignRun(null)
+      masterSession.saveCheckpoint('chapter-2', run)
+      masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
+      setScreen('chapter-run')
+      refreshCampaign()
+      return
+    }
     const run = createCampaignRun(selectedChapterId as PlayableChapterId, '', {
       startingCash: wallet.cash,
       initialDebt: wallet.debt,
     })
     setCampaignRun(run)
+    setRealEstateRun(null)
     masterSession.saveCheckpoint(run.chapterId, run)
     masterSession.markChapterProgress(run.chapterId, 'in-progress', 0)
     setScreen('chapter-run')
@@ -411,9 +432,41 @@ export default function App() {
   const resumeCampaignChapter = () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
     const checkpoint = masterSession.getCheckpoint<unknown>(selectedChapterId)
+    if (selectedChapterId === 'chapter-2') {
+      if (!isRealEstateRunState(checkpoint)) return
+      setRealEstateRun(checkpoint)
+      setCampaignRun(null)
+      setScreen('chapter-run')
+      return
+    }
     if (!isCampaignRunState(checkpoint, selectedChapterId as PlayableChapterId)) return
     setCampaignRun(checkpoint)
+    setRealEstateRun(null)
     setScreen('chapter-run')
+  }
+
+  const handleRealEstateAction = (action: RealEstateAction) => {
+    if (!realEstateRun) return
+    const next = reduceRealEstateRun(realEstateRun, action)
+    if (next === realEstateRun) return
+    setRealEstateRun(next)
+    masterSession.saveCheckpoint('chapter-2', next)
+    const won = next.phase === 'finished' && next.outcome === 'won'
+    masterSession.markChapterProgress('chapter-2', won ? 'completed' : 'in-progress', won ? 1 : Math.min(0.99, next.reports.length / next.totalRounds))
+    if (won) masterSession.addLearnedConcepts(['chapter-2:completed'])
+    if (next.phase === 'finished') {
+      masterSession.recordChapterCarryover('chapter-2', next.cash, computeTotalDebt(next), next.outcome ?? 'failed')
+    }
+    refreshCampaign()
+  }
+
+  const replayRealEstateChapter = () => {
+    const wallet = masterSession.getWallet()
+    const fresh = createRealEstateRun('', { startingCash: wallet.cash, initialDebt: wallet.debt })
+    setRealEstateRun(fresh)
+    masterSession.saveCheckpoint('chapter-2', fresh)
+    masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
+    refreshCampaign()
   }
 
   const handleCampaignAction = (action: Parameters<typeof reduceCampaignRun>[1]) => {
@@ -484,7 +537,7 @@ export default function App() {
   const [chapterRulesTab, setChapterRulesTab] = useState<number | null>(null)
   const [guideHelpOpen, setGuideHelpOpen] = useState(false)
   const openHelp = () => {
-    if (screen === 'chapter-run' && campaignRun) setRunRulesOpen(true)
+    if (screen === 'chapter-run' && (campaignRun || realEstateRun)) setRunRulesOpen(true)
     else setGuideHelpOpen(true)
   }
 
@@ -510,6 +563,27 @@ export default function App() {
       return
     }
 
+    if (chapterId === 'chapter-2') {
+      const checkpoint = masterSession.getCheckpoint<unknown>('chapter-2')
+      if (isRealEstateRunState(checkpoint) && checkpoint.phase !== 'finished') {
+        setRealEstateRun(checkpoint)
+      } else {
+        const wallet = masterSession.getWallet()
+        const freshRun = createRealEstateRun('', {
+          startingCash: wallet.cash,
+          initialDebt: wallet.debt,
+        })
+        setRealEstateRun(freshRun)
+        masterSession.saveCheckpoint('chapter-2', freshRun)
+        masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
+      }
+      setCampaignRun(null)
+      if (isAutoShowRulesEnabled()) setPendingRulebookChapterId('chapter-2')
+      else setScreen('chapter-run')
+      refreshCampaign()
+      return
+    }
+
     const playableId = chapterId as PlayableChapterId
     const checkpoint = masterSession.getCheckpoint<unknown>(chapterId)
     if (isCampaignRunState(checkpoint, playableId) && checkpoint.phase !== 'finished') {
@@ -524,6 +598,7 @@ export default function App() {
       masterSession.saveCheckpoint(freshRun.chapterId, freshRun)
       masterSession.markChapterProgress(freshRun.chapterId, 'in-progress', 0)
     }
+    setRealEstateRun(null)
 
     if (isAutoShowRulesEnabled()) setPendingRulebookChapterId(chapterId)
     else setScreen('chapter-run')
@@ -634,6 +709,22 @@ export default function App() {
             />
           </Suspense>
         </MobileContainer>
+      ) : screen === 'chapter-run' && selectedDefinition?.id === 'chapter-2' && realEstateRun ? (
+        <MobileContainer>
+          <Suspense fallback={null}>
+            <Chapter2RealEstateScreen
+              chapter={selectedDefinition}
+              state={realEstateRun}
+              aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+              onDispatch={handleRealEstateAction}
+              onBack={() => setScreen('map')}
+              onReplay={replayRealEstateChapter}
+              onOpenPro={() => setOverviewOpen(true)}
+              onOpenInventory={() => setRunInventoryOpen(true)}
+              onOpenRules={() => setRunRulesOpen(true)}
+            />
+          </Suspense>
+        </MobileContainer>
       ) : screen === 'chapter-run' && campaignRun && selectedDefinition ? (
         <MobileContainer>
           <Suspense fallback={null}>
@@ -704,10 +795,10 @@ export default function App() {
       )}
 
       {/* Sổ tay luật chơi & Túi đồ xuyên suốt trong màn chơi Chương 2–5 */}
-      {screen === 'chapter-run' && campaignRun && runRulesOpen && (
+      {screen === 'chapter-run' && (campaignRun || realEstateRun) && selectedDefinition && runRulesOpen && (
         <Suspense fallback={null}>
           <ChapterRulebookModal
-            chapterId={campaignRun.chapterId}
+            chapterId={selectedDefinition.id}
             wallet={masterSession.getWallet()}
             firstTime={false}
             onStartPlay={() => setRunRulesOpen(false)}
@@ -715,13 +806,13 @@ export default function App() {
           />
         </Suspense>
       )}
-      {screen === 'chapter-run' && campaignRun && runInventoryOpen && (
+      {screen === 'chapter-run' && (campaignRun || realEstateRun) && runInventoryOpen && (
         <Suspense fallback={null}>
           <CampaignInventorySheet
             chapters={chapterViews}
             wallet={masterSession.getWallet()}
-            currentCash={campaignRun.cash}
-            currentDebt={campaignRun.debt}
+            currentCash={realEstateRun && selectedDefinition?.id === 'chapter-2' ? realEstateRun.cash : campaignRun?.cash}
+            currentDebt={realEstateRun && selectedDefinition?.id === 'chapter-2' ? computeTotalDebt(realEstateRun) : campaignRun?.debt}
             learnedConcepts={masterSession.getSnapshot().learnedConcepts}
             onClose={() => setRunInventoryOpen(false)}
           />

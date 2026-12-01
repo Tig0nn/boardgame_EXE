@@ -4,8 +4,7 @@ Status: in progress. Last verified: 2026-12-01. Target: Mobile Web project `boar
 
 ## Current implementation state
 
-- Chapter 1 B18 remains on its existing route. The campaign library and chapter registry contain chapters 1–5; the registry currently exposes Chapters 1 and 2, while Chapters 3–5 remain `coming-soon`.
-- Chapter 2 has a deterministic four-period startup prototype. Chapters 3–5 have prototype engines and seed tests, but they are not released in the UI.
+- Chapter 1 B18 remains on its existing route with direct Chapter 2 transition on win. Chapter 2 now runs the Mobile-Compact **Cơn Sốt Địa Ốc & Tín Dụng** game (`src/game/chapter2-realestate/` + lazy-loaded `Chapter2RealEstateScreen.tsx`: 24 tiles, 8 rounds, 5 asset types, LTV/Margin Call, legal due diligence, Sunrise Mini-boss V4, Boss 4 waves V8, win target `260M / Debt < 60% / >= 2 properties`). Chapters 3–5 have prototype engines and remain `coming-soon`.
 - **3-Tab Flow & Map Hub:** Entrance (`PLAY`) → Map (`MapScreen` connects 5 islands to Chapters 1–5 with a single bottom **`Tổng quan`** button opening `GameOverviewModal`; old 3 bottom dock buttons removed) → Per-Chapter Rulebook (`UnifiedGameGuide` for Ch1, `ChapterRulebookModal` with dedicated content from `src/data/chapter-rulebooks.ts` for Ch2–5) → Gameplay (with persistent inventory `UnifiedManagementSheet` / `CampaignInventorySheet` and per-chapter rules).
 - **100% Cash & Debt Carryover (`MasterSessionManager.wallet`):** Completing any chapter records 100% of remaining realized cash and debt (`recordChapterCarryover`), carried directly into the next chapter with no minimum floor.
 - The shared campaign flow, session/checkpoint persistence, legacy B18 migration, Free/Pro entitlement mock, monochrome icons, Pro offline deterministic AI Companion (`src/game/chapter-coach.ts`), polished mobile-first `ChapterRunScreen`, and Pro detailed report panel (with SVG cashflow chart) are implemented.

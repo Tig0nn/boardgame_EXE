@@ -22,9 +22,9 @@ export const CHAPTERS: readonly ChapterDefinition[] = [
     status: 'available', requiredTier: 'free', engine: 'chapter-1',
   },
   {
-    id: 'chapter-2', number: 2, title: 'Khởi nghiệp',
-    subtitle: 'Từ ý tưởng đến điểm hòa vốn',
-    learningGoal: 'Chọn giá, kiểm soát định phí/biến phí và bảo toàn runway.',
+    id: 'chapter-2', number: 2, title: 'Cơn Sốt Địa Ốc & Tín Dụng',
+    subtitle: 'Bất động sản, đòn bẩy LTV, pháp lý & vượt bong bóng',
+    learningGoal: 'Làm chủ đòn bẩy LTV, thanh khoản, lãi suất thả nổi và vượt Boss 4 sóng sau 8 vòng.',
     status: 'available', requiredTier: 'free', prerequisiteId: 'chapter-1', engine: 'chapter-2',
   },
   {

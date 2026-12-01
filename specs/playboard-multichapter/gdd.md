@@ -27,25 +27,20 @@ Tab 1 (`Entrance`: bấm Play) → Tab 2 (`Map`: xem `Tổng quan` về trò ch�
 | Chương | Tier | Chủ đề và kỹ năng | Mục tiêu thiết kế |
 | --- | --- | --- | --- |
 | 1 | Free | B18: thanh khoản, tài sản, dự phòng và biến động | Giữ hành vi và luật đang có |
-| 2 | Free | Khởi nghiệp: sản phẩm, giá, chi phí, runway, hòa vốn | Duy trì dòng tiền và chứng minh mô hình có lãi |
+| 2 | Free | Cơn Sốt Địa Ốc & Tín Dụng: BĐS 24 ô, LTV, pháp lý, FOMO, bong bóng 8 vòng | Cân bằng đòn bẩy, dòng tiền thuê và thanh khoản để vượt Boss 4 sóng |
 | 3 | Free | Vận hành/thị trường: nhu cầu, tồn kho, năng lực và mở rộng | Tăng trưởng mà không phá biên lợi nhuận hoặc dòng tiền |
 | 4 | Pro | Khủng hoảng thị trường: cú sốc vĩ mô, nợ và thanh khoản | Sống sót qua bốn cú sốc bằng quyết định có thứ tự ưu tiên |
 | 5 | Pro | Tăng trưởng/gọi vốn: vốn vay/cổ phần, cap table, pha loãng và mở rộng | Chọn phương án tăng trưởng bền vững và đánh giá kết quả cuối kỳ |
 
 ## Kỳ quyết định và tiến trình độ khó
 
-Chương 1 giữ bốn vòng hiện tại. Chương 2–5 có bốn kỳ quyết định. Độ khó tăng theo số biến tương tác: một danh mục cá nhân → unit economics → vận hành nhiều yếu tố → khủng hoảng đồng thời → vốn, sở hữu và tăng trưởng dài hạn. Mỗi lượt bắt đầu hoặc chơi lại đều tự động sinh kịch bản mới ngầm để mọi người chơi và mọi ván đều khác nhau; chế độ tái lập theo seed chỉ dùng cho engine/test tự động.
+Chương 1 giữ bốn vòng hiện tại. **Chương 2** nâng cấp lên bản **Mobile-Compact 24 ô · 8 vòng** (xem [chapter2-realestate-gdd.md](./chapter2-realestate-gdd.md)). Chương 3–5 có bốn kỳ quyết định prototype. Mỗi lượt bắt đầu hoặc chơi lại đều tự động sinh kịch bản mới ngầm để mọi người chơi và mọi ván đều khác nhau; chế độ tái lập theo seed chỉ dùng cho engine/test tự động.
 
-## Chương 2 — vòng lặp khởi nghiệp prototype
+## Chương 2 — Cơn Sốt Địa Ốc & Tín Dụng (Mobile-Compact)
 
-Mỗi kỳ người chơi chọn một cách định giá/sản lượng: phổ thông, cao cấp hoặc mở rộng sản lượng. Kết quả được tính từ sản lượng theo nhu cầu seed, giá bán/đơn vị, biến phí/đơn vị và định phí của phương án. Báo cáo chỉ rõ doanh thu, tổng chi phí, lãi/lỗ, điểm hòa vốn đơn vị và runway.
-
-- Điểm hòa vốn đơn vị = làm tròn lên `định phí / (giá bán mỗi đơn vị − biến phí mỗi đơn vị)`.
-- Biên đóng góp = `(doanh thu − tổng biến phí) / doanh thu`.
-- Runway theo kỳ prototype = tiền cuối kỳ chia mức lỗ vận hành của kỳ; khi kỳ có lãi, hiển thị mức trần 12 kỳ.
-- Các mức giá, sản lượng và chi phí trong engine là dữ liệu hư cấu để thử cân bằng, chưa phải định mức kinh doanh Việt Nam đã duyệt.
-
-Điều kiện thắng prototype yêu cầu ít nhất hai kỳ có lãi, tổng lãi vận hành không âm và còn ít nhất một nửa vốn đầu kỳ. Những ngưỡng này cần được giữ trong GDD draft cho tới khi Phát duyệt sau mô phỏng và playtest.
+- Bàn cờ 24 ô (4 khu màu), tung 2d6 di chuyển, mua ô BĐS khi dừng đúng ô (hoặc tại Sàn BĐS).
+- Chu kỳ 8 vòng đi qua 4 giai đoạn: Phục hồi (V1–2) → Sốt đất (V3–4, Mini-boss Sunrise) → Đỉnh & Đảo chiều (V5–6) → Vỡ bong bóng (V7–8, Boss 4 sóng).
+- Mục tiêu thắng sau Boss Vòng 8: Tài sản ròng `≥ 260.000.000 VND`, `Nợ / Tổng tài sản < 60%`, và sở hữu `≥ 2 BĐS`. Toàn bộ Tiền mặt & Nợ cuối chương chuyển nguyên 100% sang Chương 3.
 
 ## Kinh tế prototype
 
