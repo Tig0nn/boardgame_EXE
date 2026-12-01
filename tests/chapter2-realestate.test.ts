@@ -1,13 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  canRenovateProperty,
   computeCreditGrade,
   computeDebtRatio,
+  computeEffectiveRoundMaintenance,
+  computeEffectiveRoundRent,
   computeNetWorth,
   computePropertyLtv,
+  computeRenovationCost,
   createRealEstateRun,
   getRealEstateCoachBrief,
   isRealEstateRunState,
+  MACRO_SCRIPT,
   maxAllowedLtv,
   reduceRealEstateRun,
   REAL_ESTATE_TILES,
@@ -170,4 +175,112 @@ test('full 8-round playthrough reaches Sunrise Mini-Boss (V4) and Boss 4 Waves (
   assert.ok(wonCount > 0, `Expected strategic simulation to win some seeds, got ${wonCount}/100`)
   assert.equal(WIN_GOALS.minNetWorth, 260_000_000)
   assert.equal(WIN_GOALS.minProperties, 2)
+})
+
+test('property renovation supports Level 1 and Level 2 with 1-per-round cap and excludes land', () => {
+  let state = createRealEstateRun('reno-test-2026', { startingCash: 600_000_000, initialDebt: 0 })
+  state = reduceRealEstateRun(state, { type: 'resolve_npc', choiceId: 'careful_skip' })
+
+  // Buy land tile 1 -> cannot renovate
+  state = { ...state, position: 1, actionsLeft: 5 }
+  state = reduceRealEstateRun(state, { type: 'buy_property', tileId: 1, loanPercent: 0 })
+  const landProp = state.properties[0]
+  assert.equal(canRenovateProperty(state, landProp), false)
+  const afterLandRenoAttempt = reduceRealEstateRun(state, { type: 'renovate_property', propertyUid: landProp.uid })
+  assert.equal(afterLandRenoAttempt, state)
+
+  // Buy apartment tile 5 (160M, 120 bps rent, 22 bps maint)
+  state = { ...state, position: 5 }
+  state = reduceRealEstateRun(state, { type: 'buy_property', tileId: 5, loanPercent: 0 })
+  let apt = state.properties[1]
+  assert.equal(canRenovateProperty(state, apt), true)
+  const cost1 = computeRenovationCost(apt)
+  assert.equal(cost1, 24_000_000)
+
+  const cashBeforeR1 = state.cash
+  const actionsBeforeR1 = state.actionsLeft
+  state = reduceRealEstateRun(state, { type: 'renovate_property', propertyUid: apt.uid })
+  apt = state.properties[1]
+  assert.equal(apt.renovationLevel, 1)
+  assert.equal(apt.lastRenovatedRound, 1)
+  assert.equal(apt.currentPrice, 176_000_000)
+  assert.equal(state.cash, cashBeforeR1 - cost1)
+  assert.equal(state.actionsLeft, actionsBeforeR1 - 1)
+  // Short-term R1 liq 100 (>= 60): 1.25x reno * 1.20x short-term
+  assert.equal(computeEffectiveRoundRent(state, apt), Math.round(176_000_000 * 0.012 * 1.25 * 1.20))
+  // 1-level-per-round cap blocks immediate Level 2 in same round
+  assert.equal(canRenovateProperty(state, apt), false)
+
+  // Advance to Round 2 for Level 2 upgrade
+  state = reduceRealEstateRun(state, { type: 'end_round' })
+  state = reduceRealEstateRun(state, { type: 'next_round' })
+  if (state.phase === 'intro_npc' && state.pendingNpc) {
+    state = reduceRealEstateRun(state, { type: 'resolve_npc', choiceId: state.pendingNpc.choices[0].id })
+  }
+  apt = state.properties[1]
+  const priceBeforeR2 = apt.currentPrice
+  const cost2 = computeRenovationCost(apt)
+  assert.equal(cost2, Math.max(10_000_000, Math.round(priceBeforeR2 * 0.20)))
+  assert.equal(canRenovateProperty(state, apt), true)
+
+  state = reduceRealEstateRun(state, { type: 'renovate_property', propertyUid: apt.uid })
+  apt = state.properties[1]
+  assert.equal(apt.renovationLevel, 2)
+  assert.equal(apt.currentPrice, Math.round(priceBeforeR2 * (1.18 / 1.10)))
+  assert.equal(computeEffectiveRoundMaintenance(apt), Math.round(apt.currentPrice * (apt.maintenanceBps / 10_000) * 1.15))
+  assert.equal(canRenovateProperty(state, apt), false)
+})
+
+test('short-term vs long-term lease scales with liquidity, enforces 2-round lock, and charges break penalty on early sale', () => {
+  let state = createRealEstateRun('lease-test-2026', { startingCash: 600_000_000, initialDebt: 0 })
+  state = reduceRealEstateRun(state, { type: 'resolve_npc', choiceId: 'careful_skip' })
+  state = { ...state, position: 20, actionsLeft: 4 }
+  state = reduceRealEstateRun(state, { type: 'buy_property', tileId: 20, loanPercent: 0 }) // Kho Xưởng B (330M, 185 bps)
+
+  let prop = state.properties[0]
+  assert.equal(prop.leaseMode, 'short_term')
+  assert.equal(computeEffectiveRoundRent(state, prop), Math.round(prop.currentPrice * 0.0185 * 1.20))
+
+  // Check short-term drops to 0.55x under V7 storm liquidity (< 45%)
+  const stormShortState = { ...state, round: 7, macro: { ...MACRO_SCRIPT[6] } }
+  assert.equal(computeEffectiveRoundRent(stormShortState, prop), Math.round(prop.currentPrice * 0.0185 * 0.55))
+
+  // Switch to long_term without consuming action points; locks for 2 rounds (until R3)
+  const actionsBefore = state.actionsLeft
+  state = reduceRealEstateRun(state, { type: 'set_lease_mode', propertyUid: prop.uid, leaseMode: 'long_term' })
+  prop = state.properties[0]
+  assert.equal(state.actionsLeft, actionsBefore)
+  assert.equal(prop.leaseMode, 'long_term')
+  assert.equal(prop.leaseLockedUntilRound, 3)
+
+  // Long-term holds steady 0.95x in V7 storm (no 0.55x vacancy crash)
+  const stormLongState = { ...state, round: 7, macro: { ...MACRO_SCRIPT[6] } }
+  assert.equal(computeEffectiveRoundRent(stormLongState, prop), Math.round(prop.currentPrice * 0.0185 * 0.95))
+
+  // Cannot revert to short_term while round < leaseLockedUntilRound (e.g. R2 < 3)
+  const lockedR2 = { ...state, round: 2 }
+  assert.equal(reduceRealEstateRun(lockedR2, { type: 'set_lease_mode', propertyUid: prop.uid, leaseMode: 'short_term' }), lockedR2)
+
+  // Early sale while locked subtracts 1-round rent break penalty
+  const expectedPenalty = computeEffectiveRoundRent(state, prop)
+  const gross = Math.round((prop.currentPrice * state.macro.marketLiquidityPct) / 100)
+  const sellFee = Math.round(gross * 0.038)
+  const tax = Math.round(Math.max(0, gross - sellFee - prop.purchasePrice) * 0.12)
+  const afterEarlySale = reduceRealEstateRun(state, { type: 'sell_property', propertyUid: prop.uid, fireSale: false })
+  assert.equal(afterEarlySale.pendingSales.length, 1)
+  assert.equal(afterEarlySale.pendingSales[0].netProceeds, Math.max(0, gross - sellFee - tax - expectedPenalty))
+
+  // Can revert to short_term once round >= leaseLockedUntilRound
+  const unlockedR3 = { ...state, round: 3 }
+  const reverted = reduceRealEstateRun(unlockedR3, { type: 'set_lease_mode', propertyUid: prop.uid, leaseMode: 'short_term' })
+  assert.equal(reverted.properties[0].leaseMode, 'short_term')
+  assert.equal(reverted.properties[0].leaseLockedUntilRound, 0)
+
+  // Coach recommends long-term in Round 5+ when still on short-term
+  const r5Coach = getRealEstateCoachBrief({
+    ...unlockedR3,
+    round: 5,
+    properties: [{ ...reverted.properties[0], leaseMode: 'short_term' }],
+  })
+  assert.ok(r5Coach.bullets.some(b => b.includes('Dài hạn')))
 })

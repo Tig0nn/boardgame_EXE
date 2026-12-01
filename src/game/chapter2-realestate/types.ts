@@ -50,6 +50,10 @@ export interface OwnedProperty {
   frozenUntilRound: number
   isSunrise?: boolean
   isForeclosure?: boolean
+  renovationLevel?: 0 | 1 | 2
+  lastRenovatedRound?: number
+  leaseMode?: 'short_term' | 'long_term'
+  leaseLockedUntilRound?: number
 }
 
 export interface Loan {
@@ -210,6 +214,8 @@ export type RealEstateAction =
   | { type: 'deposit_savings'; amount: number }
   | { type: 'withdraw_savings'; amount: number }
   | { type: 'inspect_legal'; propertyUid: string }
+  | { type: 'renovate_property'; propertyUid: string }
+  | { type: 'set_lease_mode'; propertyUid: string; leaseMode: 'short_term' | 'long_term' }
   | { type: 'resolve_npc'; choiceId: string }
   | { type: 'resolve_event' }
   | { type: 'resolve_sunrise'; choiceId: 'skip' | 'buy_1' | 'buy_2' | 'inspect_then_buy' }

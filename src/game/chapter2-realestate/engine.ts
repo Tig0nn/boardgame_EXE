@@ -90,6 +90,52 @@ export function computePropertyLtv(state: RealEstateRunState, prop: OwnedPropert
   return prop.currentPrice > 0 ? debt / prop.currentPrice : (debt > 0 ? 1 : 0)
 }
 
+export function computeRenovationCost(prop: OwnedProperty): number {
+  const level = prop.renovationLevel ?? 0
+  if (level === 0) return Math.max(10_000_000, Math.round(prop.currentPrice * 0.15))
+  if (level === 1) return Math.max(10_000_000, Math.round(prop.currentPrice * 0.20))
+  return 0
+}
+
+export function canRenovateProperty(state: RealEstateRunState, prop: OwnedProperty): boolean {
+  if (state.phase !== 'playing' || state.actionsLeft <= 0) return false
+  if (prop.propertyClass === 'land' || prop.rentYieldBps <= 0 || prop.isSunrise) return false
+  if (prop.frozenUntilRound >= state.round) return false
+  if (state.pendingSales.some(s => s.propertyUid === prop.uid)) return false
+  if ((prop.renovationLevel ?? 0) >= 2) return false
+  if ((prop.lastRenovatedRound ?? 0) >= state.round) return false
+  return state.cash >= computeRenovationCost(prop)
+}
+
+export function computeEffectiveRoundRent(state: RealEstateRunState, prop: OwnedProperty): number {
+  if (prop.rentYieldBps <= 0 || prop.frozenUntilRound >= state.round) return 0
+  const baseRent = prop.currentPrice * (prop.rentYieldBps / 10_000)
+  const level = prop.renovationLevel ?? 0
+  const renoMult = level === 2 ? 1.50 : level === 1 ? 1.25 : 1.0
+  const leaseMode = prop.leaseMode ?? 'short_term'
+
+  if (leaseMode === 'long_term') {
+    return Math.round(baseRent * renoMult * 0.95)
+  }
+
+  const liq = state.macro.marketLiquidityPct
+  const leaseMult = liq >= 60 ? 1.20 : liq < 45 ? 0.55 : 1.00
+  const gdpFactor = state.round >= 7 ? 0.78 : state.round >= 3 && state.round <= 5 ? 1.15 : 1.0
+  const oversupplyPenalty = state.round >= 6 ? 0.85 : 1.0
+  const classMult = prop.propertyClass === 'retail'
+    ? gdpFactor
+    : prop.propertyClass === 'apartment'
+      ? oversupplyPenalty
+      : 1.0
+  return Math.round(baseRent * renoMult * leaseMult * classMult)
+}
+
+export function computeEffectiveRoundMaintenance(prop: OwnedProperty): number {
+  const baseMaint = prop.currentPrice * (prop.maintenanceBps / 10_000)
+  const renoMaintMult = (prop.renovationLevel ?? 0) >= 2 ? 1.15 : 1.0
+  return Math.round(baseMaint * renoMaintMult)
+}
+
 function loanAnnualRateBps(loan: Loan, state: RealEstateRunState): number {
   if (loan.type === 'black') return 2400
   if (loan.fixedRateBps !== undefined) return loan.fixedRateBps
@@ -641,6 +687,10 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
           liquidityRounds: 2,
           frozenUntilRound: 0,
           isSunrise: true,
+          renovationLevel: 0,
+          lastRenovatedRound: 0,
+          leaseMode: 'short_term',
+          leaseLockedUntilRound: 0,
         })
         newLoans.push({
           id: `loan-${uid}`,
@@ -753,6 +803,10 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
         betaDown: tile.betaDown ?? 1.0,
         liquidityRounds: tile.liquidityRounds ?? 1,
         frozenUntilRound: 0,
+        renovationLevel: 0,
+        lastRenovatedRound: 0,
+        leaseMode: 'short_term',
+        leaseLockedUntilRound: 0,
       }
 
       const nextLoans = [...state.loans]
@@ -790,6 +844,9 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
       if (state.pendingSales.some(s => s.propertyUid === prop.uid)) return state
 
       const liquidityScaled = Math.round((prop.currentPrice * state.macro.marketLiquidityPct) / 100)
+      const isBreakingLongLease = (prop.leaseMode ?? 'short_term') === 'long_term' && state.round < (prop.leaseLockedUntilRound ?? 0)
+      const leaseBreakPenalty = isBreakingLongLease ? computeEffectiveRoundRent(state, prop) : 0
+      const penaltyNote = leaseBreakPenalty > 0 ? `, phạt phá HĐ dài hạn −${leaseBreakPenalty.toLocaleString('vi-VN')} VND` : ''
 
       if (action.fireSale) {
         const chosenDiscount = action.fireDiscountPct ?? 20
@@ -811,7 +868,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
         const sellFee = Math.round(discountedGross * 0.038)
         const profit = Math.max(0, discountedGross - sellFee - prop.purchasePrice)
         const tax = Math.round(profit * 0.12)
-        const netProceeds = Math.max(0, discountedGross - sellFee - tax)
+        const netProceeds = Math.max(0, discountedGross - sellFee - tax - leaseBreakPenalty)
 
         let updated = liquidateAttachedLoans({
           ...state,
@@ -823,7 +880,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
         }, prop.uid, netProceeds, false)
         updated = {
           ...updated,
-          feed: addFeed(updated, `Bán gấp ${prop.name} (-${forcedDiscount}%): thu ${netProceeds.toLocaleString('vi-VN')} VND.`),
+          feed: addFeed(updated, `Bán gấp ${prop.name} (-${forcedDiscount}%${penaltyNote}): thu ${netProceeds.toLocaleString('vi-VN')} VND.`),
         }
         return updated
       }
@@ -832,7 +889,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
       const sellFee = Math.round(liquidityScaled * 0.038)
       const profit = Math.max(0, liquidityScaled - sellFee - prop.purchasePrice)
       const tax = Math.round(profit * 0.12)
-      const netProceeds = Math.max(0, liquidityScaled - sellFee - tax)
+      const netProceeds = Math.max(0, liquidityScaled - sellFee - tax - leaseBreakPenalty)
       return {
         ...state,
         actionsLeft: Math.max(0, state.actionsLeft - 1),
@@ -840,7 +897,7 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
           ...state.pendingSales,
           { propertyUid: prop.uid, name: prop.name, grossValue: liquidityScaled, netProceeds, settlesAtRound: state.round + 1 },
         ],
-        feed: addFeed(state, `Đặt lệnh bán ${prop.name} (nhận ${netProceeds.toLocaleString('vi-VN')} VND đầu vòng sau).`),
+        feed: addFeed(state, `Đặt lệnh bán ${prop.name} (nhận ${netProceeds.toLocaleString('vi-VN')} VND đầu vòng sau${penaltyNote}).`),
       }
     }
 
@@ -1002,6 +1059,62 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
       }
     }
 
+    case 'renovate_property': {
+      const prop = state.properties.find(p => p.uid === action.propertyUid)
+      if (!prop || !canRenovateProperty(state, prop)) return state
+      const cost = computeRenovationCost(prop)
+      const currentLevel = prop.renovationLevel ?? 0
+      const nextLevel = (currentLevel + 1) as 1 | 2
+      const valuationMult = nextLevel === 1 ? 1.10 : 1.18 / 1.10
+      const updatedPrice = Math.round(prop.currentPrice * valuationMult)
+
+      return {
+        ...state,
+        cash: state.cash - cost,
+        actionsLeft: state.actionsLeft - 1,
+        properties: state.properties.map(p =>
+          p.uid === prop.uid
+            ? {
+                ...p,
+                currentPrice: updatedPrice,
+                renovationLevel: nextLevel,
+                lastRenovatedRound: state.round,
+              }
+            : p,
+        ),
+        feed: addFeed(state, `Cải tạo Cấp ${nextLevel} "${prop.name}" (−${cost.toLocaleString('vi-VN')} VND): tăng giá định giá & tiền thuê.`),
+      }
+    }
+
+    case 'set_lease_mode': {
+      if (state.phase !== 'playing') return state
+      const prop = state.properties.find(p => p.uid === action.propertyUid)
+      if (!prop || prop.rentYieldBps <= 0 || prop.isSunrise || prop.frozenUntilRound >= state.round) return state
+      if (state.pendingSales.some(s => s.propertyUid === prop.uid)) return state
+      const currentMode = prop.leaseMode ?? 'short_term'
+      if (currentMode === action.leaseMode) return state
+
+      if (action.leaseMode === 'long_term') {
+        const lockUntil = state.round + 2
+        return {
+          ...state,
+          properties: state.properties.map(p =>
+            p.uid === prop.uid ? { ...p, leaseMode: 'long_term', leaseLockedUntilRound: lockUntil } : p,
+          ),
+          feed: addFeed(state, `Chuyển "${prop.name}" sang HĐ Dài hạn (95% tiền thuê ổn định, khóa đến V${lockUntil}).`),
+        }
+      }
+
+      if (state.round < (prop.leaseLockedUntilRound ?? 0)) return state
+      return {
+        ...state,
+        properties: state.properties.map(p =>
+          p.uid === prop.uid ? { ...p, leaseMode: 'short_term', leaseLockedUntilRound: 0 } : p,
+        ),
+        feed: addFeed(state, `Chuyển "${prop.name}" về Thuê Ngắn hạn (linh hoạt theo thanh khoản thị trường).`),
+      }
+    }
+
     case 'end_round': {
       if (state.phase !== 'playing') return state
       let next: RealEstateRunState = {
@@ -1024,17 +1137,12 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
       next.pendingSales = []
 
       // 2. Collect rent income & savings interest
-      const gdpFactor = next.round >= 7 ? 0.78 : next.round >= 3 && next.round <= 5 ? 1.15 : 1.0
-      const oversupplyPenalty = next.round >= 6 ? 0.85 : 1.0
       let rentIncome = 0
       let maintenanceAndTax = 0
       for (const prop of next.properties) {
         if (prop.frozenUntilRound >= next.round) continue
-        const rentMult = prop.propertyClass === 'retail' ? gdpFactor : prop.propertyClass === 'apartment' ? oversupplyPenalty : 1.0
-        const rent = Math.round((prop.currentPrice * (prop.rentYieldBps / 10_000)) * rentMult)
-        const maint = Math.round(prop.currentPrice * (prop.maintenanceBps / 10_000))
-        rentIncome += rent
-        maintenanceAndTax += maint
+        rentIncome += computeEffectiveRoundRent(next, prop)
+        maintenanceAndTax += computeEffectiveRoundMaintenance(prop)
       }
       const savingsInterest = Math.round(next.savings * ((next.macro.baseRateBps * 0.6) / 40_000))
 
@@ -1327,6 +1435,10 @@ export function reduceRealEstateRun(state: RealEstateRunState, action: RealEstat
           liquidityRounds: 2,
           frozenUntilRound: 0,
           isForeclosure: true,
+          renovationLevel: 0,
+          lastRenovatedRound: 0,
+          leaseMode: 'short_term',
+          leaseLockedUntilRound: 0,
         })
         const remainingLots = next.bossWave!.foreclosureLots!.filter(l => l.id !== lot.id)
         return {

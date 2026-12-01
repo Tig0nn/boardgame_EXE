@@ -40,6 +40,18 @@ export function analyzeRealEstateState(state: RealEstateRunState): RealEstateCoa
   if (cashShare < 0.10 && totalAssets > 0) {
     bullets.push(`Tiền mặt dự phòng chỉ còn ${vnd(state.cash)} (< 10% tài sản) — rủi ro mất khả năng săn đáy hoặc dính phạt trễ hạn.`)
   }
+  const hasShortTermRentable = state.properties.some(
+    p => p.rentYieldBps > 0 && !p.isSunrise && (p.leaseMode ?? 'short_term') === 'short_term',
+  )
+  if (state.round >= 5 && hasShortTermRentable) {
+    bullets.push('Có BĐS cho thuê đang ở chế độ Ngắn hạn: cân nhắc chuyển sang Hợp đồng Dài hạn trước khi thanh khoản giảm ở V7–8 để giữ 95% tiền thuê và tránh rớt còn 55% do trống phòng.')
+  }
+  const hasUnrenovatedRentable = state.properties.some(
+    p => p.propertyClass !== 'land' && p.rentYieldBps > 0 && !p.isSunrise && (p.renovationLevel ?? 0) === 0,
+  )
+  if (state.round <= 5 && cashShare >= 0.25 && hasUnrenovatedRentable) {
+    bullets.push('Tiền mặt đang dồi dào: có thể Cải tạo Cấp 1 BĐS đang khai thác (+25% tiền thuê, +10% giá trị định giá) để tăng dòng tiền & vốn chủ.')
+  }
   if (bullets.length === 0) {
     bullets.push('Cơ cấu Nợ & Tiền mặt hiện cân đối. Nhớ tích lũy đủ ≥ 2 BĐS và giữ tiền mặt trước Vòng 7–8.')
   }

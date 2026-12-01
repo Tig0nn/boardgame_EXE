@@ -1,7 +1,7 @@
 ---
 project: playboard-multichapter
 document: chapter2-realestate-gdd
-status: implemented-phase1-mobile-compact
+status: implemented-phase2-compact
 ---
 
 # Chương 2 – Cơn Sốt Địa Ốc & Tín Dụng (Mobile-Compact)
@@ -23,9 +23,12 @@ status: implemented-phase1-mobile-compact
   - `M3`: Sở hữu `≥ 2 BĐS`.
 - **Mang sang Chương 3:** 100% Tiền mặt & Nợ còn lại cuối Chương 2.
 
-## 3. Cơ chế đã triển khai (Đợt 1)
+## 3. Cơ chế đã triển khai (Đợt 1 & Đợt 2 rút gọn)
 - 5 nhóm BĐS (Đất nền, Nhà phố, Căn hộ, Thương mại, Công nghiệp) với hệ số Beta tăng/giảm riêng.
 - Phí giao dịch khứ hồi (~1,8% mua + ~3,8% bán + thuế lãi 12%), 5 cấp pháp lý, Thẩm định 8M và Quy hoạch treo (ô 4 Ven Sông).
 - Hệ thống Tín dụng 300–850, gói ưu đãi Cô Lan 150M (5% cố định 3V), vay thế chấp theo LTV trần, lãi thả nổi, Gọi nợ (Margin Call ≥ 85%), Thanh khoản & Bán gấp (Fire Sale), Vay bóng tối Anh Hai Cầm (6%/vòng từ V6), và Tiết kiệm an toàn.
 - 24 thẻ sự kiện (Tin tức / Cơ hội / Rủi ro / Quy hoạch), 5 cảnh NPC (Ông Sáu, Cô Lan, Tuấn Sốt, Chú Hùng), Mini-boss Sunrise V4, Boss 4 sóng V8 (gồm Phiên Săn Đáy −50%), Báo cáo dòng tiền cuối vòng và Cố vấn AI Pro (`analyzeRealEstateState`).
-- **Đợt 2 dự kiến (chưa triển khai):** Đối thủ AI cạnh tranh trực tiếp trên bàn cờ (Lão Rùa, Cô Thỏ Liều, Cáo Già) và Chuỗi Dự Án Xây Dựng / Cải tạo / Bảo hiểm chuyên sâu.
+- **Đợt 2 rút gọn (Đã triển khai):**
+  - **Cải tạo BĐS (tối đa Cấp 2, 1 cấp/vòng, áp dụng BĐS cho thuê trừ Đất nền & Sunrise):** Cấp 1 tốn 15% giá hiện tại (+25% tiền thuê, +10% định giá); Cấp 2 tốn 20% giá hiện tại (tổng +50% tiền thuê, +18% định giá, +15% bảo trì).
+  - **Chế độ cho thuê Ngắn hạn vs Dài hạn:** Ngắn hạn ăn +20% tiền thuê lúc thanh khoản ≥ 60%, nhưng rớt còn 55% lúc bão (< 45%). Chuyển Hợp đồng Dài hạn giữ vững 95% tiền thuê xuyên bão V7–8 (khóa 2 vòng, phạt 1 kỳ thuê nếu bán sớm).
+- **Mở rộng chưa triển khai (tùy chọn về sau):** Đối thủ AI cạnh tranh trực tiếp trên bàn cờ (Lão Rùa, Cô Thỏ Liều, Cáo Già) và Xây dựng trên Đất nền.

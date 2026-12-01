@@ -273,6 +273,22 @@
   font-weight: 800;
 }
 
+.re-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.re-tag--reno {
+  background: rgba(52, 211, 153, 0.16);
+  color: #a7f3d0;
+}
+
+.re-tag--lease {
+  background: rgba(96, 165, 250, 0.16);
+  color: #bfdbfe;
+}
+
 .re-buy-box {
   display: grid;
   gap: 8px;

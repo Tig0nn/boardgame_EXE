@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import type { ChapterDefinition } from '../../../src/data/chapters.ts'
 import {
+  canRenovateProperty,
   computeCreditGrade,
   computeDebtRatio,
+  computeEffectiveRoundRent,
   computeNetWorth,
   computePropertyLtv,
+  computeRenovationCost,
   computeTotalDebt,
   getRealEstateCoachBrief,
   maxAllowedLtv,
@@ -279,13 +282,32 @@ export function Chapter2RealEstateScreen({
             ) : state.properties.map(prop => {
               const ltv = computePropertyLtv(state, prop)
               const pending = state.pendingSales.some(s => s.propertyUid === prop.uid)
-              const estRent = Math.round(prop.currentPrice * (prop.rentYieldBps / 10_000))
+              const estRent = computeEffectiveRoundRent(state, prop)
+              const renoLevel = prop.renovationLevel ?? 0
+              const leaseMode = prop.leaseMode ?? 'short_term'
+              const leaseLockUntil = prop.leaseLockedUntilRound ?? 0
+              const leaseLocked = leaseMode === 'long_term' && state.round < leaseLockUntil
+              const isRentable = prop.propertyClass !== 'land' && prop.rentYieldBps > 0 && !prop.isSunrise
+              const renoCost = computeRenovationCost(prop)
+              const canReno = canRenovateProperty(state, prop)
               return (
                 <article key={prop.uid} className={`re-card ${ltv >= 0.85 ? 'is-danger-card' : ''}`}>
                   <header>
                     <strong>{prop.name}</strong>
                     <span className="re-tag">{LEGAL_LABELS[prop.legal]}</span>
                   </header>
+                  {(renoLevel > 0 || isRentable) && (
+                    <div className="re-card-badges">
+                      {renoLevel > 0 && <span className="re-tag re-tag--reno">Cải tạo Cấp {renoLevel}</span>}
+                      {isRentable && (
+                        <span className="re-tag re-tag--lease">
+                          {leaseMode === 'long_term'
+                            ? (leaseLocked ? `HĐ Dài hạn · khóa đến V${leaseLockUntil}` : 'HĐ Dài hạn · 95%')
+                            : 'Thuê Ngắn hạn'}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="re-buy-stats">
                     <span>Giá hiện tại: <strong>{vnd(prop.currentPrice)}</strong></span>
                     <span>Giá mua: <strong>{vnd(prop.purchasePrice)}</strong></span>
@@ -293,6 +315,47 @@ export function Chapter2RealEstateScreen({
                     <span>Thuê/vòng: <strong>+{vnd(estRent)}</strong></span>
                   </div>
                   <div className="re-card-actions">
+                    {isRentable && (
+                      renoLevel >= 2 ? (
+                        <button type="button" className="re-btn-secondary" disabled>
+                          Tối đa C2
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="re-btn-secondary"
+                          disabled={!canReno}
+                          onClick={() => onDispatch({ type: 'renovate_property', propertyUid: prop.uid })}
+                        >
+                          Cải tạo C{renoLevel + 1} (−{shortM(renoCost)})
+                        </button>
+                      )
+                    )}
+                    {isRentable && (
+                      leaseMode === 'short_term' ? (
+                        <button
+                          type="button"
+                          className="re-btn-secondary"
+                          disabled={state.phase !== 'playing' || pending || prop.frozenUntilRound >= state.round}
+                          onClick={() => onDispatch({ type: 'set_lease_mode', propertyUid: prop.uid, leaseMode: 'long_term' })}
+                        >
+                          Chuyển HĐ Dài hạn (95% · khóa 2V)
+                        </button>
+                      ) : leaseLocked ? (
+                        <button type="button" className="re-btn-secondary" disabled>
+                          HĐ Dài hạn (khóa đến V{leaseLockUntil})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="re-btn-secondary"
+                          disabled={state.phase !== 'playing' || pending || prop.frozenUntilRound >= state.round}
+                          onClick={() => onDispatch({ type: 'set_lease_mode', propertyUid: prop.uid, leaseMode: 'short_term' })}
+                        >
+                          Chuyển Ngắn hạn
+                        </button>
+                      )
+                    )}
                     {!prop.legalInspected && (
                       <button
                         type="button"

@@ -103,6 +103,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
         bullets: [
           'Mỗi giao dịch chịu ~1,8% phí khi mua và ~3,8% phí + 12% thuế lãi khi bán: mua bán ngay cùng vòng sẽ lỗ.',
           '5 nhóm tài sản có độ nhạy (Beta) & dòng tiền thuê khác nhau: Đất nền tăng bốc nhưng không có thuê; Kho xưởng ổn định nhất.',
+          'Cải tạo BĐS có nhà cho thuê (tối đa Cấp 2, 1 cấp/vòng): Cấp 1 tốn 15% (+25% thuê, +10% giá); Cấp 2 tốn 20% (tổng +50% thuê, +18% giá, +15% bảo trì).',
           'Phân biệt Sổ hồng/Sổ đỏ (vay tới 65–75% LTV), Giấy tay (không vay được, rủi ro tranh chấp) và Quy hoạch treo (ô Ven Sông).',
         ],
         tip: 'Đất có Sổ đỏ/Sổ hồng an toàn để thế chấp; có thể tốn 8M Thẩm định pháp lý để phòng rủi ro đóng băng.',
@@ -114,6 +115,7 @@ export const CHAPTER_RULEBOOKS: readonly ChapterRulebook[] = [
         summary: 'Đòn bẩy hai mặt: cùng một khoản vay giúp ×2 lãi lúc HPI tăng, nhưng kích hoạt Gọi nợ (Margin Call) khi giá rớt.',
         bullets: [
           'LTV hiện hành = Dư nợ ÷ Giá thị trường tài sản. Nếu LTV ≥ 85%, ngân hàng Gọi nợ — không xử lý trong 1 vòng sẽ bị phát mại (−25% giá).',
+          'Cho thuê Ngắn hạn hưởng +20% tiền thuê khi thanh khoản ≥ 60%, nhưng rớt còn 55% lúc bão (< 45%). Chuyển Hợp đồng Dài hạn giữ vững 95% ổn định (khóa 2 vòng, phạt 1 kỳ thuê nếu bán sớm).',
           'Chỉ số Thanh khoản giảm mạnh về cuối chu kỳ (100% → 30%): bán gấp lúc đáy chịu chiết khấu lớn và có thể trượt khớp lệnh.',
           'Có thể gửi tiết kiệm rút tức thì hoặc tất toán nợ sớm trong Sổ Nợ để nâng Điểm tín dụng (300–850).',
         ],
