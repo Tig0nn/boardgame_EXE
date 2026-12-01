@@ -24,5 +24,19 @@
 .chapter-run__result { text-align:center; }
 .chapter-run__result>svg { color:#e0ca7c; }
 .chapter-run__final-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:18px 0; text-align:left; }
+.chapter-run__period-report { display:grid; gap:10px; margin:18px 0; text-align:left; }
+.chapter-run__period-report h3 { margin:0; color:#f4e3ae; font-size:18px; }
+.chapter-run__period-report article { padding:12px; border:1px solid #596d54; border-radius:12px; background:rgba(0,0,0,.14); }
+.chapter-run__period-report article header { display:grid; gap:3px; }
+.chapter-run__period-report article header strong { color:#f4e3ae; }
+.chapter-run__period-report article header span,.chapter-run__period-report article p { color:#bdc9b8; font-size:12px; }
+.chapter-run__period-report dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:12px 0; }
+.chapter-run__period-report dl div { display:grid; gap:2px; }
+.chapter-run__period-report dt { color:#9eaf9a; font-size:10px; }
+.chapter-run__period-report dd { margin:0; color:#f4f1e8; font-size:12px; overflow-wrap:anywhere; }
+.chapter-run__pro-report { display:grid; gap:8px; margin:18px 0; padding:14px; border:1px solid #8a7441; border-radius:12px; background:rgba(184,148,63,.12); text-align:left; }
+.chapter-run__pro-report strong { color:#f4e3ae; }
+.chapter-run__pro-report span { color:#c8c8b8; font-size:12px; }
+.chapter-run__pro-report button { justify-self:start; border:0; color:#f4e3ae; background:none; font:inherit; font-weight:700; text-decoration:underline; }
 .chapter-run .campaign-primary-button,.chapter-run .campaign-secondary-button { display:flex; align-items:center; justify-content:center; gap:8px; }
 @media(min-width:769px) { .chapter-run { padding-top:38px; } }

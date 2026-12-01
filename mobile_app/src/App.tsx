@@ -564,10 +564,12 @@ export default function App() {
           <ChapterRunScreen
             chapter={selectedDefinition}
             state={campaignRun}
+            detailedReports={masterSession.getEntitlements().canUseFeature('detailed-reports')}
             onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
             onContinue={() => handleCampaignAction({ type: 'continue' })}
             onBack={() => setScreen('campaign')}
             onReplay={replayCampaignChapter}
+            onOpenPro={() => setScreen('campaign')}
           />
         </MobileContainer>
       ) : screen === 'setup' ? (
