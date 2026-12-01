@@ -1,7 +1,14 @@
 name: Deploy iOS PWA to GitHub Pages
 
 on:
-  # Preserve the existing Pages site until an explicit manual release.
+  push:
+    branches:
+      - main
+      - codex/b18-compact-financial-ui
+    paths:
+      - 'mobile_app/**'
+      - 'src/**'
+      - '.github/workflows/deploy-ios-pwa-pages.yml'
   workflow_dispatch:
 
 permissions:

@@ -58,7 +58,8 @@ export function restoreSavedGame(text:string):GameState{
   if(s.phase==='event'&&!eventsForGame(s).some(event=>event.id===s.eventId)||s.phase==='funding'&&!(s.pendingPayment&&Number.isSafeInteger(s.pendingPayment.remaining)&&s.pendingPayment.remaining>0))throw Error('Thiếu encounter hoặc funding đang chờ.')
   return s
 }
-export function serializeLocalGame(game:GameState):string{
+export function saveGameLocally(game:GameState,storage?:Pick<Storage,'setItem'>){
+  try{
     const data=JSON.parse(serializeLog(game)),markets:unknown[]=[],indices=new Map<string,number>()
     const pack=(s:Record<string,unknown>)=>{
       const key=JSON.stringify(s.market)
@@ -69,11 +70,7 @@ export function serializeLocalGame(game:GameState):string{
     for(const e of data.state.log){pack(e.before);pack(e.after)}
     if(data.state.settlement)pack(data.state.settlement.before)
     const local={storageVersion:1,schemaVersion:data.schemaVersion,state:data.state,markets}
-    return JSON.stringify(local)
-}
-export function saveGameLocally(game:GameState,storage?:Pick<Storage,'setItem'>){
-  try{
-    ;(storage??window.localStorage).setItem(GAME_SAVE_KEY,serializeLocalGame(game));return true
+    ;(storage??window.localStorage).setItem(GAME_SAVE_KEY,JSON.stringify(local));return true
   }catch{return false}
 }
 export function loadGameLocally(storage?:Pick<Storage,'getItem'>):GameState|null{
