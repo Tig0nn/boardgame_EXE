@@ -2,6 +2,18 @@
   "status": "PROPOSED_NOT_APPLIED",
   "targetProject": "whafkpoyjevhicmsfwtr",
   "bundleSha256": "4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2",
+  "catalogSha256Utf8Lf": "95af929ee4a41adbec9f638a9d0a23dfd150e902b4aac2b662786f13170ab68f",
+  "bootstrapMembershipMapping": {
+    "version": 1,
+    "bootstrapOid": 10,
+    "fixtureGrantor": "local_root",
+    "targetGrantor": "supabase_admin",
+    "member": "postgres",
+    "roles": ["exe_billing_api", "exe_billing_api_login", "exe_billing_fulfillment", "exe_billing_fulfillment_login"],
+    "admin_option": true,
+    "inherit_option": false,
+    "set_option": false
+  },
   "journal": [
     {
       "id": "billing-pilot-0000",

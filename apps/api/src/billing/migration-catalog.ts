@@ -22,3 +22,25 @@ export function canonical(value:unknown):string{
   if(value&&typeof value==='object')return '{'+Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>JSON.stringify(k)+':'+canonical(v)).join(',')+'}'
   return JSON.stringify(value)
 }
+
+// PostgreSQL 17 grants a non-superuser creator ADMIN=true/INHERIT=false/SET=false
+// through the bootstrap superuser (OID 10). Only these four reviewed rows vary
+// by cluster bootstrap name. Actual catalog tuples are never rewritten.
+export const bootstrapMembershipMapping=Object.freeze({
+  version:1,bootstrapOid:10,fixtureGrantor:'local_root',targetGrantor:'supabase_admin',
+  member:'postgres',roles:Object.freeze(['exe_billing_api','exe_billing_api_login','exe_billing_fulfillment','exe_billing_fulfillment_login']),
+  admin_option:true,inherit_option:false,set_option:false,
+})
+type Catalog=Awaited<ReturnType<typeof billingCatalog>>
+type BootstrapIdentity={oid:number;rolname:string;rolsuper:boolean}
+export function assertBillingCatalog(actual:Catalog,reviewed:Catalog,bootstrap:BootstrapIdentity|undefined,localTest=false){
+  const p=bootstrapMembershipMapping
+  if(!bootstrap||bootstrap.oid!==p.bootstrapOid||bootstrap.rolsuper!==true
+    ||!(bootstrap.rolname===p.targetGrantor||localTest&&bootstrap.rolname===p.fixtureGrantor))throw Error('BILLING_BOOTSTRAP_IDENTITY_REFUSED')
+  const isCreator=(m:Catalog['memberships'][number])=>p.roles.includes(m.role)&&m.member===p.member
+  const creatorRows=reviewed.memberships.filter(isCreator)
+  const exactRows=p.roles.map(role=>({role,member:p.member,grantor:p.fixtureGrantor,admin_option:p.admin_option,inherit_option:p.inherit_option,set_option:p.set_option}))
+  if(canonical(creatorRows)!==canonical(exactRows))throw Error('BILLING_BOOTSTRAP_FIXTURE_MISMATCH')
+  const expected={...reviewed,memberships:reviewed.memberships.map(m=>isCreator(m)?{...m,grantor:bootstrap.rolname}:m)}
+  if(canonical(actual)!==canonical(expected))throw Error('BILLING_CATALOG_DRIFT')
+}

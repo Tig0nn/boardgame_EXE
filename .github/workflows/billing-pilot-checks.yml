@@ -23,10 +23,21 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U local_root -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      supabase-bootstrap:
+        image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+        env:
+          POSTGRES_USER: supabase_admin
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U supabase_admin -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NODE_ENV: test
       EXE_ENV: local-billing-test
       EXE_PILOT_TEST_DATABASE_URL: postgresql://local_root@127.0.0.1:5432/postgres
+      EXE_SUPABASE_BOOTSTRAP_TEST_URL: postgresql://supabase_admin@127.0.0.1:5433/postgres
       EXE_PILOT_MODE: disabled
       EXE_PILOT_PURCHASES: '0'
     steps:

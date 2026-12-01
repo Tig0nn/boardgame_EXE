@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {resolve,dirname} from 'node:path'
 import type {ClientBase} from 'pg'
 import {z} from 'zod'
-import {billingCatalog,canonical} from './migration-catalog.ts'
+import {billingCatalog,canonical,assertBillingCatalog,bootstrapMembershipMapping} from './migration-catalog.ts'
 import {billingProject} from './pilot-config.ts'
 import {verifyIndependentPilotApproval} from './independent-approval.ts'
 
@@ -11,6 +11,7 @@ export const baseMigrationHash='2d81e512619baf1588546f7c68f4df67c932f2d0160e6243
 export const outcomeMigrationHash='08524a5f425308928ee14b60db7c74a9093e20236fea3bfbdf92ce4f4fdaa2de'
 // Approval/checkpoint binds the ordered release bundle; each historical SQL keeps its own journal hash.
 export const migrationHash='4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2'
+export const catalogHash='95af929ee4a41adbec9f638a9d0a23dfd150e902b4aac2b662786f13170ab68f'
 const journal=[{id:'billing-pilot-0000',hash:baseMigrationHash},{id:'billing-pilot-0001',hash:outcomeMigrationHash}]
 const sha=z.string().regex(/^[a-f0-9]{64}$/),digest=(s:string|Buffer)=>createHash('sha256').update(s).digest('hex')
 export async function loadBillingMigration(directory:string){
@@ -22,7 +23,10 @@ export async function loadBillingMigration(directory:string){
   if(digest(outcomes)!==outcomeMigrationHash||digest(JSON.stringify(journal))!==migrationHash||release.bundleSha256!==migrationHash||canonical(release.journal)!==canonical(journal)||release.targetProject!==billingProject)throw Error('MIGRATION_RELEASE_MISMATCH')
   if((sql.match(/^BEGIN;$/gm)??[]).length!==1||(sql.match(/^COMMIT;$/gm)??[]).length!==1)throw Error('MIGRATION_WRAPPER_MISMATCH')
   if((outcomes.match(/^BEGIN;$/gm)??[]).length!==1||(outcomes.match(/^COMMIT;$/gm)??[]).length!==1)throw Error('MIGRATION_WRAPPER_MISMATCH')
-  const catalog=JSON.parse(await readFile(resolve(directory,'release-catalog.json'),'utf8')) as Awaited<ReturnType<typeof billingCatalog>>
+  const catalogText=(await readFile(resolve(directory,'release-catalog.json'),'utf8')).replaceAll('\r\n','\n')
+  if(digest(catalogText)!==catalogHash||release.catalogSha256Utf8Lf!==catalogHash)throw Error('CATALOG_ARTIFACT_MISMATCH')
+  if(canonical(release.bootstrapMembershipMapping)!==canonical(bootstrapMembershipMapping))throw Error('CATALOG_MAPPING_MANIFEST_MISMATCH')
+  const catalog=JSON.parse(catalogText) as Awaited<ReturnType<typeof billingCatalog>>
   if(catalog.relations.length!==7||catalog.constraints.length!==44||catalog.policies.length!==10)throw Error('CATALOG_ARTIFACT_MISMATCH')
   const unwrap=(text:string)=>text.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,'')
   return{sqlHash:migrationHash,body:unwrap(sql)+'\n'+unwrap(outcomes),catalog,journal}
@@ -66,10 +70,11 @@ export async function migrationPreflight(c:ClientBase){
   const users=(await c.query('SELECT id::text FROM auth.users ORDER BY id')).rows
   return{state:'pending' as const,preflightSha256:digest(canonical({project:billingProject,sqlHash:migrationHash,users,rolesAbsent:true,schemaAbsent:true}))}
 }
-async function verifyCatalog(c:ClientBase,a:Awaited<ReturnType<typeof loadBillingMigration>>){
+async function verifyCatalog(c:ClientBase,a:Awaited<ReturnType<typeof loadBillingMigration>>,localTest=false){
   const rows=(await c.query('SELECT id,source_sha256 FROM billing_pilot.migration_journal ORDER BY id')).rows
   if(rows.length!==a.journal.length||rows.some((r,i)=>r.id!==a.journal[i].id||r.source_sha256!==a.journal[i].hash))throw Error('BILLING_JOURNAL_DRIFT')
-  if(canonical(await billingCatalog(c))!==canonical(a.catalog))throw Error('BILLING_CATALOG_DRIFT')
+  const bootstrap=(await c.query('SELECT oid::int AS oid,rolname,rolsuper FROM pg_catalog.pg_roles WHERE oid=10')).rows[0]
+  assertBillingCatalog(await billingCatalog(c),a.catalog,bootstrap,localTest)
   const s=(await c.query('SELECT project_ref,issuer FROM billing_pilot.settings WHERE id=true')).rows[0]
   if(s?.project_ref!==billingProject||s.issuer!==`https://${billingProject}.supabase.co/auth/v1`)throw Error('BILLING_SETTINGS_DRIFT')
 }
@@ -87,7 +92,7 @@ export async function runBillingMigration(c:ClientBase,a:Awaited<ReturnType<type
     await c.query("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='60s'; SET LOCAL row_security=off")
     if(apply&&!(await c.query("SELECT pg_try_advisory_xact_lock(hashtextextended('exe-billing-pilot-bootstrap',0)) ok")).rows[0].ok)throw Error('BILLING_MIGRATION_BUSY')
     const before=await migrationPreflight(c)
-    if(before.state==='applied'){await verifyCatalog(c,a);await c.query('COMMIT');return{status:apply?'NOOP':'VERIFIED',runtimeOwnerProbe:'REQUIRES_RESTRICTED_LOGIN_STAGE'}}
+    if(before.state==='applied'){await verifyCatalog(c,a,options.localTest);await c.query('COMMIT');return{status:apply?'NOOP':'VERIFIED',runtimeOwnerProbe:'REQUIRES_RESTRICTED_LOGIN_STAGE'}}
     if(!apply){await c.query('COMMIT');return{status:'PENDING',preflightSha256:before.preflightSha256}}
     if(gate?.preflightSha256!==before.preflightSha256)throw Error('BACKUP_BASELINE_CHANGED')
     if(options.independentApprovalPath){
@@ -97,7 +102,7 @@ export async function runBillingMigration(c:ClientBase,a:Awaited<ReturnType<type
     }
     await c.query(a.body)
     for(const item of a.journal)await c.query('INSERT INTO billing_pilot.migration_journal(id,source_sha256) VALUES($1,$2)',[item.id,item.hash])
-    await verifyCatalog(c,a)
+    await verifyCatalog(c,a,options.localTest)
     const s=(await c.query('SELECT purchases_enabled,attempts_used,channel,epoch FROM billing_pilot.settings')).rows[0]
     if(s.purchases_enabled||s.attempts_used!==0||s.channel!=='UNCONFIGURED'||Number(s.epoch)!==0)throw Error('UNSAFE_INITIAL_SETTINGS')
     for(const table of ['buyers','orders','inbox','receipts','entitlements'])if((await c.query('SELECT count(*)::int n FROM billing_pilot.'+table)).rows[0].n!==0)throw Error('UNEXPECTED_SEEDED_DATA')
@@ -105,7 +110,7 @@ export async function runBillingMigration(c:ClientBase,a:Awaited<ReturnType<type
   }catch(e){try{await c.query('ROLLBACK')}catch{/* a lost connection cannot prove rollback */}if(apply&&commitAttempted)throw Error('MIGRATION_COMMIT_OUTCOME_UNKNOWN_RUN_READONLY_CHECK',{cause:e});throw e}
   // Independent transaction after COMMIT. Failure means preserve committed DDL and stop, never undo/retry.
   await c.query('BEGIN READ ONLY')
-  try{await verifyCatalog(c,a);await c.query('COMMIT')}catch{await c.query('ROLLBACK');throw Error('POST_COMMIT_VERIFICATION_FAILED_NO_AUTO_RESTORE')}
+  try{await verifyCatalog(c,a,options.localTest);await c.query('COMMIT')}catch{await c.query('ROLLBACK');throw Error('POST_COMMIT_VERIFICATION_FAILED_NO_AUTO_RESTORE')}
   return{status:'APPLIED',runtimeOwnerProbe:'REQUIRES_RESTRICTED_LOGIN_STAGE'}
 }
 export async function probeBillingOwnerIsolation(c:ClientBase,a:{owner:string;order:string},b:{owner:string;order:string}){
