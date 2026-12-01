@@ -351,14 +351,62 @@ function createMasterSession() {
   catch { return new MasterSessionManager() }
 }
 
+function createInitialAppBootstrap(): {
+  masterSession: MasterSessionManager
+  initialScreen: 'entrance' | 'chapter-run'
+  initialSelectedChapterId: ChapterId | null
+  initialRealEstateRun: RealEstateRunState | null
+  usedDevShortcut: boolean
+} {
+  const masterSession = createMasterSession()
+  // Local-dev-only URL shortcut (?devChapter=2&cash=90000000&debt=0&pro=1) — stripped in production builds.
+  if (import.meta.env.DEV && typeof window !== 'undefined' && typeof window.location?.search === 'string') {
+    const params = new URLSearchParams(window.location.search)
+    const target = params.get('devChapter')
+    if (target === '2' || target === 'chapter-2') {
+      const parsedCash = Number(params.get('cash'))
+      const parsedDebt = Number(params.get('debt'))
+      const cash = Number.isFinite(parsedCash) && parsedCash >= 0 ? Math.round(parsedCash) : 90_000_000
+      const debt = Number.isFinite(parsedDebt) && parsedDebt >= 0 ? Math.round(parsedDebt) : 0
+
+      masterSession.markChapterProgress('chapter-1', 'completed', 1)
+      masterSession.recordChapterCarryover('chapter-1', cash, debt, 'won')
+      if (params.get('pro') === '1') {
+        masterSession.applyEntitlementAdapter(new MockEntitlementAdapter(true))
+      }
+      masterSession.selectChapter('chapter-2')
+
+      const run = createRealEstateRun('', { startingCash: cash, initialDebt: debt })
+      masterSession.saveCheckpoint('chapter-2', run)
+      masterSession.markChapterProgress('chapter-2', 'in-progress', 0)
+
+      return {
+        masterSession,
+        initialScreen: 'chapter-run',
+        initialSelectedChapterId: 'chapter-2',
+        initialRealEstateRun: run,
+        usedDevShortcut: true,
+      }
+    }
+  }
+  return {
+    masterSession,
+    initialScreen: 'entrance',
+    initialSelectedChapterId: null,
+    initialRealEstateRun: null,
+    usedDevShortcut: false,
+  }
+}
+
 export default function App() {
-  const [screen, setScreen] = useState<'entrance' | 'map' | 'game' | 'setup' | 'campaign' | 'chapter-intro' | 'chapter-run'>('entrance')
+  const [bootstrap] = useState(createInitialAppBootstrap)
+  const masterSession = bootstrap.masterSession
+  const [screen, setScreen] = useState<'entrance' | 'map' | 'game' | 'setup' | 'campaign' | 'chapter-intro' | 'chapter-run'>(bootstrap.initialScreen)
   const [session, setSession] = useState<Session | null>(null)
   const [saved, setSaved] = useState(() => loadGameLocally())
-  const [masterSession] = useState(createMasterSession)
-  const [selectedChapterId, setSelectedChapterId] = useState<ChapterId | null>(null)
+  const [selectedChapterId, setSelectedChapterId] = useState<ChapterId | null>(bootstrap.initialSelectedChapterId)
   const [campaignRun, setCampaignRun] = useState<ChapterRunState | null>(null)
-  const [realEstateRun, setRealEstateRun] = useState<RealEstateRunState | null>(null)
+  const [realEstateRun, setRealEstateRun] = useState<RealEstateRunState | null>(bootstrap.initialRealEstateRun)
   const [, setCampaignRevision] = useState(0)
   const [saveNotice, setSaveNotice] = useState('')
   const [muted, setMuted] = useState(() => sound.isMuted)
@@ -374,6 +422,12 @@ export default function App() {
     try { if (saved) legacySave = window.localStorage.getItem(GAME_SAVE_KEY) } catch { /* Continue in memory if storage is blocked. */ }
     migrateLegacyChapterOneSave(masterSession, legacySave)
   }, [masterSession, saved])
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || !bootstrap.usedDevShortcut) return
+    if (bootstrap.initialRealEstateRun) masterSession.saveCheckpoint('chapter-2', bootstrap.initialRealEstateRun)
+    try { window.history.replaceState({}, '', window.location.pathname) } catch { /* Ignore history restrictions. */ }
+  }, [bootstrap.initialRealEstateRun, bootstrap.usedDevShortcut, masterSession])
 
   const refreshCampaign = () => setCampaignRevision(revision => revision + 1)
 
