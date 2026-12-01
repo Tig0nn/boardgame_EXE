@@ -25,7 +25,11 @@ test('real PostgreSQL with Supabase-shaped bootstrap: migrate, verify, refuse dr
   const roles=await admin.query("SELECT rolname FROM pg_roles WHERE rolname IN ('postgres','anon','authenticated','supabase_auth_admin') OR rolname LIKE 'exe_billing_%'")
   assert.equal(roles.rowCount,0,'dedicated fresh cluster required')
   await admin.query('CREATE ROLE postgres LOGIN CREATEROLE CREATEDB INHERIT BYPASSRLS;CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE supabase_auth_admin')
-  assert.deepEqual((await admin.query("SELECT oid::int,rolsuper,rolinherit,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname='postgres'")).rows[0],{oid:16384,rolsuper:false,rolinherit:true,rolcreaterole:true,rolbypassrls:true})
+  const {oid:creatorOid,...creatorAttributes}=(await admin.query("SELECT oid::int,rolsuper,rolinherit,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname='postgres'")).rows[0]
+  // Only bootstrap OID 10 is a fixed identity. User-assigned OIDs vary across
+  // fresh clusters (local: 16384; CI: 16388) and are not part of the mapping.
+  assert.ok(creatorOid>=16384)
+  assert.deepEqual(creatorAttributes,{rolsuper:false,rolinherit:true,rolcreaterole:true,rolbypassrls:true})
   await admin.query('CREATE DATABASE "'+name+'" OWNER postgres TEMPLATE template0')
   const address=(role:string)=>{const x=new URL(raw);x.pathname='/'+name;x.username=role;return x.href}
   const root=new Client({connectionString:address('supabase_admin')}),db=new Client({connectionString:address('postgres')});await root.connect();await db.connect()

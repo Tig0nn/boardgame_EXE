@@ -61,7 +61,7 @@ The two SQL files are byte-for-byte unchanged after LF normalization:
 - `catalog-bootstrap.test.ts`: positive/negative identities, tuple/option/role
   counts, ordinary grantor and owner/ACL/RLS/constraint drift, artifact tampering.
 - `supabase-bootstrap.integration.ts`: fresh PostgreSQL cluster with bootstrap
-  `supabase_admin` OID 10 and non-superuser `postgres` OID 16384, real migration,
+  `supabase_admin` OID 10 and non-superuser `postgres` with a user-assigned OID, real migration,
   exact catalog/journal verification, real negative role/grant/ACL/RLS mutations
   and separate purchase-switch tests with zero provider calls/entitlements.
 - API integration command / billing CI: run the new suite against a second
@@ -92,7 +92,11 @@ chunk warning remains a warning; no game source or bundling policy was changed.
 
 This is **local bootstrap compatibility**, not actual Cloud migration PASS.
 Supabase Cloud is PostgreSQL 17.12.0.002 with managed hooks/config not duplicated
-by the stock 17.11 fixture. Cloud was checked read-only: empty dedicated realm,
+by the stock 17.11 fixture. CI assigned postgres OID 16388; this exposed an
+over-specific fixture assertion, corrected to require a user-assigned OID
+(>=16384) plus the same exact role attributes. Only bootstrap OID 10 is fixed
+and trusted by the mapping; no production identity or drift guard changed.
+The initial CI failure remains in history. Cloud was checked read-only: empty dedicated realm,
 zero Auth/billing data, bootstrap `supabase_admin`, postgres OID 16384. Full Cloud
 catalog acceptance still requires the future separately approved transaction.
 
