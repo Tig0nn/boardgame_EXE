@@ -1,13 +1,32 @@
-# Tasks
+# Multi-chapter delivery status
 
-- [product] Draft and cross-check GDD, PRD and interaction flow for campaign chapters 1–5.
-- [foundation] Add chapter registry, progress/tier/checkpoint manager and safe B18 save migration.
-- [ui] Add chapter library, intro, run/report/result routes and Pro paywall states.
-- [icons] Add semantic monochrome SVG icons for chapters, finance, market shocks, reports and Pro states.
-- [chapter] Preserve Chapter 1 B18 behind the common engine contract.
-- [chapter] Implement Chapter 2 startup cashflow with deterministic four-period decisions and tests.
-- [chapter] Implement Chapter 3 operations/market with deterministic four-period decisions and tests.
-- [chapter] Implement Chapter 4 crisis/portfolio with Pro gate, deterministic shocks and tests.
-- [chapter] Implement Chapter 5 growth/fundraising with Pro gate, cap-table invariants and tests.
-- [qa] Add seeded balance simulations, viewport diagnostics and migration/entitlement edge tests.
-- [release] Verify Vercel deployment SHA and smoke-test the named preview URL.
+Last verified: 2026-12-01
+Work branch: `main` on `https://github.com/Tig0nn/boardgame_EXE.git`
+Mobile production alias: `https://boardgame-exe-mobile-preview.vercel.app/`
+
+## Implemented
+
+- [x] Draft GDD, PRD, screen contract, and interaction flow for chapters 1–5. These remain drafts pending owner review of balance values.
+- [x] Add five-chapter registry, `MasterSessionManager`, tier/checkpoint persistence, and legacy B18 save migration.
+- [x] Add chapter library, intro, shared run/report/result flow, paywall mock, and Pro entitlement checks.
+- [x] Add monochrome SVG icon components using `currentColor`.
+- [x] Preserve Chapter 1 B18 as its existing separate game flow.
+- [x] Implement Chapter 2 startup prototype with deterministic four-period decisions, unit economics, break-even, runway, and tests. Chapter 2 is marked available in the registry.
+- [x] Implement prototype engines and four-period seed tests for Chapters 3–5. They remain `coming-soon` in the registry and are not exposed as released gameplay.
+- [x] Add deterministic 100-seed samples for each prototype engine and campaign checkpoint validation.
+- [x] Add Pro-only detailed period reports; Pro mock remains dev-only.
+- [x] Pass the required checks on the current application code: 377 unit tests, 8 mobile diagnostics, web build, mobile build, and lint. Mobile build reports a bundle-size warning above 500 kB.
+- [x] Verify Vercel Production deployment for commit `9f6d828fa29324b65c10e1915bffe0dfd56e1c6e`; GitHub reports Vercel success, and the stable mobile alias serves the same JS/CSS fingerprints as the local mobile build.
+
+## Remaining before each chapter release
+
+- [ ] Owner review of draft financial parameters and win thresholds; no real-market forecasts are used.
+- [ ] Manual gameplay and mobile layout review at 320/390/430 px and 1080 × 2400 design size.
+- [ ] Complete chapter-specific balance, edge-case, and accessibility review before changing its registry status from `coming-soon`.
+- [ ] Release Chapter 3, then 4 and 5 sequentially after their own QA gates pass.
+- [ ] Keep Vercel Production and Preview environments distinct when reporting deployments. The Preview deployment list may show an older SHA while the stable production alias serves the current `main` deployment.
+
+## Open product decisions
+
+- [ ] Pro price and actual payment provider are undecided; preview does not collect payments.
+- [ ] Detailed report and extended AI Companion rights are defined for Pro; their full product behavior still needs owner review.
