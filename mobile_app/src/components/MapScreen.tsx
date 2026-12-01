@@ -24,6 +24,7 @@ interface MapScreenProps {
   game?: GameState;
   onOpenInventory?: () => void;
   onOpenRules?: () => void;
+  onOpenChapters?: () => void;
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({
@@ -35,6 +36,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   game,
   onOpenInventory,
   onOpenRules,
+  onOpenChapters,
 }) => {
   const [activeGame] = useState<GameState>(() => game || loadGameLocally() || createMvpMobileGame());
   const [progress] = useState<PlayerMapProgress>(() => loadMapProgress());
@@ -367,6 +369,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
       <MapBottomDock
         onOpenInventory={handleOpenInventory}
         onOpenRules={handleOpenRules}
+        onOpenChapters={onOpenChapters}
       />
 
       {/* 6. TOAST THÔNG BÁO NHANH */}

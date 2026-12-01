@@ -1,17 +1,20 @@
 import React from 'react';
 import { sound } from '../utils/audio';
 import { assetUrl } from '../utils/assets';
+import { MonoIcon } from './MonoIcon';
 
 export type MapTab = 'inventory' | 'rules' | null;
 
 interface MapBottomDockProps {
   onOpenInventory: () => void;
   onOpenRules: () => void;
+  onOpenChapters?: () => void;
 }
 
 export const MapBottomDock: React.FC<MapBottomDockProps> = ({
   onOpenInventory,
   onOpenRules,
+  onOpenChapters,
 }) => {
   return (
     <div
@@ -117,6 +120,34 @@ export const MapBottomDock: React.FC<MapBottomDockProps> = ({
           }}
         />
       </button>
+
+      {onOpenChapters && (
+        <button
+          type="button"
+          onClick={() => { sound.playClick(); onOpenChapters(); }}
+          aria-label="Mở thư viện chương"
+          title="Các chương"
+          className="pointer-events-auto"
+          style={{
+            position: 'absolute',
+            bottom: 'max(38px, env(safe-area-inset-bottom, 38px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '72px',
+            height: '72px',
+            display: 'grid',
+            placeItems: 'center',
+            border: '1px solid rgba(255,255,255,.7)',
+            borderRadius: '50%',
+            color: '#fff8e7',
+            background: 'rgba(20,35,25,.78)',
+            boxShadow: '0 8px 22px rgba(0,0,0,.55)',
+            cursor: 'pointer',
+          }}
+        >
+          <MonoIcon name="chapter" size={31} />
+        </button>
+      )}
     </div>
   );
 };
