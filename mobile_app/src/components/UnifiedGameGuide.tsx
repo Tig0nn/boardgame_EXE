@@ -70,7 +70,7 @@ const chapters = [
     id: 0,
     tabNum: '1',
     tabColorClass: 'tab-red',
-    chapterLabel: 'CHƯƠNG 1',
+    chapterLabel: 'MỤC 1',
     title: 'Đích Đến 90M',
     icon: '🏆',
     iconAsset: assetUrl('assets/champion-icon.png'),
@@ -84,7 +84,7 @@ const chapters = [
     id: 1,
     tabNum: '2',
     tabColorClass: 'tab-green',
-    chapterLabel: 'CHƯƠNG 2',
+    chapterLabel: 'MỤC 2',
     title: 'Bàn Cờ Cơ Hội',
     icon: '🗺️',
     iconAsset: assetUrl('assets/game-category-icon.png'),
@@ -98,7 +98,7 @@ const chapters = [
     id: 2,
     tabNum: '3',
     tabColorClass: 'tab-blue',
-    chapterLabel: 'CHƯƠNG 3',
+    chapterLabel: 'MỤC 3',
     title: 'Quy Trình Lượt Chơi',
     icon: '⚡',
     iconAsset: assetUrl('assets/game-rule.png'),
@@ -112,7 +112,7 @@ const chapters = [
     id: 3,
     tabNum: '4',
     tabColorClass: 'tab-amber',
-    chapterLabel: 'CHƯƠNG 4',
+    chapterLabel: 'MỤC 4',
     title: 'Phân Bổ Danh Mục',
     icon: '📖',
     iconAsset: assetUrl('assets/knowledge-icon.png'),
@@ -126,7 +126,7 @@ const chapters = [
     id: 4,
     tabNum: '5',
     tabColorClass: 'tab-slate',
-    chapterLabel: 'CHƯƠNG 5',
+    chapterLabel: 'MỤC 5',
     title: 'Phòng Thủ & Về Đích',
     icon: '🔥',
     iconAsset: assetUrl('assets/game-defense-icon.png'),
@@ -318,7 +318,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
             flexShrink: 0,
           }}
           role="tablist"
-          aria-label="Các chương luật chơi"
+          aria-label="Các mục luật chơi"
         >
           {chapters.map((ch, idx) => {
             const active = currentTab === idx;
@@ -374,8 +374,8 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
           <button
             onClick={() => navigateTo(currentTab - 1)}
             disabled={currentTab === 0}
-            title="Chương trước"
-            aria-label="Chương trước"
+            title="Mục trước"
+            aria-label="Mục trước"
             style={{
               width: '32px',
               height: '32px',
@@ -446,8 +446,8 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
           <button
             onClick={() => navigateTo(currentTab + 1)}
             disabled={currentTab === chapters.length - 1}
-            title="Chương sau"
-            aria-label="Chương sau"
+            title="Mục sau"
+            aria-label="Mục sau"
             style={{
               width: '32px',
               height: '32px',
@@ -940,7 +940,7 @@ export function UnifiedGameGuide({ firstTime = false, onClose, game, initialTab 
               >
                 {currentTab === chapters.length - 1
                   ? 'BƯỚC VÀO BÀN CỜ ➔'
-                  : 'Chương Tiếp Theo ➔'}
+                  : 'Mục Tiếp Theo ➔'}
               </button>
             </div>
           </div>

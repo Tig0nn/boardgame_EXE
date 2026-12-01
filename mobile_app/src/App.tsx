@@ -54,13 +54,14 @@ const coordinatesFor = (board: ReturnType<typeof boardFor>) => {
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 type Session = ReturnType<typeof createMobileSession>
 
-export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint }: {
+export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint, onNextChapter }: {
   session: Session;
   onRestart: () => void;
   onHome?: () => void;
   onHelp?: () => void;
   helpOpen?: boolean;
   onCheckpoint?: (game: ReturnType<Session['getSnapshot']>) => void;
+  onNextChapter?: () => void;
 }) {
   // React subscribes to immutable engine snapshots: https://react.dev/reference/react/useSyncExternalStore
   const game = useSyncExternalStore(session.subscribe, session.getSnapshot)
@@ -252,6 +253,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
           onHome={onHome}
           onHelp={onHelp}
           onDismissResult={() => setDismissResult(true)}
+          onNextChapter={onNextChapter}
         />
       )}
 
@@ -556,6 +558,26 @@ export default function App() {
   const selectedChapter = chapterViews.find(chapter => chapter.id === selectedChapterId)
   const selectedDefinition = CHAPTERS.find(chapter => chapter.id === selectedChapterId)
 
+  const handleProceedToChapter2 = () => {
+    if (session) {
+      const latest = session.getSnapshot()
+      if (latest.phase === 'finished') {
+        const carry = extractChapterOneCarryover(
+          liquidatableFunds(latest),
+          latest.portfolio.debt,
+          latest.obligations,
+          latest.pendingPayment?.remaining ?? 0,
+        )
+        masterSession.markChapterProgress('chapter-1', 'completed', 1)
+        masterSession.recordChapterCarryover('chapter-1', carry.cash, carry.debt, 'won')
+        try { window.localStorage.removeItem(GAME_SAVE_KEY) } catch { /* Ignore storage clear failure. */ }
+        setSaved(null)
+      }
+    }
+    setScreen('map')
+    handleSelectMapChapter('chapter-2')
+  }
+
   return (
     <>
       {screen === 'entrance' ? (
@@ -649,6 +671,7 @@ export default function App() {
             onHelp={openHelp}
             helpOpen={guideHelpOpen}
             onCheckpoint={handleChapter1Checkpoint}
+            onNextChapter={handleProceedToChapter2}
           />
         )
       )}

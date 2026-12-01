@@ -7,6 +7,7 @@ import type { GameState } from '../../../src/game/types'
 import { FinancialReview } from '../../../src/components/FinancialReview'
 import { hasBondCredit } from '../../../src/game/bond-credit'
 import { evaluateFinancialHealth } from '../../../src/game/financial-health'
+import { extractChapterOneCarryover } from '../../../src/game/master-session'
 import { sound } from '../utils/audio'
 import { assetUrl } from '../utils/assets'
 
@@ -17,6 +18,7 @@ interface GameResultModalProps {
   onClose?: () => void
   onExport: () => void
   onHelp?: () => void
+  onNextChapter?: () => void
 }
 
 export function GameResultModal({
@@ -26,9 +28,13 @@ export function GameResultModal({
   onClose,
   onExport,
   onHelp,
+  onNextChapter,
 }: GameResultModalProps) {
   const won = victory(game).won
   const { funds, target, percent: progress } = goalProgress(game)
+  const carry = won && onNextChapter
+    ? extractChapterOneCarryover(funds, game.portfolio.debt, game.obligations, game.pendingPayment?.remaining ?? 0)
+    : null
   const healthReport = evaluateFinancialHealth(game)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
@@ -735,6 +741,49 @@ export function GameResultModal({
             boxSizing: 'border-box',
           }}
         >
+          {/* Nút sang Chương 2 khi thắng Chương 1 */}
+          {carry && onNextChapter && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '2px' }}>
+              <div
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: '#065f46',
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  borderRadius: '10px',
+                  padding: '5px 8px',
+                  textAlign: 'center',
+                }}
+              >
+                Mang sang Chương 2: <strong>{money(carry.cash)}</strong> tiền mặt
+                {carry.debt > 0 ? <> · <strong style={{ color: '#b91c1c' }}>{money(carry.debt)}</strong> nợ</> : ' · Sạch nợ'}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick()
+                  onNextChapter()
+                }}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  border: 'none',
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: '#ffffff',
+                  fontFamily: "'Fredoka', sans-serif",
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  boxShadow: '0 4px 12px rgba(5, 150, 105, 0.35)',
+                  cursor: 'pointer',
+                }}
+              >
+                Tiếp Tục Sang Chương 2 ➔
+              </button>
+            </div>
+          )}
+
           {/* Nút chính: Thử lại ván mới */}
           <button
             className="btn-glossy-orange"
