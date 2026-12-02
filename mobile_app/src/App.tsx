@@ -41,6 +41,7 @@ import { MockEntitlementAdapter } from '../../src/game/entitlements.ts'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import {
+  computeCoffeeLiquidationCash,
   createCoffeeRun,
   isCoffeeRunState,
   reduceCoffeeRun,
@@ -579,7 +580,7 @@ export default function App() {
     masterSession.markChapterProgress('chapter-2', won ? 'completed' : 'in-progress', won ? 1 : Math.min(0.99, next.reports.length / next.totalMonths))
     if (won) masterSession.addLearnedConcepts(['chapter-2:completed'])
     if (next.phase === 'finished') {
-      masterSession.recordChapterCarryover('chapter-2', next.cash, next.debt, next.outcome ?? 'failed')
+      masterSession.recordChapterCarryover('chapter-2', computeCoffeeLiquidationCash(next), next.debt, next.outcome ?? 'failed')
     }
     refreshCampaign()
   }

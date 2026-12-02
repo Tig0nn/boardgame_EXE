@@ -1,60 +1,548 @@
 import { hashSeed, random } from '../random.ts'
 import { generateGameSeed } from '../seed.ts'
 import { analyzeCoffeeState } from './coach.ts'
-import { COFFEE_MODELS, COFFEE_SEASONS, COFFEE_TILES, COFFEE_WIN_GOALS } from './data.ts'
+import {
+  COFFEE_INVESTMENTS,
+  COFFEE_MODELS,
+  COFFEE_RATES,
+  COFFEE_SEASONS,
+  COFFEE_TILES,
+  COFFEE_WIN_GOALS,
+  DRINK_GROUPS,
+  INGREDIENT_CATALOG,
+  INGREDIENT_KEYS,
+} from './data.ts'
 import type {
   CoffeeAction,
   CoffeeEncounter,
   CoffeeEncounterChoice,
+  CoffeeInventory,
   CoffeeLedgerEntry,
   CoffeeRunState,
+  DrinkGroupId,
+  DrinkGroupReportLine,
   EncounterFact,
+  IngredientKey,
+  InvestmentId,
   MonthlyPnlReport,
 } from './types.ts'
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+const roundQty = (value: number) => Math.max(0, Math.round(value * 1000) / 1000)
 const vnd = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
 const shortM = (value: number) => {
   const m = value / 1_000_000
   return `${Number.isInteger(m) ? m : m.toFixed(1).replace(/\.0$/, '')}M`
 }
 
+const EMPTY_INVENTORY: CoffeeInventory = {
+  phinPowderKg: 0,
+  espressoBeansKg: 0,
+  freshMilkLiters: 0,
+  condensedMilkCans: 0,
+  matchaSyrupPacks: 0,
+  cupsAndLidsPacks: 0,
+}
+
+const EMPTY_INVESTMENTS: Record<InvestmentId, boolean> = {
+  espresso1Group: false,
+  espresso2Group: false,
+  proGrinder: false,
+  pastryDisplay: false,
+  deliveryApp: false,
+  retailBeans: false,
+  morningKiosk: false,
+  roasteryContract: false,
+  industrialFridge: false,
+}
+
+export function hasEspressoMachine(state: Pick<CoffeeRunState, 'investments'>): boolean {
+  return Boolean(state.investments.espresso1Group || state.investments.espresso2Group)
+}
+
+export function getCoffeeDiscountFactor(state: Pick<CoffeeRunState, 'investments' | 'roasteryEquity'>): number {
+  let discount = 0
+  if (state.investments.roasteryContract) discount += COFFEE_RATES.roasteryDiscountPct
+  if (state.roasteryEquity > 0) discount += COFFEE_RATES.roasteryBeanExtraDiscount
+  return Math.max(0.75, 1 - discount)
+}
+
+export function getIngredientUnitPrice(
+  state: Pick<CoffeeRunState, 'investments' | 'roasteryEquity'>,
+  key: IngredientKey,
+): number {
+  const base = INGREDIENT_CATALOG[key].unitPrice
+  if (key === 'phinPowderKg' || key === 'espressoBeansKg') {
+    return Math.round(base * getCoffeeDiscountFactor(state))
+  }
+  return base
+}
+
+export function computeInventoryValue(
+  state: Pick<CoffeeRunState, 'inventory'>,
+): number {
+  let total = 0
+  for (const key of INGREDIENT_KEYS) {
+    total += Math.round((state.inventory[key] ?? 0) * INGREDIENT_CATALOG[key].unitPrice)
+  }
+  return total
+}
+
+export function computeEquipmentBookValue(
+  state: Pick<CoffeeRunState, 'equipmentLedger' | 'reports'>,
+): number {
+  const closedMonths = state.reports.length
+  let total = 0
+  for (const rec of state.equipmentLedger) {
+    const monthsHeld = Math.max(0, closedMonths - rec.acquiredReportsCount)
+    const factor = Math.max(
+      COFFEE_RATES.equipmentMinResidual,
+      1 - COFFEE_RATES.equipmentDepreciationMonthly * monthsHeld,
+    )
+    total += Math.round(rec.cost * factor)
+  }
+  return total
+}
+
+export function computeRoasteryDepositValue(state: Pick<CoffeeRunState, 'investments'>): number {
+  return state.investments.roasteryContract ? 15_000_000 : 0
+}
+
+export function computeCoffeeLiquidationCash(
+  state: Pick<
+    CoffeeRunState,
+    'cash' | 'savings' | 'bondFund' | 'roasteryEquity' | 'investments' | 'inventory' | 'equipmentLedger' | 'reports'
+  >,
+): number {
+  return (
+    state.cash
+    + state.savings
+    + state.bondFund
+    + state.roasteryEquity
+    + computeRoasteryDepositValue(state)
+    + computeInventoryValue(state)
+    + computeEquipmentBookValue(state)
+  )
+}
+
+export function computeCoffeeNetWorth(
+  state: Pick<
+    CoffeeRunState,
+    | 'cash'
+    | 'savings'
+    | 'bondFund'
+    | 'roasteryEquity'
+    | 'investments'
+    | 'inventory'
+    | 'equipmentLedger'
+    | 'reports'
+    | 'debt'
+    | 'pendingObligations'
+  >,
+): number {
+  return computeCoffeeLiquidationCash(state) - state.debt - (state.pendingObligations ?? 0)
+}
+
 export function computeNetCash(state: Pick<CoffeeRunState, 'cash' | 'savings' | 'debt'>): number {
   return state.cash + state.savings - state.debt
 }
 
-export function computeProjectedMonthPnl(state: CoffeeRunState) {
+function effectiveBomQty(
+  state: Pick<CoffeeRunState, 'investments'>,
+  group: DrinkGroupId,
+  key: IngredientKey,
+): number {
+  const raw = DRINK_GROUPS[group].bom[key] ?? 0
+  if (!raw) return 0
+  if (state.investments.proGrinder && (key === 'phinPowderKg' || key === 'espressoBeansKg')) {
+    return roundQty(raw * 0.92)
+  }
+  return raw
+}
+
+function maxCupsForPrivateBom(
+  state: Pick<CoffeeRunState, 'investments'>,
+  inv: CoffeeInventory,
+  group: DrinkGroupId,
+): number {
+  const bom = DRINK_GROUPS[group].bom
+  let maxCups = Number.POSITIVE_INFINITY
+  for (const key of INGREDIENT_KEYS) {
+    if (!bom[key]) continue
+    const perCup = effectiveBomQty(state, group, key)
+    if (perCup <= 0) continue
+    maxCups = Math.min(maxCups, Math.floor((inv[key] ?? 0) / perCup + 1e-9))
+  }
+  return Number.isFinite(maxCups) ? Math.max(0, maxCups) : 0
+}
+
+export function computeEstimatedCups(state: CoffeeRunState): number {
+  const inv = state.inventory
+  const hardCupCap = Math.floor((inv.cupsAndLidsPacks ?? 0) / 0.01 + 1e-9)
+  if (hardCupCap <= 0) return 0
+  const phinMax = maxCupsForPrivateBom(state, inv, 'phin')
+  const espMax = hasEspressoMachine(state) ? maxCupsForPrivateBom(state, inv, 'espresso') : 0
+  const trendMax = state.menu.trendEnabled ? maxCupsForPrivateBom(state, inv, 'trend') : 0
+  // Sữa tươi dùng chung giữa Espresso & Trend — không vượt quá lượng sữa tươi thực tế hiện có
+  const totalMilkCap = Math.floor((inv.freshMilkLiters ?? 0) / 0.13 + 1e-9)
+  const milkDependentSold = Math.min(espMax + trendMax, totalMilkCap)
+  return Math.min(hardCupCap, phinMax + milkDependentSold)
+}
+
+interface OperationalSim {
+  seasonLabel: string
+  demandCups: number
+  cupsSold: number
+  missedCups: number
+  drinkBreakdown: Record<DrinkGroupId, DrinkGroupReportLine>
+  drinkRevenue: number
+  drinkCogs: number
+  sideRevenue: number
+  sideCogs: number
+  revenue: number
+  variableCost: number
+  fixedCost: number
+  appCommission: number
+  milkSpoiledLiters: number
+  milkSpoilageLoss: number
+  loanInterest: number
+  savingsInterest: number
+  bondFundIncome: number
+  roasteryDividend: number
+  investmentIncome: number
+  projectedProfit: number
+  operatingCashDelta: number
+  nextInventory: CoffeeInventory
+  bottleneckIngredient: IngredientKey | null
+  blendedAvgTicket: number
+  blendedCogsPerCup: number
+  isBreakEven: boolean
+}
+
+function computeDemandByGroup(state: CoffeeRunState): {
+  seasonLabel: string
+  seasonMultiplier: number
+  groupDemand: Record<DrinkGroupId, number>
+  totalDemand: number
+} {
   const season = COFFEE_SEASONS[clamp(state.month - 1, 0, COFFEE_SEASONS.length - 1)]
-  const ratingFactor = clamp(0.70 + (state.rating - 3.0) * 0.25, 0.50, 1.30)
-  const mktMult = clamp(1 + state.marketingBoostPct / 100, 0.70, 1.80)
-  const rawDemand = Math.round(state.baseDemandCups * season.demandMultiplier * ratingFactor * mktMult)
-  const demandCups = Math.max(0, Math.min(rawDemand, state.maxCapacityCups))
-  const cupsSold = Math.min(demandCups, Math.max(0, state.stockCups))
-  const missedCups = Math.max(0, demandCups - cupsSold)
-  const revenue = cupsSold * state.avgTicket
-  const variableCost = cupsSold * state.cogsPerCup
-  const fixedCost = state.fixedCost
-  const loanInterest = Math.round(state.debt * 0.02)
-  const savingsInterest = Math.round(state.savings * 0.008)
-  const projectedProfit = revenue + savingsInterest - fixedCost - variableCost - loanInterest
+  const ratingFactor = clamp(0.70 + (state.rating - 3.0) * 0.25, 0.50, 1.35)
+  const mktMult = clamp(1 + state.marketingBoostPct / 100, 0.70, 1.85)
+  const espressoOn = hasEspressoMachine(state)
+  const trendOn = state.menu.trendEnabled
+
+  const espressoAppeal = state.investments.espresso2Group ? 1.22 : state.investments.espresso1Group ? 1.15 : 1.0
+  const trendAppeal = trendOn ? (state.month >= 4 ? 1.16 : 1.08) : 1.0
+  const pastryAppeal = state.investments.pastryDisplay ? 1.06 : 1.0
+  const deliveryMult = state.deliveryAppActive ? 1.24 : 1.0
+
+  const footfall =
+    state.baseDemandCups
+    * season.demandMultiplier
+    * ratingFactor
+    * mktMult
+    * espressoAppeal
+    * trendAppeal
+    * pastryAppeal
+    * deliveryMult
+
+  let shares: Record<DrinkGroupId, number>
+  if (espressoOn && trendOn) {
+    shares = { phin: 0.40, espresso: 0.35, trend: 0.25 }
+  } else if (espressoOn) {
+    shares = { phin: 0.52, espresso: 0.48, trend: 0 }
+  } else if (trendOn) {
+    shares = { phin: 0.68, espresso: 0, trend: 0.32 }
+  } else {
+    shares = { phin: 1.0, espresso: 0, trend: 0 }
+  }
+
+  const groupDemand: Record<DrinkGroupId, number> = {
+    phin:
+      Math.round(footfall * shares.phin * DRINK_GROUPS.phin.demandFactor[state.menu.pricing.phin])
+      + (state.investments.morningKiosk ? 380 : 0),
+    espresso: espressoOn
+      ? Math.round(footfall * shares.espresso * DRINK_GROUPS.espresso.demandFactor[state.menu.pricing.espresso])
+      : 0,
+    trend: trendOn
+      ? Math.round(footfall * shares.trend * DRINK_GROUPS.trend.demandFactor[state.menu.pricing.trend])
+      : 0,
+  }
+
+  const rawTotal = groupDemand.phin + groupDemand.espresso + groupDemand.trend
+  const cap = Math.max(0, state.maxCapacityCups)
+  if (rawTotal > cap && rawTotal > 0) {
+    const scale = cap / rawTotal
+    groupDemand.phin = Math.floor(groupDemand.phin * scale)
+    groupDemand.espresso = Math.floor(groupDemand.espresso * scale)
+    groupDemand.trend = Math.floor(groupDemand.trend * scale)
+    const remainder = cap - (groupDemand.phin + groupDemand.espresso + groupDemand.trend)
+    if (remainder > 0) groupDemand.phin += remainder
+  }
 
   return {
     seasonLabel: season.label,
-    demandCups,
+    seasonMultiplier: season.demandMultiplier,
+    groupDemand,
+    totalDemand: groupDemand.phin + groupDemand.espresso + groupDemand.trend,
+  }
+}
+
+function simulateMonthOperations(state: CoffeeRunState): OperationalSim {
+  const { seasonLabel, seasonMultiplier, groupDemand, totalDemand } = computeDemandByGroup(state)
+  const inv = state.inventory
+
+  // Bước 1: Tính trần từng nhóm theo nguyên liệu riêng của nhóm (chưa xét sữa tươi / ly dùng chung)
+  const phinCoffeeMax = Math.floor((inv.phinPowderKg ?? 0) / Math.max(1e-6, effectiveBomQty(state, 'phin', 'phinPowderKg')) + 1e-9)
+  const phinCondMax = Math.floor((inv.condensedMilkCans ?? 0) / (DRINK_GROUPS.phin.bom.condensedMilkCans ?? 0.08) + 1e-9)
+  let soldPhin = Math.min(groupDemand.phin, phinCoffeeMax, phinCondMax)
+
+  const espBeansMax = Math.floor((inv.espressoBeansKg ?? 0) / Math.max(1e-6, effectiveBomQty(state, 'espresso', 'espressoBeansKg')) + 1e-9)
+  let soldEspresso = Math.min(groupDemand.espresso, espBeansMax)
+
+  const matchaMax = Math.floor((inv.matchaSyrupPacks ?? 0) / (DRINK_GROUPS.trend.bom.matchaSyrupPacks ?? 0.025) + 1e-9)
+  let soldTrend = Math.min(groupDemand.trend, matchaMax)
+
+  // Bước 2: Chia sẻ Sữa tươi giữa Espresso (0.12L/ly) & Trend (0.15L/ly) theo tỷ lệ nhu cầu
+  const milkPerEsp = DRINK_GROUPS.espresso.bom.freshMilkLiters ?? 0.12
+  const milkPerTrend = DRINK_GROUPS.trend.bom.freshMilkLiters ?? 0.15
+  const milkNeeded = soldEspresso * milkPerEsp + soldTrend * milkPerTrend
+  let milkLimited = false
+  if (milkNeeded > (inv.freshMilkLiters ?? 0) + 1e-9 && milkNeeded > 0) {
+    milkLimited = true
+    const scale = (inv.freshMilkLiters ?? 0) / milkNeeded
+    soldEspresso = Math.floor(soldEspresso * scale)
+    soldTrend = Math.floor(soldTrend * scale)
+    const milkLeft = (inv.freshMilkLiters ?? 0) - (soldEspresso * milkPerEsp + soldTrend * milkPerTrend)
+    if (milkLeft >= milkPerEsp && soldEspresso < groupDemand.espresso && soldEspresso < espBeansMax) {
+      soldEspresso += 1
+    } else if (milkLeft >= milkPerTrend && soldTrend < groupDemand.trend && soldTrend < matchaMax) {
+      soldTrend += 1
+    }
+  }
+
+  // Bước 3: Chia sẻ Ly-Nắp-Ống hút (0.01 lốc = 1 bộ / ly) trên cả 3 nhóm
+  const maxCupsFromPack = Math.floor((inv.cupsAndLidsPacks ?? 0) / 0.01 + 1e-9)
+  const prelimTotal = soldPhin + soldEspresso + soldTrend
+  let cupsLimited = false
+  if (prelimTotal > maxCupsFromPack && prelimTotal > 0) {
+    cupsLimited = true
+    const scale = maxCupsFromPack / prelimTotal
+    soldPhin = Math.floor(soldPhin * scale)
+    soldEspresso = Math.floor(soldEspresso * scale)
+    soldTrend = Math.floor(soldTrend * scale)
+    let rem = maxCupsFromPack - (soldPhin + soldEspresso + soldTrend)
+    while (rem > 0) {
+      if (soldPhin < groupDemand.phin && soldPhin < phinCoffeeMax && soldPhin < phinCondMax) {
+        soldPhin += 1
+      } else if (soldEspresso < groupDemand.espresso && soldEspresso < espBeansMax) {
+        soldEspresso += 1
+      } else if (soldTrend < groupDemand.trend && soldTrend < matchaMax) {
+        soldTrend += 1
+      } else {
+        break
+      }
+      rem -= 1
+    }
+  }
+
+  const soldByGroup: Record<DrinkGroupId, number> = {
+    phin: soldPhin,
+    espresso: soldEspresso,
+    trend: soldTrend,
+  }
+
+  // Khấu trừ nguyên liệu thật trên bản sao workInv cho đúng số ly đã bán
+  const workInv: CoffeeInventory = { ...inv }
+  const drinkBreakdown = {} as Record<DrinkGroupId, DrinkGroupReportLine>
+  let drinkRevenue = 0
+  let drinkCogs = 0
+
+  for (const g of ['phin', 'espresso', 'trend'] as DrinkGroupId[]) {
+    const sold = soldByGroup[g]
+    const demand = groupDemand[g]
+    const missed = Math.max(0, demand - sold)
+    const price = DRINK_GROUPS[g].prices[state.menu.pricing[g]]
+    const rev = sold * price
+    let groupCogs = 0
+
+    for (const key of INGREDIENT_KEYS) {
+      const perCup = effectiveBomQty(state, g, key)
+      if (!perCup || sold <= 0) continue
+      const used = roundQty(perCup * sold)
+      const actualUsed = Math.min(workInv[key] ?? 0, used)
+      workInv[key] = roundQty((workInv[key] ?? 0) - actualUsed)
+      groupCogs += Math.round(actualUsed * INGREDIENT_CATALOG[key].unitPrice)
+    }
+
+    drinkBreakdown[g] = { demand, sold, missed, revenue: rev, cogs: groupCogs }
+    drinkRevenue += rev
+    drinkCogs += groupCogs
+  }
+
+  // Xác định nguyên liệu nghẽn cổ chai chính (nếu bỏ lỡ khách)
+  let bottleneckIngredient: IngredientKey | null = null
+  if (cupsLimited) {
+    bottleneckIngredient = 'cupsAndLidsPacks'
+  } else if (milkLimited) {
+    bottleneckIngredient = 'freshMilkLiters'
+  } else if (groupDemand.phin > soldPhin) {
+    bottleneckIngredient = phinCoffeeMax <= phinCondMax ? 'phinPowderKg' : 'condensedMilkCans'
+  } else if (groupDemand.espresso > soldEspresso) {
+    bottleneckIngredient = 'espressoBeansKg'
+  } else if (groupDemand.trend > soldTrend) {
+    bottleneckIngredient = 'matchaSyrupPacks'
+  }
+
+  // Hao hụt Sữa tươi tồn cuối tháng (35% cơ bản, 12% nếu có Tủ mát công nghiệp)
+  const spoilageRate = state.investments.industrialFridge ? COFFEE_RATES.milkSpoilageFridge : COFFEE_RATES.milkSpoilageBase
+  const milkSpoiledLiters = roundQty(workInv.freshMilkLiters * spoilageRate)
+  workInv.freshMilkLiters = roundQty(workInv.freshMilkLiters - milkSpoiledLiters)
+  const milkSpoilageLoss = Math.round(milkSpoiledLiters * INGREDIENT_CATALOG.freshMilkLiters.unitPrice)
+
+  const cupsSold = soldPhin + soldEspresso + soldTrend
+  const missedCups = Math.max(0, totalDemand - cupsSold)
+
+  // Doanh thu phụ: Tủ bánh ngọt & Túi hạt rang mang về
+  const pastryCount = state.investments.pastryDisplay ? Math.round(cupsSold * 0.22) : 0
+  const pastryRev = pastryCount * 35_000
+  const pastryCogs = pastryCount * 18_000
+  const retailBags = state.investments.retailBeans ? Math.round((25 + state.rating * 5) * seasonMultiplier) : 0
+  const retailRev = retailBags * 120_000
+  const retailCogs = retailBags * 66_000
+  const sideRevenue = pastryRev + retailRev
+  const sideCogs = pastryCogs + retailCogs
+
+  // Hoa hồng 22% trên phần đơn qua App giao đồ ăn
+  const appCommission = state.deliveryAppActive
+    ? Math.round(drinkRevenue * (0.24 / 1.24) * COFFEE_RATES.appCommissionPct)
+    : 0
+
+  const fixedCost = state.fixedCost
+  const savingsInterest = Math.round(state.savings * COFFEE_RATES.savingsMonthly)
+  const bondFundIncome = Math.round(state.bondFund * COFFEE_RATES.bondFundMonthly)
+  const divRate = clamp(0.012 + (seasonMultiplier - 0.80) * 0.013, 0.012, 0.018)
+  const roasteryDividend = state.roasteryEquity > 0 ? Math.round(state.roasteryEquity * divRate) : 0
+  const investmentIncome = savingsInterest + bondFundIncome + roasteryDividend
+  const loanInterest = Math.round(state.debt * COFFEE_RATES.loanMonthly)
+
+  const revenue = drinkRevenue + sideRevenue
+  const variableCost = drinkCogs + sideCogs
+  const projectedProfit = revenue + investmentIncome - fixedCost - variableCost - appCommission - milkSpoilageLoss - loanInterest
+  const operatingCashDelta = revenue + investmentIncome - fixedCost - sideCogs - appCommission - loanInterest
+
+  const blendedAvgTicket = cupsSold > 0
+    ? Math.round(drinkRevenue / cupsSold)
+    : DRINK_GROUPS.phin.prices[state.menu.pricing.phin]
+  const blendedCogsPerCup = cupsSold > 0 ? Math.round(drinkCogs / cupsSold) : 9_000
+
+  return {
+    seasonLabel,
+    demandCups: totalDemand,
     cupsSold,
     missedCups,
+    drinkBreakdown,
+    drinkRevenue,
+    drinkCogs,
+    sideRevenue,
+    sideCogs,
     revenue,
-    fixedCost,
     variableCost,
+    fixedCost,
+    appCommission,
+    milkSpoiledLiters,
+    milkSpoilageLoss,
     loanInterest,
     savingsInterest,
+    bondFundIncome,
+    roasteryDividend,
+    investmentIncome,
     projectedProfit,
+    operatingCashDelta,
+    nextInventory: workInv,
+    bottleneckIngredient,
+    blendedAvgTicket,
+    blendedCogsPerCup,
     isBreakEven: projectedProfit >= 0,
   }
 }
 
+export function computeProjectedMonthPnl(state: CoffeeRunState) {
+  const sim = simulateMonthOperations(state)
+  return {
+    seasonLabel: sim.seasonLabel,
+    demandCups: sim.demandCups,
+    cupsSold: sim.cupsSold,
+    missedCups: sim.missedCups,
+    drinkBreakdown: sim.drinkBreakdown,
+    sideRevenue: sim.sideRevenue,
+    sideCogs: sim.sideCogs,
+    revenue: sim.revenue,
+    fixedCost: sim.fixedCost,
+    variableCost: sim.variableCost,
+    appCommission: sim.appCommission,
+    milkSpoiledLiters: sim.milkSpoiledLiters,
+    milkSpoilageLoss: sim.milkSpoilageLoss,
+    loanInterest: sim.loanInterest,
+    savingsInterest: sim.savingsInterest,
+    bondFundIncome: sim.bondFundIncome,
+    roasteryDividend: sim.roasteryDividend,
+    investmentIncome: sim.investmentIncome,
+    projectedProfit: sim.projectedProfit,
+    bottleneckIngredient: sim.bottleneckIngredient,
+    netWorth: computeCoffeeNetWorth(state),
+    isBreakEven: sim.isBreakEven,
+  }
+}
+
+export function computeSmartRestockQuote(state: CoffeeRunState): {
+  needed: Record<IngredientKey, number>
+  totalCost: number
+  totalUnits: number
+} {
+  const { groupDemand } = computeDemandByGroup(state)
+  const req: Record<IngredientKey, number> = { ...EMPTY_INVENTORY }
+
+  for (const g of ['phin', 'espresso', 'trend'] as DrinkGroupId[]) {
+    const dem = groupDemand[g]
+    if (dem <= 0) continue
+    for (const key of INGREDIENT_KEYS) {
+      const perCup = effectiveBomQty(state, g, key)
+      if (!perCup) continue
+      // Nguyên liệu khô chừa nhẹ +5%; sữa tươi chỉ nhập vừa đủ 100% nhu cầu tránh hư hỏng
+      const buffer = key === 'freshMilkLiters' ? 1.0 : 1.05
+      req[key] += dem * perCup * buffer
+    }
+  }
+
+  const needed: Record<IngredientKey, number> = { ...EMPTY_INVENTORY }
+  let totalCost = 0
+  let totalUnits = 0
+
+  for (const key of INGREDIENT_KEYS) {
+    const shortfall = Math.max(0, Math.ceil(req[key] - (state.inventory[key] ?? 0)))
+    needed[key] = shortfall
+    if (shortfall > 0) {
+      totalCost += shortfall * getIngredientUnitPrice(state, key)
+      totalUnits += shortfall
+    }
+  }
+
+  return { needed, totalCost, totalUnits }
+}
+
+function syncDerivedMetrics(state: CoffeeRunState): CoffeeRunState {
+  const sim = simulateMonthOperations(state)
+  return {
+    ...state,
+    stockCups: computeEstimatedCups(state),
+    avgTicket: sim.blendedAvgTicket,
+    cogsPerCup: sim.blendedCogsPerCup,
+  }
+}
+
 function addFeed(state: Pick<CoffeeRunState, 'feed'>, msg: string): string[] {
-  return [msg, ...state.feed].slice(0, 14)
+  return [msg, ...state.feed].slice(0, 16)
 }
 
 function appendLedger(
@@ -83,7 +571,7 @@ function appendLedger(
     cashAfter: after.cash,
     cashDelta,
     debtAfter: after.debt,
-    netCashAfter: computeNetCash(after) - obl,
+    netCashAfter: computeCoffeeNetWorth(after),
     obligationAfter: obl,
     note: meta.note,
   }
@@ -98,14 +586,14 @@ function buildCoffeeFacts(state: CoffeeRunState, extra: EncounterFact[] = []): E
   const pendingObl = state.pendingObligations ?? 0
   const base: EncounterFact[] = [
     {
-      label: 'Tiền mặt hiện có',
-      value: shortM(state.cash),
+      label: 'Tiền mặt · TS Ròng',
+      value: `${shortM(state.cash)} · ${shortM(pnl.netWorth)}`,
       tone: state.cash < 5_000_000 ? 'negative' : 'positive',
     },
     {
-      label: `Kho / Khách T${state.month}`,
-      value: `${state.stockCups.toLocaleString('vi-VN')} / ${pnl.demandCups.toLocaleString('vi-VN')} ly`,
-      tone: state.stockCups < pnl.demandCups ? 'negative' : 'positive',
+      label: `Pha tối đa / Khách T${state.month}`,
+      value: `~${state.stockCups.toLocaleString('vi-VN')} / ${pnl.demandCups.toLocaleString('vi-VN')} ly`,
+      tone: pnl.missedCups > 0 ? 'negative' : 'positive',
     },
     {
       label: `Lãi dự kiến T${state.month}`,
@@ -119,8 +607,8 @@ function buildCoffeeFacts(state: CoffeeRunState, extra: EncounterFact[] = []): E
           tone: 'negative',
         }
       : {
-          label: 'Đánh giá · Giá ly',
-          value: `${state.rating.toFixed(1)}★ · ${Math.round(state.avgTicket / 1000)}k`,
+          label: 'Bột Phin / Sữa tươi / Ly',
+          value: `${state.inventory.phinPowderKg}kg · ${state.inventory.freshMilkLiters}L · ${state.inventory.cupsAndLidsPacks} lốc`,
           tone: 'neutral',
         },
   ]
@@ -156,7 +644,7 @@ export function createCoffeeRun(
   const initialDebt = Number.isFinite(carryover?.initialDebt) ? Math.max(0, Math.round(carryover!.initialDebt!)) : 0
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     chapterId: 'chapter-2',
     seed: internalSeed,
     rng: hashSeed(internalSeed),
@@ -170,6 +658,8 @@ export function createCoffeeRun(
     initialDebt,
     cash: startingCash,
     savings: 0,
+    bondFund: 0,
+    roasteryEquity: 0,
     debt: initialDebt,
     pendingObligations: 0,
     modelId: null,
@@ -179,15 +669,23 @@ export function createCoffeeRun(
     fixedCost: 0,
     cogsPerCup: 0,
     maxCapacityCups: 0,
-    rating: 3.8,
+    rating: 3.7,
     stockCups: 0,
+    inventory: { ...EMPTY_INVENTORY },
+    menu: {
+      pricing: { phin: 'standard', espresso: 'standard', trend: 'standard' },
+      trendEnabled: true,
+    },
+    investments: { ...EMPTY_INVESTMENTS },
+    deliveryAppActive: false,
+    equipmentLedger: [],
     marketingBoostPct: 0,
     upgradeLevel: 0,
     staffLevel: 0,
     pendingEncounter: null,
     lastMonthReport: null,
     reports: [],
-    feed: ['Chọn mô hình quán cà phê để khai trương Tháng 1/6.'],
+    feed: ['Chọn mô hình quán cà phê thực tế để khai trương Tháng 1/6.'],
     ledger: [],
     outcome: null,
     stars: 0,
@@ -199,25 +697,39 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
   const tile = COFFEE_TILES[tileId] ?? COFFEE_TILES[0]
   const id = `enc-m${state.month}-t${tileId}-${state.turnsInMonth}`
   const pnl = computeProjectedMonthPnl(state)
-  const shortage = Math.max(0, pnl.demandCups - state.stockCups)
 
   switch (tile.kind) {
     case 'supply': {
-      const extraFacts: EncounterFact[] = shortage > 0
-        ? [{ label: 'Thiếu hụt dự kiến', value: `Thiếu ${shortage} ly`, tone: 'negative' }]
-        : [{ label: 'Dự trữ sau tháng', value: `Còn ${state.stockCups - pnl.demandCups} ly`, tone: 'positive' }]
-      if (rollRand < 0.35) {
+      const bottleText = pnl.bottleneckIngredient
+        ? `Thiếu ${INGREDIENT_CATALOG[pnl.bottleneckIngredient].name} (lỡ ${pnl.missedCups} ly)`
+        : 'Nguyên liệu đủ đáp ứng khách T' + state.month
+      const extraFacts: EncounterFact[] = [
+        { label: 'Tình trạng kho', value: bottleText, tone: pnl.missedCups > 0 ? 'negative' : 'positive' },
+      ]
+      if (rollRand < 0.45) {
         return {
           id,
           tileId,
           kind: tile.kind,
-          title: 'Nhà Rang Xay Xả Kho Cuối Tuần (−20%)',
-          description: `Lô hạt mới chất lượng cao được chiết khấu sâu trong hôm nay. Kho hiện còn ${state.stockCups.toLocaleString('vi-VN')} ly.`,
+          title: 'Nhà Rang Xay & Kho Sỉ Xả Hàng (−18%)',
+          description: `Lô nguyên liệu mới chiết khấu sâu: Bột Phin, Sữa đặc, Matcha và Ly-Nắp đủ pha ngay khi có khách.`,
           facts: buildCoffeeFacts(state, extraFacts),
           choices: enrichChoices(state, [
-            { id: 'sup_promo_bulk', label: 'Chốt Lô Sỉ Ưu Đãi (+1.200 ly · −5.5M)', detail: 'Giá vốn chỉ ~4.580đ/ly thay vì 6.000đ/ly.', cost: 5_500_000, impactChips: ['+1.200 ly kho', 'Rẻ hơn 24%'] },
-            { id: 'sup_promo_mid', label: 'Nhập Vừa Đủ Dùng (+650 ly · −3.2M)', detail: 'Giữ tiền mặt linh hoạt cho biến cố cuối tháng.', cost: 3_200_000, impactChips: ['+650 ly kho'] },
-            { id: 'skip', label: 'Kho vẫn đủ, không nhập thêm', detail: 'Giữ 100% tiền mặt hiện có.', impactChips: ['Không tốn phí'] },
+            {
+              id: 'sup_promo_bulk',
+              label: 'Chốt Gói Pha Phin + Matcha Sỉ (−4.8M)',
+              detail: '+15 kg Bột phin · +36 hộp Sữa đặc · +4 gói Matcha · +6 lốc Ly-Nắp.',
+              cost: 4_800_000,
+              impactChips: ['+15kg Phin', '+36 hộp Sữa', '+6 lốc Ly'],
+            },
+            {
+              id: 'sup_promo_mid',
+              label: 'Chốt Gói Pha Máy & Sữa Tươi (−3.4M)',
+              detail: '+6 kg Hạt Espresso · +36 L Sữa tươi · +3 gói Matcha · +4 lốc Ly.',
+              cost: 3_400_000,
+              impactChips: ['+6kg Hạt', '+36L Sữa', '+4 lốc Ly'],
+            },
+            { id: 'skip', label: 'Kho hiện tại đủ pha, đi tiếp', detail: 'Giữ nguyên tiền mặt.', impactChips: ['0đ chi phí'] },
           ]),
         }
       }
@@ -226,33 +738,44 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         tileId,
         kind: tile.kind,
         title: tile.name,
-        description: `Kho hiện còn ${state.stockCups.toLocaleString('vi-VN')} ly so với nhu cầu ${pnl.demandCups.toLocaleString('vi-VN')} ly tháng này.`,
+        description: `Chọn gói nguyên liệu vật lý phù hợp với các nhóm đồ uống quán đang bán.`,
         facts: buildCoffeeFacts(state, extraFacts),
         choices: enrichChoices(state, [
-          { id: 'pack_bulk', label: 'Nhập gói Sỉ Tiết Kiệm (+1.100 ly · −6.5M)', detail: 'Chi 6.500.000 VND · Tiết kiệm ~15%/ly.', cost: 6_500_000, impactChips: ['+1.100 ly kho'] },
-          { id: 'pack_small', label: 'Nhập gói Tiêu Chuẩn (+600 ly · −4M)', detail: 'Chi 4.000.000 VND tiền mặt.', cost: 4_000_000, impactChips: ['+600 ly kho'] },
-          { id: 'skip', label: 'Kho vẫn đủ, đi tiếp', detail: 'Không tốn tiền mặt lúc này.', impactChips: ['0đ chi phí'] },
+          {
+            id: 'pack_bulk',
+            label: 'Nhập Gói Toàn Quán Tháng (−5.6M)',
+            detail: '+12 kg Bột phin · +5 kg Hạt · +24L Sữa tươi · +24 hộp Sữa đặc · +8 lốc Ly.',
+            cost: 5_600_000,
+            impactChips: ['+12kg Phin', '+5kg Hạt', '+8 lốc Ly'],
+          },
+          {
+            id: 'pack_small',
+            label: 'Bổ sung Phin & Ly-Nắp thiết yếu (−2.8M)',
+            detail: '+10 kg Bột phin · +24 hộp Sữa đặc · +5 lốc Ly-Nắp.',
+            cost: 2_800_000,
+            impactChips: ['+10kg Phin', '+5 lốc Ly'],
+          },
+          { id: 'skip', label: 'Kho đủ dùng, đi tiếp', detail: 'Không phát sinh chi phí nhập hàng.', impactChips: ['0đ chi phí'] },
         ]),
       }
     }
 
     case 'upgrade': {
-      const estLift = Math.round(pnl.demandCups * 3_000)
       return {
         id,
         tileId,
         kind: tile.kind,
         title: tile.name,
-        description: `Mỗi +1.000đ giá bán mang về thêm khoảng ${shortM(pnl.demandCups * 1_000)} doanh thu/tháng tại mức khách hiện tại.`,
+        description: `Đầu tư thiết bị, chuẩn hóa quầy pha chế hoặc thuê trả góp theo tháng để nâng công suất & biên lãi.`,
         facts: buildCoffeeFacts(state, [
-          { label: 'Công suất tối đa', value: `${state.maxCapacityCups.toLocaleString('vi-VN')} ly/tháng`, tone: 'neutral' },
-          { label: 'Tăng doanh thu ước tính', value: `+${shortM(estLift)}/tháng`, tone: 'positive' },
+          { label: 'Công suất / giờ cao điểm', value: `${state.maxCapacityCups.toLocaleString('vi-VN')} ly/th`, tone: 'neutral' },
+          { label: 'Pha Máy Espresso', value: hasEspressoMachine(state) ? 'Đã mở khóa' : 'Chưa có máy', tone: hasEspressoMachine(state) ? 'positive' : 'negative' },
         ]),
         choices: enrichChoices(state, [
-          { id: 'upgrade_pro', label: `Đầu tư ${tile.shortName} Toàn Diện (−10M)`, detail: '+3.000đ/ly · +250 ly công suất · +0,2★.', cost: 10_000_000, impactChips: ['+3k/ly', '+250 công suất', '+0,2★'] },
-          { id: 'upgrade_light', label: 'Chỉnh trang nhẹ quầy (−3.5M)', detail: '+1.000đ/ly · +100 ly công suất · +0,1★.', cost: 3_500_000, impactChips: ['+1k/ly', '+100 công suất', '+0,1★'] },
-          { id: 'upgrade_lease', label: 'Thuê trả chậm cuối tháng (−3M + 5M)', detail: 'Trả 3M ngay + 5M tại Xuất Phát · +2k/ly · +180 công suất.', cost: 3_000_000, obligation: 5_000_000, impactChips: ['+2k/ly', '+180 công suất', '+0,15★'] },
-          { id: 'skip', label: 'Để tháng sau, giữ tiền mặt', detail: 'Không phát sinh chi phí.', impactChips: ['Giữ vốn lưu động'] },
+          { id: 'upgrade_pro', label: `Nâng cấp ${tile.shortName} Chuẩn Barista (−9M)`, detail: '+280 ly công suất/th · +0,2★ · tăng tài sản thiết bị khấu hao.', cost: 9_000_000, impactChips: ['+280 công suất', '+0,2★'] },
+          { id: 'upgrade_light', label: 'Chỉnh trang quầy & dụng cụ (−3.5M)', detail: '+120 ly công suất · +0,1★ đánh giá quán.', cost: 3_500_000, impactChips: ['+120 công suất', '+0,1★'] },
+          { id: 'upgrade_lease', label: 'Thuê trả chậm thiết bị (−3M + 5M cuối tháng)', detail: '+200 ly công suất · +0,15★ · trả 5M khi chốt tháng.', cost: 3_000_000, obligation: 5_000_000, impactChips: ['+200 công suất', '+0,15★'] },
+          { id: 'skip', label: 'Giữ vốn lưu động, chưa nâng cấp', detail: 'Không phát sinh chi phí.', impactChips: ['Giữ vốn'] },
         ]),
       }
     }
@@ -263,15 +786,15 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
           id,
           tileId,
           kind: tile.kind,
-          title: 'KOL Địa Phương Đề Nghị Review Quán',
-          description: 'Một kênh ẩm thực khu vực nhận quay video ngắn thu hút khách mới trong tháng này.',
+          title: 'KOL Ẩm Thực Khu Vực Đề Nghị Review',
+          description: 'Kênh review địa phương nhận quay clip ngắn về món Cà phê Muối & Matcha Latte tại quán.',
           facts: buildCoffeeFacts(state, [
-            { label: 'Lượng khách hiện tại', value: `${pnl.demandCups} ly`, tone: 'neutral' },
+            { label: 'Khách dự kiến tháng này', value: `${pnl.demandCups} ly`, tone: 'neutral' },
           ]),
           choices: enrichChoices(state, [
-            { id: 'mkt_kol', label: 'Tài trợ gói Video Viral (−5M)', detail: '+22% lượng khách tháng này · +0,15★ uy tín.', cost: 5_000_000, impactChips: ['+22% khách', '+0,15★'] },
-            { id: 'mkt_kol_defer', label: 'Hợp tác chia 2 đợt (−2M + 2.5M)', detail: 'Trả 2M quay trước + 2.5M chốt tháng · +15% khách.', cost: 2_000_000, obligation: 2_500_000, impactChips: ['+15% khách', 'Hoãn 2.5M'] },
-            { id: 'skip', label: 'Tập trung khách quen quanh khu', detail: 'Không tốn chi phí quảng cáo.', impactChips: ['0đ ngân sách'] },
+            { id: 'mkt_kol', label: 'Tài trợ gói Clip Viral (−5M)', detail: '+22% lượng khách tháng này · +0,15★ uy tín.', cost: 5_000_000, impactChips: ['+22% khách', '+0,15★'] },
+            { id: 'mkt_kol_defer', label: 'Hợp tác trả 2 đợt (−2M + 2.5M)', detail: 'Trả 2M ngay + 2.5M tại Xuất Phát · +15% khách.', cost: 2_000_000, obligation: 2_500_000, impactChips: ['+15% khách', 'Hoãn 2.5M'] },
+            { id: 'skip', label: 'Tập trung khách quen vãng lai', detail: 'Không tốn chi phí quảng cáo.', impactChips: ['0đ ngân sách'] },
           ]),
         }
       }
@@ -280,12 +803,12 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         tileId,
         kind: tile.kind,
         title: tile.name,
-        description: 'Đẩy truyền thông kéo thêm khách mới ghé quán ngay trong tháng này.',
+        description: 'Đẩy truyền thông kéo thêm khách đặt món ngay trong tháng này.',
         facts: buildCoffeeFacts(state),
         choices: enrichChoices(state, [
-          { id: 'mkt_big', label: 'Chiến dịch Combo + Review (−6M)', detail: '+18% lượng khách tháng này.', cost: 6_000_000, impactChips: ['+18% khách'] },
-          { id: 'mkt_small', label: 'Phát voucher khu vực (−3M)', detail: '+9% lượng khách tháng này.', cost: 3_000_000, impactChips: ['+9% khách'] },
-          { id: 'skip', label: 'Giữ khách tự nhiên', detail: 'Không chi thêm ngân sách marketing.', impactChips: ['0đ ngân sách'] },
+          { id: 'mkt_big', label: 'Chiến dịch Combo Sáng + Ads bán kính 2km (−6M)', detail: '+18% lượng khách tháng này.', cost: 6_000_000, impactChips: ['+18% khách'] },
+          { id: 'mkt_small', label: 'Phát thẻ tích điểm quanh văn phòng (−3M)', detail: '+9% lượng khách tháng này.', cost: 3_000_000, impactChips: ['+9% khách'] },
+          { id: 'skip', label: 'Giữ khách tự nhiên', detail: 'Không chi thêm ngân sách.', impactChips: ['0đ ngân sách'] },
         ]),
       }
     }
@@ -297,14 +820,14 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
           tileId,
           kind: tile.kind,
           title: 'Barista Chính Xin Nghỉ Đột Xuất',
-          description: 'Ca sáng cuối tuần thiếu người pha chế. Chọn phương án xoay ca để giữ công suất.',
+          description: 'Ca sáng cuối tuần thiếu thợ pha phin & đánh sữa Latte. Chọn phương án xoay ca giữ công suất.',
           facts: buildCoffeeFacts(state, [
-            { label: 'Công suất hiện tại', value: `${state.maxCapacityCups} ly`, tone: 'neutral' },
+            { label: 'Công suất hiện tại', value: `${state.maxCapacityCups} ly/th`, tone: 'neutral' },
           ]),
           choices: enrichChoices(state, [
-            { id: 'staff_temp_hire', label: 'Thuê Barista thay ca chuyên nghiệp (−4.5M)', detail: 'Giữ đủ công suất, +100 ly phục vụ & +0,1★.', cost: 4_500_000, impactChips: ['+100 công suất', '+0,1★'] },
-            { id: 'staff_split_hire', label: 'Thuê thời vụ trả lương chốt tháng (−1.5M + 3.5M)', detail: 'Trả 1.5M trước + 3.5M tại Xuất Phát · giữ nguyên lịch ca.', cost: 1_500_000, obligation: 3_500_000, impactChips: ['Giữ nguyên ca', 'Hoãn 3.5M'] },
-            { id: 'skip', label: 'Tự gồng ca không thuê thêm (0đ)', detail: 'Quá tải giờ cao điểm: −120 ly công suất tạm & −0,15★.', impactChips: ['−120 công suất', '−0,15★'] },
+            { id: 'staff_temp_hire', label: 'Thuê Barista thay ca lành nghề (−4.5M)', detail: 'Giữ nguyên nhịp quán, +100 ly phục vụ & +0,1★.', cost: 4_500_000, impactChips: ['+100 công suất', '+0,1★'] },
+            { id: 'staff_split_hire', label: 'Thuê thời vụ trả lương cuối tháng (−1.5M + 3.5M)', detail: 'Trả 1.5M ngay + 3.5M tại Xuất Phát · giữ ca ổn định.', cost: 1_500_000, obligation: 3_500_000, impactChips: ['Giữ nguyên ca', 'Hoãn 3.5M'] },
+            { id: 'skip', label: 'Tự gồng ca không thuê thêm (0đ)', detail: 'Quá tải giờ cao điểm: −120 ly công suất & −0,15★.', impactChips: ['−120 công suất', '−0,15★'] },
           ]),
         }
       }
@@ -313,59 +836,71 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         tileId,
         kind: tile.kind,
         title: tile.name,
-        description: 'Nhân viên pha chế nhanh nhẹn giúp khách hài lòng hơn và phục vụ tốt giờ cao điểm.',
+        description: 'Đào tạo tay nghề pha phin, chiết xuất espresso & chăm sóc khách để ra ly đều hơn.',
         facts: buildCoffeeFacts(state),
         choices: enrichChoices(state, [
-          { id: 'staff_train', label: 'Đào tạo Barista chuyên sâu (−5M)', detail: '+0,3★ đánh giá · +200 ly công suất phục vụ.', cost: 5_000_000, impactChips: ['+0,3★', '+200 công suất'] },
-          { id: 'staff_bonus', label: 'Thưởng động viên cuối tuần (−2M)', detail: '+0,15★ đánh giá quán.', cost: 2_000_000, impactChips: ['+0,15★'] },
-          { id: 'skip', label: 'Họp nhanh đầu ca (0đ)', detail: '+0,05★ giữ tinh thần.', impactChips: ['+0,05★'] },
+          { id: 'staff_train', label: 'Đào tạo Barista chuyên sâu (−5M)', detail: '+0,3★ đánh giá · +200 ly công suất giờ cao điểm.', cost: 5_000_000, impactChips: ['+0,3★', '+200 công suất'] },
+          { id: 'staff_bonus', label: 'Thưởng KPI chất lượng ly (−2M)', detail: '+0,15★ đánh giá quán.', cost: 2_000_000, impactChips: ['+0,15★'] },
+          { id: 'skip', label: 'Họp nhắc quy trình đầu ca (0đ)', detail: '+0,05★ giữ tinh thần.', impactChips: ['+0,05★'] },
         ]),
       }
     }
 
     case 'trend': {
-      if (rollRand < 0.25) {
+      const canGroupBig =
+        state.inventory.phinPowderKg >= 3
+        && state.inventory.condensedMilkCans >= 10
+        && state.inventory.cupsAndLidsPacks >= 1.2
+      const canGroupSmall =
+        state.inventory.phinPowderKg >= 1.25
+        && state.inventory.condensedMilkCans >= 4
+        && state.inventory.cupsAndLidsPacks >= 0.5
+
+      if (rollRand < 0.30) {
         return {
           id,
           tileId,
           kind: tile.kind,
-          title: 'Đơn Nhóm Văn Phòng Quanh Khu',
-          description: 'Một công ty gần quán đặt đơn giao 120 ly cà phê sáng với giá ưu đãi.',
-          facts: buildCoffeeFacts(state),
+          title: 'Đơn Đặt Họp Văn Phòng Quanh Khu',
+          description: 'Khách công ty đặt làm mới 120 ly Phin Sữa Đá giao trong ngày. Khách đặt mới pha và trừ thẳng vào nguyên liệu.',
+          facts: buildCoffeeFacts(state, [
+            {
+              label: 'Đủ NL cho 120 ly Phin?',
+              value: canGroupBig ? 'Đủ 3kg Phin · 10 hộp Sữa · 1,2 lốc Ly' : 'Chưa đủ NL đơn lớn',
+              tone: canGroupBig ? 'positive' : 'negative',
+            },
+          ]),
           choices: enrichChoices(state, [
-            { id: 'accept_group', label: 'Nhận đơn giao ngay (−120 ly kho · +6M)', detail: 'Thu ngay +6.000.000 VND tiền mặt · +0,1★.', gain: 6_000_000, impactChips: ['+6M tiền mặt', '−120 ly kho', '+0,1★'] },
-            { id: 'small_group', label: 'Nhận đơn nhỏ (−50 ly kho · +2.6M)', detail: 'Thu +2.600.000 VND tiền mặt.', gain: 2_600_000, impactChips: ['+2.6M tiền mặt', '−50 ly kho'] },
-            { id: 'skip', label: 'Từ chối để giữ kho bán tại quán', detail: 'Không trừ nguyên liệu.', impactChips: ['Giữ nguyên kho'] },
+            {
+              id: 'accept_group',
+              label: 'Nhận đơn pha 120 ly ngay (−3kg Phin · −10 sữa · −1,2 lốc ly · +4.2M)',
+              detail: canGroupBig ? 'Pha mới giao ngay: thu +4.2M tiền mặt & +0,1★.' : 'Chưa đủ nguyên liệu Bột phin / Sữa đặc / Ly-Nắp trong kho.',
+              gain: 4_200_000,
+              impactChips: ['+4.2M mặt', '−3kg Phin', '+0,1★'],
+            },
+            {
+              id: 'small_group',
+              label: 'Nhận đơn 50 ly phòng họp (−1,25kg Phin · −4 sữa · −0,5 lốc ly · +1.8M)',
+              detail: canGroupSmall ? 'Thu +1.8M tiền mặt · trừ đúng nguyên liệu 50 ly.' : 'Chưa đủ nguyên liệu trong kho.',
+              gain: 1_800_000,
+              impactChips: ['+1.8M mặt', '−1,25kg Phin'],
+            },
+            { id: 'skip', label: 'Từ chối để giữ nguyên liệu bán lẻ tại quán', detail: 'Không trừ kho.', impactChips: ['Giữ nguyên kho'] },
           ]),
         }
       }
-      if (rollRand < 0.50) {
+      if (rollRand < 0.60) {
         return {
           id,
           tileId,
           kind: tile.kind,
-          title: 'Trend Đồ Uống Mới Đang Hot',
-          description: 'Cà phê muối / matcha đang lên xu hướng! Nhanh tay đưa vào menu sẽ tăng giá bán.',
+          title: 'Bùng Nổ Sóng Matcha Latte & Cà Phê Muối',
+          description: 'Khách trẻ tìm Matcha Latte và Cà phê Muối rất mạnh! Bật menu Trend và nhập sẵn Matcha sẽ hốt trọn đơn.',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'trend_launch', label: 'Ra mắt món Trend bài bản (−5M)', detail: '+15% khách tháng này · +2.000đ giá ly trung bình.', cost: 5_000_000, impactChips: ['+15% khách', '+2k/ly'] },
-            { id: 'trend_trial', label: 'Bán thử nghiệm giới hạn (−2.5M)', detail: '+8% khách tháng này · +1.000đ giá ly.', cost: 2_500_000, impactChips: ['+8% khách', '+1k/ly'] },
-            { id: 'skip', label: 'Giữ menu truyền thống', detail: 'An toàn vốn lưu động.', impactChips: ['Giữ nguyên vốn'] },
-          ]),
-        }
-      }
-      if (rollRand < 0.75) {
-        return {
-          id,
-          tileId,
-          kind: tile.kind,
-          title: 'Workshop Pha Chế Cuối Tuần',
-          description: 'Tổ chức buổi trải nghiệm pha Pour-over giúp hút khách mới và tăng điểm uy tín.',
-          facts: buildCoffeeFacts(state),
-          choices: enrichChoices(state, [
-            { id: 'trend_workshop', label: 'Tự tổ chức Workshop (−4M)', detail: '+16% khách tháng này · +0,25★ uy tín quán.', cost: 4_000_000, impactChips: ['+16% khách', '+0,25★'] },
-            { id: 'trend_workshop_sponsor', label: 'Hợp tác cùng cộng đồng địa phương (0đ)', detail: '+6% khách tháng này · +0,1★.', impactChips: ['+6% khách', '+0,1★'] },
-            { id: 'skip', label: 'Không tổ chức để bán ổn định', detail: 'Giữ nguyên nhịp quán.', impactChips: ['Giữ nguyên nhịp'] },
+            { id: 'trend_launch', label: 'Ra mắt đợt Matcha & Muối + Nhập 5 gói Matcha (−3.2M)', detail: 'Bật Trend · +5 gói Matcha · +20L Sữa tươi · +16% khách tháng.', cost: 3_200_000, impactChips: ['+5 gói Matcha', '+20L Sữa', '+16% khách'] },
+            { id: 'trend_trial', label: 'Bán thử nghiệm Matcha hiện có (−1.5M POSM)', detail: 'Bật Trend · +9% khách tháng này.', cost: 1_500_000, impactChips: ['+9% khách'] },
+            { id: 'skip', label: 'Giữ menu hiện tại', detail: 'An toàn tiền mặt.', impactChips: ['Giữ nguyên vốn'] },
           ]),
         }
       }
@@ -373,13 +908,13 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         id,
         tileId,
         kind: tile.kind,
-        title: 'Combo Sáng Bánh Mì + Cà Phê',
-        description: 'Tiệm bánh bên cạnh đề nghị ghép combo sáng tăng giá trị mỗi hóa đơn khách ghé.',
+        title: 'Workshop Trải Nghiệm Pour-Over & Cold Brew',
+        description: 'Buổi thử cà phê thủ công cuối tuần thu hút nhóm khách sẵn sàng chi trả cao.',
         facts: buildCoffeeFacts(state),
         choices: enrichChoices(state, [
-          { id: 'trend_combo', label: 'Nhập bánh bán cùng cà phê (−4.5M)', detail: '+14% khách tháng này · +2.000đ/đơn.', cost: 4_500_000, impactChips: ['+14% khách', '+2k/ly'] },
-          { id: 'trend_combo_defer', label: 'Ký gửi trả tiền bánh cuối tháng (0đ + 5M)', detail: 'Không tốn tiền ngay · chốt tháng trả 5M · +12% khách & +1k/ly.', obligation: 5_000_000, impactChips: ['+12% khách', '+1k/ly'] },
-          { id: 'skip', label: 'Chỉ tập trung bán nước uống', detail: 'Không phát sinh chi phí.', impactChips: ['Giữ nguyên đơn'] },
+          { id: 'trend_workshop', label: 'Tổ chức Workshop + tặng thử bánh (−3.8M)', detail: '+16% khách tháng này · +0,25★ đánh giá.', cost: 3_800_000, impactChips: ['+16% khách', '+0,25★'] },
+          { id: 'trend_workshop_sponsor', label: 'Hợp tác cùng hội đồng hương địa phương (0đ)', detail: '+6% khách tháng này · +0,1★.', impactChips: ['+6% khách', '+0,1★'] },
+          { id: 'skip', label: 'Không tổ chức để bán ổn định', detail: 'Giữ nguyên nhịp quán.', impactChips: ['Giữ nguyên nhịp'] },
         ]),
       }
     }
@@ -389,16 +924,16 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         id,
         tileId,
         kind: tile.kind,
-        title: 'Thuế & Phí Vận Hành Định Kỳ',
-        description: 'Đến hạn đóng thuế hộ kinh doanh & phí vệ sinh môi trường. Có thể đóng ngay, chia kỳ hoặc hoãn về Xuất Phát.',
+        title: 'Thuế Khoán Hộ Kinh Doanh & Phí Vận Hành',
+        description: 'Đến kỳ đóng thuế hộ kinh doanh F&B và phí vệ sinh môi trường. Có thể đóng ngay, chia kỳ hoặc gia hạn về Xuất Phát.',
         facts: buildCoffeeFacts(state, [
-          { label: 'Mức đóng ngay', value: '3.5M (+0,05★)', tone: 'positive' },
-          { label: 'Mức hoãn toàn bộ', value: '4.2M tại Xuất Phát', tone: 'negative' },
+          { label: 'Đóng đúng hạn', value: '3.2M (+0,05★)', tone: 'positive' },
+          { label: 'Gia hạn cuối tháng', value: '3.8M tại Xuất Phát', tone: 'negative' },
         ]),
         choices: enrichChoices(state, [
-          { id: 'pay_tax', label: 'Hoàn tất thuế ngay (−3.5M)', detail: 'Sạch nghĩa vụ tháng & thưởng +0,05★ uy tín.', cost: 3_500_000, impactChips: ['+0,05★', 'Không nợ thuế'] },
-          { id: 'tax_split', label: 'Đóng trước 1.5M · Hoãn 2.5M cuối tháng', detail: 'Tổng chi 4M, giữ lại 2M tiền mặt xoay vòng.', cost: 1_500_000, obligation: 2_500_000, impactChips: ['Giữ +2M mặt', 'Tổng 4M'] },
-          { id: 'tax_defer', label: 'Gia hạn nộp toàn bộ cuối tháng (0đ + 4.2M)', detail: 'Chịu phí chậm nộp +700k tại Xuất Phát & −0,05★.', obligation: 4_200_000, impactChips: ['0đ lúc này', '−0,05★'] },
+          { id: 'pay_tax', label: 'Hoàn tất thuế ngay (−3.2M)', detail: 'Sạch nghĩa vụ tháng & +0,05★ uy tín.', cost: 3_200_000, impactChips: ['+0,05★', 'Sạch thuế'] },
+          { id: 'tax_split', label: 'Đóng trước 1.4M · Hoãn 2.2M cuối tháng', detail: 'Tổng 3.6M, giữ lại 1.8M tiền mặt xoay vòng nhập sữa/hạt.', cost: 1_400_000, obligation: 2_200_000, impactChips: ['Giữ +1.8M mặt'] },
+          { id: 'tax_defer', label: 'Gia hạn nộp toàn bộ cuối tháng (0đ + 3.8M)', detail: 'Chịu phụ phí chậm nộp tại Xuất Phát & −0,05★.', obligation: 3_800_000, impactChips: ['0đ lúc này', '−0,05★'] },
         ]),
       }
     }
@@ -406,15 +941,16 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
     case 'bank': {
       const curObl = state.pendingObligations ?? 0
       const rawBankChoices: CoffeeEncounterChoice[] = [
-        { id: 'bank_save', label: 'Gửi Quỹ dự phòng +15M', detail: 'Sinh lãi 0,8%/tháng, rút lúc nào cũng được.', cost: 15_000_000, impactChips: ['Quỹ +15M', '+120k lãi/tháng'] },
-        { id: 'bank_loan', label: 'Vay vốn lưu động +20M', detail: 'Lãi suất 2%/tháng, giải ngân ngay.', gain: 20_000_000, impactChips: ['Nợ +20M', 'Lãi −400k/tháng'] },
+        { id: 'bank_save', label: 'Gửi Quỹ Tiết Kiệm +15M (0,45%/th)', detail: 'Sinh lãi sát ngân hàng thực tế (~5,4%/năm), rút tức thì.', cost: 15_000_000, impactChips: ['Quỹ +15M'] },
+        { id: 'bank_bond', label: 'Mua Chứng Chỉ Quỹ Trái Phiếu +15M (0,7%/th)', detail: 'Sinh lời ~8,4%/năm cho phần vốn nhàn rỗi trung hạn.', cost: 15_000_000, impactChips: ['CCQ +15M', '+0,7%/th'] },
+        { id: 'bank_loan', label: 'Vay Vốn Lưu Động SME +20M (1%/th)', detail: 'Lãi suất thực tế 12%/năm (200k/tháng) để xoay vòng hàng.', gain: 20_000_000, impactChips: ['Nợ +20M', 'Lãi 1%/th'] },
       ]
       if (state.debt > 0) {
         const repayAmt = Math.min(state.debt, 15_000_000)
         rawBankChoices.push({
           id: 'bank_repay',
           label: `Trả bớt ${shortM(repayAmt)} nợ vay`,
-          detail: 'Giảm gánh nặng lãi vay 2%/tháng.',
+          detail: 'Giảm gánh nặng lãi vay 1%/tháng.',
           cost: repayAmt,
           impactChips: [`Nợ −${shortM(repayAmt)}`],
         })
@@ -423,21 +959,21 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         rawBankChoices.push({
           id: 'bank_clear_obl',
           label: `Tất toán sớm nghĩa vụ (${shortM(curObl)})`,
-          detail: 'Xóa sạch khoản hoãn trả trước khi qua Xuất Phát.',
+          detail: 'Xóa sạch khoản hoãn trả trước ô Xuất Phát.',
           cost: curObl,
           impactChips: ['Xóa nghĩa vụ'],
         })
       }
-      rawBankChoices.push({ id: 'skip', label: 'Không giao dịch, đi tiếp', detail: 'Quay lại tung xúc xắc.', impactChips: ['Giữ nguyên'] })
+      rawBankChoices.push({ id: 'skip', label: 'Không giao dịch, đi tiếp', detail: 'Quay lại bàn cờ.', impactChips: ['Giữ nguyên'] })
       return {
         id,
         tileId,
         kind: tile.kind,
-        title: 'Ngân Hàng · Hỗ Trợ Quán F&B',
-        description: `Tiền mặt: ${vnd(state.cash)} · Quỹ dự phòng: ${vnd(state.savings)} · Nợ vay: ${vnd(state.debt)}.`,
+        title: 'Ngân Hàng & Kênh Dự Phòng SME',
+        description: `Tiền mặt: ${vnd(state.cash)} · Tiết kiệm: ${vnd(state.savings)} · Chứng chỉ quỹ: ${vnd(state.bondFund)} · Nợ: ${vnd(state.debt)}.`,
         facts: buildCoffeeFacts(state, [
-          { label: 'Quỹ dự phòng (0,8%)', value: shortM(state.savings), tone: 'positive' },
-          { label: 'Nợ vay (2%/tháng)', value: shortM(state.debt), tone: state.debt > 0 ? 'negative' : 'neutral' },
+          { label: 'Tiết kiệm + CCQ', value: shortM(state.savings + state.bondFund), tone: 'positive' },
+          { label: 'Dư nợ (1%/tháng)', value: shortM(state.debt), tone: state.debt > 0 ? 'negative' : 'neutral' },
         ]),
         choices: enrichChoices(state, rawBankChoices),
       }
@@ -445,91 +981,77 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
 
     case 'event':
     default: {
-      if (rollRand < 0.16) {
+      if (rollRand < 0.17) {
         return {
           id,
           tileId,
           kind: 'event',
-          title: 'Hỏng Máy Xay Giữa Giờ Cao Điểm',
-          description: 'Máy xay hạt kẹt trục đúng lúc khách xếp hàng. Xử lý nhanh kẻo mất đánh giá ★!',
+          title: 'Kẹt Trục Máy Xay Giữa Ca Sáng',
+          description: 'Máy xay hạt quá tải đúng giờ cao điểm văn phòng. Xử lý nhanh kẻo khách bỏ về!',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'fix_fast', label: 'Gọi thợ sửa lấy liền (−4.5M)', detail: 'Quán hoạt động lại ngay, giữ vững điểm ★.', cost: 4_500_000, impactChips: ['Giữ nguyên ★'] },
-            { id: 'fix_rent', label: 'Thuê máy thay tạm (−1M + 4M cuối tháng)', detail: 'Giữ ca bán, trả thêm 4M tại Xuất Phát · −0,05★.', cost: 1_000_000, obligation: 4_000_000, impactChips: ['−0,05★'] },
-            { id: 'delay_fix', label: 'Tự xử lý tạm (0đ)', detail: 'Khách đợi lâu: −0,25★ đánh giá quán.', impactChips: ['−0,25★'] },
+            { id: 'fix_fast', label: 'Gọi thợ bảo trì thay bạc đạn ngay (−3.5M)', detail: 'Quán chạy lại ngay, giữ vững điểm ★.', cost: 3_500_000, impactChips: ['Giữ ★'] },
+            { id: 'fix_rent', label: 'Mượn máy dự phòng (−1M + 3.2M cuối tháng)', detail: 'Giữ ca sáng, trả 3.2M tại Xuất Phát · −0,05★.', cost: 1_000_000, obligation: 3_200_000, impactChips: ['−0,05★'] },
+            { id: 'delay_fix', label: 'Xay bằng cối phụ chậm (0đ)', detail: 'Khách đợi lâu: −0,25★ đánh giá.', impactChips: ['−0,25★'] },
           ]),
         }
       }
-      if (rollRand < 0.32) {
+      if (rollRand < 0.34) {
         return {
           id,
           tileId,
           kind: 'event',
-          title: 'Khách Review Khen Quán Quá Ngon',
-          description: 'Một bài chia sẻ khen ly cà phê đậm vị và không gian sạch sẽ đang được nhiều người xem.',
+          title: 'Khách Khen Ly Cà Phê & Matcha Rất Đậm Vị',
+          description: 'Bài đánh giá 5 sao chia sẻ hình ảnh quán thu hút nhiều lượt xem khu vực.',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'thank_voucher', label: 'Tặng kèm bánh nhỏ tri ân (−2M)', detail: '+0,3★ đánh giá & +12% khách tháng này.', cost: 2_000_000, impactChips: ['+0,3★', '+12% khách'] },
-            { id: 'thank_free', label: 'Gửi lời cảm ơn chân thành (0đ)', detail: '+0,15★ đánh giá quán.', impactChips: ['+0,15★'] },
+            { id: 'thank_voucher', label: 'Tặng voucher giảm 15% kèm bánh nhỏ (−2M)', detail: '+0,3★ uy tín & +12% khách tháng này.', cost: 2_000_000, impactChips: ['+0,3★', '+12% khách'] },
+            { id: 'thank_free', label: 'Phản hồi tri ân chân thành (0đ)', detail: '+0,15★ đánh giá quán.', impactChips: ['+0,15★'] },
           ]),
         }
       }
-      if (rollRand < 0.48) {
+      if (rollRand < 0.51) {
         return {
           id,
           tileId,
           kind: 'event',
-          title: 'Đối Thủ Mới Khai Trương Gần Đó',
-          description: 'Một quán mới mở cách 200m giảm giá 30% tuần đầu để kéo khách.',
+          title: 'Chuỗi Mới Mở Giảm Giá Cách 150m',
+          description: 'Đối thủ tung khuyến mãi mua 1 tặng 1 tuần khai trương kéo khách vãng lai.',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'defend_combo', label: 'Tung ưu đãi giữ khách quen (−3.5M)', detail: 'Giữ nguyên lượng khách & +0,1★.', cost: 3_500_000, impactChips: ['+0,1★', 'Giữ lượng khách'] },
-            { id: 'defend_defer', label: 'Phát thẻ tích điểm trả thưởng cuối tháng (0đ + 4M)', detail: 'Trả 4M khuyến mãi tại Xuất Phát · +8% khách tháng.', obligation: 4_000_000, impactChips: ['+8% khách'] },
-            { id: 'hold_firm', label: 'Giữ nguyên giá, tập trung chất lượng (0đ)', detail: 'Mất nhẹ −8% khách tháng này.', impactChips: ['−8% khách'] },
+            { id: 'defend_combo', label: 'Chạy thẻ thành viên giữ khách quen (−3M)', detail: 'Giữ nguyên lượng khách & +0,1★.', cost: 3_000_000, impactChips: ['+0,1★', 'Giữ khách'] },
+            { id: 'defend_defer', label: 'Tích điểm đổi ly cuối tháng (0đ + 3.5M)', detail: 'Chi phí thưởng 3.5M tại Xuất Phát · +8% khách.', obligation: 3_500_000, impactChips: ['+8% khách'] },
+            { id: 'hold_firm', label: 'Giữ giá, tập trung chất lượng pha (0đ)', detail: 'Mất nhẹ −8% khách vãng lai.', impactChips: ['−8% khách'] },
           ]),
         }
       }
-      if (rollRand < 0.64) {
+      if (rollRand < 0.68) {
         return {
           id,
           tileId,
           kind: 'event',
-          title: 'Mất Điện Cục Bộ Khu Phố',
-          description: 'Khu vực quán bị cắt điện bảo trì 5 tiếng vào buổi chiều nắng nóng.',
+          title: 'Mất Điện Bảo Trì Tuyến Phố 5 Tiếng',
+          description: 'Khu vực cắt điện buổi chiều: máy pha espresso tạm ngưng nhưng Phin truyền thống & Cold Brew vẫn bán tốt!',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'ev_generator', label: 'Thuê máy phát điện dự phòng (−3.5M)', detail: 'Giữ trọn 100% khách & +0,1★ chuyên nghiệp.', cost: 3_500_000, impactChips: ['+0,1★', 'Giữ trọn khách'] },
-            { id: 'ev_coldbrew', label: 'Đẩy bán Cold Brew đóng chai (0đ)', detail: 'Giữ được phần lớn khách, chỉ giảm nhẹ −5% khách tháng.', impactChips: ['−5% khách'] },
-            { id: 'ev_close_early', label: 'Tạm đóng cửa nửa ngày (0đ)', detail: 'Khách quen hụt hẫng: −0,2★ & −12% khách tháng.', impactChips: ['−0,2★', '−12% khách'] },
+            { id: 'ev_generator', label: 'Thuê máy phát điện mini giữ máy pha (−3M)', detail: 'Phục vụ đủ mọi nhóm món & +0,1★.', cost: 3_000_000, impactChips: ['+0,1★', 'Giữ đủ món'] },
+            { id: 'ev_coldbrew', label: 'Chuyển hướng bán Phin & Cold Brew ủ sẵn (0đ)', detail: 'Vẫn giữ 95% khách, chỉ giảm nhẹ −5% khách tháng.', impactChips: ['−5% khách'] },
+            { id: 'ev_close_early', label: 'Đóng cửa nửa ngày (0đ)', detail: 'Khách quen hụt hẫng: −0,2★ & −12% khách.', impactChips: ['−0,2★', '−12% khách'] },
           ]),
         }
       }
-      if (rollRand < 0.80) {
+      if (rollRand < 0.85) {
         return {
           id,
           tileId,
           kind: 'event',
-          title: 'Giá Hạt Cà Phê Tăng Đột Biến',
-          description: 'Nguồn cung cà phê tăng giá 15%. Bạn có thể chốt sớm lô dự trữ trước khi giá tăng thêm.',
+          title: 'Giá Hạt Robusta & Arabica Tăng Vọt',
+          description: 'Thị trường nông sản tăng 15%. Có thể gom sớm lô Bột Phin & Hạt Espresso trước kỳ tăng giá.',
           facts: buildCoffeeFacts(state),
           choices: enrichChoices(state, [
-            { id: 'ev_lock_beans', label: 'Chốt giá sỉ giữ hàng (−4M · +300 ly)', detail: 'Nhập ngay +300 ly kho với giá ổn định.', cost: 4_000_000, impactChips: ['+300 ly kho'] },
-            { id: 'ev_defer_beans', label: 'Ký nhận +250 ly · Trả cuối tháng (0đ + 4.5M)', detail: 'Giữ tiền mặt ngay lúc này, thanh toán 4.5M tại Xuất Phát.', obligation: 4_500_000, impactChips: ['+250 ly kho'] },
-            { id: 'ev_trim_menu', label: 'Tạm cắt món tốn nhiều hạt (0đ)', detail: 'Bảo toàn kho hiện có nhưng −6% khách tháng.', impactChips: ['−6% khách'] },
-          ]),
-        }
-      }
-      if (rollRand < 0.90) {
-        return {
-          id,
-          tileId,
-          kind: 'event',
-          title: 'Kiểm Tra Vệ Sinh An Toàn Thực Phẩm',
-          description: 'Đoàn kiểm tra liên ngành ghé rà soát hồ sơ bảo quản và vệ sinh khu pha chế.',
-          facts: buildCoffeeFacts(state),
-          choices: enrichChoices(state, [
-            { id: 'ev_audit_prep', label: 'Tổng vệ sinh & hoàn thiện hồ sơ chuẩn (−3M)', detail: 'Đạt chuẩn xuất sắc: +0,2★ đánh giá quán.', cost: 3_000_000, impactChips: ['+0,2★'] },
-            { id: 'ev_audit_fine', label: 'Thiếu giấy tờ, chấp nhận biên bản cuối tháng (0đ + 3.8M)', detail: 'Không tốn tiền ngay nhưng phạt 3.8M tại Xuất Phát & −0,15★.', obligation: 3_800_000, impactChips: ['−0,15★'] },
+            { id: 'ev_lock_beans', label: 'Gom trước 10kg Phin + 5kg Espresso + 4 lốc ly (−4.2M)', detail: 'Chốt giá cũ cho lô nguyên liệu cà phê tháng tới.', cost: 4_200_000, impactChips: ['+10kg Phin', '+5kg Hạt', '+4 lốc ly'] },
+            { id: 'ev_defer_beans', label: 'Ký nhận 8kg Phin + 4kg Hạt · Trả cuối tháng (0đ + 4.4M)', detail: 'Giữ tiền mặt ngay, thanh toán 4.4M tại Xuất Phát.', obligation: 4_400_000, impactChips: ['+8kg Phin', '+4kg Hạt'] },
+            { id: 'ev_trim_menu', label: 'Không gom thêm, ưu tiên bán nhóm có sẵn (0đ)', detail: 'Bảo toàn vốn lưu động, khách giảm nhẹ −5%.', impactChips: ['−5% khách'] },
           ]),
         }
       }
@@ -537,13 +1059,12 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
         id,
         tileId,
         kind: 'event',
-        title: 'App Giao Đồ Ăn Đòi Tăng Chiết Khấu',
-        description: 'Nền tảng giao hàng đề xuất gói hiển thị ưu tiên nhưng tăng phí dịch vụ.',
+        title: 'Kiểm Tra An Toàn Vệ Sinh & Bảo Quản Sữa',
+        description: 'Đoàn kiểm tra xem xét tủ mát bảo quản sữa tươi, tem nhãn nguyên liệu và vệ sinh quầy.',
         facts: buildCoffeeFacts(state),
         choices: enrichChoices(state, [
-          { id: 'ev_app_promo', label: 'Bật gói hiển thị đẩy đơn Online (−3M)', detail: '+14% lượng khách đặt tháng này.', cost: 3_000_000, impactChips: ['+14% khách'] },
-          { id: 'ev_app_own_ship', label: 'Chuyển khách đặt trực tiếp qua Zalo (0đ)', detail: '+1.000đ giá thực thu/ly nhưng −4% lượng khách tháng.', impactChips: ['+1k/ly', '−4% khách'] },
-          { id: 'ev_app_drop', label: 'Giữ nguyên không chạy gói đẩy đơn (0đ)', detail: 'Hiển thị giảm: −10% khách tháng này.', impactChips: ['−10% khách'] },
+          { id: 'ev_audit_prep', label: 'Chuẩn hóa hồ sơ VSATTP & thay gioăng tủ (−2.8M)', detail: 'Đạt chuẩn xanh: +0,2★ đánh giá quán.', cost: 2_800_000, impactChips: ['+0,2★'] },
+          { id: 'ev_audit_fine', label: 'Chấp nhận nhắc nhở & khắc phục cuối tháng (0đ + 3.4M)', detail: 'Trừ 3.4M tại Xuất Phát & −0,15★.', obligation: 3_400_000, impactChips: ['−0,15★'] },
         ]),
       }
     }
@@ -551,22 +1072,23 @@ function buildTileEncounter(state: CoffeeRunState, tileId: number, rollRand: num
 }
 
 function settleCompletedMonth(state: CoffeeRunState, nextPos: number, dice: number, nextRng: number): CoffeeRunState {
-  const pnl = computeProjectedMonthPnl(state)
+  const sim = simulateMonthOperations(state)
   const obligationsPaid = state.pendingObligations ?? 0
-  const netProfit = pnl.projectedProfit
-  let nextCash = state.cash + netProfit - obligationsPaid
+  const netProfit = sim.projectedProfit
+
+  let nextCash = state.cash + sim.operatingCashDelta - obligationsPaid
   let nextSavings = state.savings
+  let nextBondFund = state.bondFund
   let nextDebt = state.debt
-  let nextRating = clamp(
-    pnl.missedCups > 0 ? Number((state.rating - 0.25).toFixed(2)) : Number((state.rating + 0.05).toFixed(2)),
-    1.0,
-    5.0,
-  )
-  const nextStock = Math.max(0, state.stockCups - pnl.cupsSold)
 
   if (nextCash < 0 && nextSavings > 0) {
     const draw = Math.min(nextSavings, -nextCash)
     nextSavings -= draw
+    nextCash += draw
+  }
+  if (nextCash < 0 && nextBondFund > 0) {
+    const draw = Math.min(nextBondFund, -nextCash)
+    nextBondFund -= draw
     nextCash += draw
   }
   if (nextCash < 0) {
@@ -575,36 +1097,13 @@ function settleCompletedMonth(state: CoffeeRunState, nextPos: number, dice: numb
     nextDebt += shortfall
   }
 
-  const netCashAfter = nextCash + nextSavings - nextDebt
-  const isBankrupt = netCashAfter < -50_000_000
-  if (isBankrupt) nextRating = Math.max(1.0, nextRating)
+  const nextRating = clamp(
+    sim.missedCups > 0 ? Number((state.rating - 0.25).toFixed(2)) : Number((state.rating + 0.05).toFixed(2)),
+    1.0,
+    5.0,
+  )
 
-  const advisorNote = pnl.missedCups > 0
-    ? `Thiếu kho làm lỡ mất ${pnl.missedCups.toLocaleString('vi-VN')} ly khách mua và giảm 0,25★. Nhớ nhập kho trước khi hết tháng!`
-    : netProfit >= 0
-      ? `Vượt Điểm Hòa Vốn Tháng ${state.month}! Lãi ròng +${netProfit.toLocaleString('vi-VN')} VND giúp tiền mặt dày thêm.`
-      : `Tháng ${state.month} tạm lỗ ${Math.abs(netProfit).toLocaleString('vi-VN')} VND. Tăng giá trị ly hoặc kéo thêm khách ở tháng tới.`
-
-  const report: MonthlyPnlReport = {
-    month: state.month,
-    seasonLabel: pnl.seasonLabel,
-    demandCups: pnl.demandCups,
-    cupsSold: pnl.cupsSold,
-    missedCups: pnl.missedCups,
-    revenue: pnl.revenue,
-    fixedCost: pnl.fixedCost,
-    variableCost: pnl.variableCost,
-    loanInterest: pnl.loanInterest,
-    savingsInterest: pnl.savingsInterest,
-    obligationsPaid,
-    netProfit,
-    cashAfter: nextCash,
-    ratingAfter: nextRating,
-    stockAfter: nextStock,
-    advisorNote,
-  }
-
-  const nextState: CoffeeRunState = {
+  const preWorthState: CoffeeRunState = {
     ...state,
     rng: nextRng,
     position: nextPos,
@@ -612,19 +1111,72 @@ function settleCompletedMonth(state: CoffeeRunState, nextPos: number, dice: numb
     turnsInMonth: state.turnsInMonth + 1,
     cash: nextCash,
     savings: nextSavings,
+    bondFund: nextBondFund,
     debt: nextDebt,
     pendingObligations: 0,
     rating: nextRating,
-    stockCups: nextStock,
+    inventory: sim.nextInventory,
     marketingBoostPct: 0,
     pendingEncounter: null,
-    lastMonthReport: report,
-    reports: [...state.reports, report],
+  }
+  // Bổ sung report trước khi tính khấu hao tháng vừa đóng
+  const provisionalReport: MonthlyPnlReport = {
+    month: state.month,
+    seasonLabel: sim.seasonLabel,
+    demandCups: sim.demandCups,
+    cupsSold: sim.cupsSold,
+    missedCups: sim.missedCups,
+    drinkBreakdown: sim.drinkBreakdown,
+    sideRevenue: sim.sideRevenue,
+    sideCogs: sim.sideCogs,
+    revenue: sim.revenue,
+    fixedCost: sim.fixedCost,
+    variableCost: sim.variableCost,
+    appCommission: sim.appCommission,
+    milkSpoiledLiters: sim.milkSpoiledLiters,
+    milkSpoilageLoss: sim.milkSpoilageLoss,
+    loanInterest: sim.loanInterest,
+    savingsInterest: sim.savingsInterest,
+    investmentIncome: sim.investmentIncome,
+    obligationsPaid,
+    netProfit,
+    cashAfter: nextCash,
+    netWorthAfter: 0,
+    ratingAfter: nextRating,
+    stockAfter: computeEstimatedCups(preWorthState),
+    advisorNote: '',
+  }
+
+  const withReportState: CoffeeRunState = syncDerivedMetrics({
+    ...preWorthState,
+    reports: [...state.reports, provisionalReport],
+  })
+  const netWorthAfter = computeCoffeeNetWorth(withReportState)
+  const isBankrupt = netWorthAfter < -30_000_000 || (nextDebt > 120_000_000 && nextCash === 0)
+
+  const advisorNote = sim.missedCups > 0
+    ? `Hụt ${sim.bottleneckIngredient ? INGREDIENT_CATALOG[sim.bottleneckIngredient].name : 'nguyên liệu'} làm lỡ ${sim.missedCups.toLocaleString('vi-VN')} ly (−0,25★). Nhớ bấm Nhập Đủ trước khi chốt tháng!`
+    : sim.milkSpoiledLiters >= 6
+      ? `Tháng ${state.month} thu lãi nhưng hao ${sim.milkSpoiledLiters.toFixed(1)}L sữa tươi dư cuối tháng (−${shortM(sim.milkSpoilageLoss)}). Hãy canh lượng nhập sữa tươi gọn hơn.`
+      : netProfit >= 0
+        ? `Vượt Điểm Hòa Vốn Tháng ${state.month}! Lãi ròng +${netProfit.toLocaleString('vi-VN')} VND · Tài sản ròng ${shortM(netWorthAfter)}.`
+        : `Tháng ${state.month} tạm lỗ ${Math.abs(netProfit).toLocaleString('vi-VN')} VND. Cân đối lại định phí, giá bán hoặc đầu tư thêm kênh doanh thu.`
+
+  const finalReport: MonthlyPnlReport = {
+    ...provisionalReport,
+    netWorthAfter,
+    advisorNote,
+  }
+
+  const nextState: CoffeeRunState = {
+    ...withReportState,
+    lastMonthReport: finalReport,
+    reports: [...state.reports, finalReport],
     phase: 'month_report',
     outcome: isBankrupt ? 'bankrupt' : state.outcome,
     feed: addFeed(
       state,
-      `Qua ô Xuất Phát · Chốt Tháng ${state.month}: ${netProfit >= 0 ? 'Lãi' : 'Lỗ'} ${shortM(Math.abs(netProfit))}${obligationsPaid > 0 ? ` · Trả nghĩa vụ −${shortM(obligationsPaid)}` : ''}.`,
+      `Qua Xuất Phát · Chốt T${state.month}: ${netProfit >= 0 ? 'Lãi' : 'Lỗ'} ${shortM(Math.abs(netProfit))} · TS Ròng ${shortM(netWorthAfter)}${obligationsPaid > 0 ? ` · Trả hoãn −${shortM(obligationsPaid)}` : ''}.`,
     ),
   }
 
@@ -632,10 +1184,8 @@ function settleCompletedMonth(state: CoffeeRunState, nextPos: number, dice: numb
     tileName: 'Xuất Phát',
     kind: 'month_close',
     title: `Chốt Sổ Tháng ${state.month}`,
-    decision: `Bán ${pnl.cupsSold}/${pnl.demandCups} ly · Lãi ${netProfit >= 0 ? '+' : ''}${shortM(netProfit)}`,
-    note: obligationsPaid > 0
-      ? `Đã trừ ${vnd(obligationsPaid)} nghĩa vụ hoãn trả · Kho còn ${nextStock} ly.`
-      : `Kho còn ${nextStock} ly · Đánh giá ${nextRating.toFixed(1)}★.`,
+    decision: `Bán ${sim.cupsSold}/${sim.demandCups} ly · Lãi ${netProfit >= 0 ? '+' : ''}${shortM(netProfit)}`,
+    note: `Tồn ước tính ~${finalReport.stockAfter} ly · Sữa hỏng ${sim.milkSpoiledLiters.toFixed(1)}L · TS Ròng ${shortM(netWorthAfter)}.`,
   })
 }
 
@@ -656,7 +1206,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         nextCash = 0
       }
 
-      const after: CoffeeRunState = {
+      const rawNext: CoffeeRunState = {
         ...state,
         phase: 'rolling',
         cash: nextCash,
@@ -664,19 +1214,18 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         modelId: model.id,
         modelName: model.name,
         baseDemandCups: model.baseDemandCups,
-        avgTicket: model.avgTicket,
         fixedCost: model.fixedCost,
-        cogsPerCup: model.cogsPerCup,
         maxCapacityCups: model.maxCapacityCups,
-        stockCups: model.startingStockCups,
-        feed: addFeed(state, `Khai trương "${model.name}" (${model.setupCost.toLocaleString('vi-VN')} VND · Tồn kho đầu ${model.startingStockCups.toLocaleString('vi-VN')} ly).`),
+        inventory: { ...model.startingInventory },
+        feed: addFeed(state, `Khai trương "${model.name}" (${shortM(model.setupCost)} · kèm nguyên liệu đầu kỳ cho 15–18 ngày đầu).`),
       }
+      const after = syncDerivedMetrics(rawNext)
       return appendLedger(state, after, {
         tileName: 'Khai Trương',
         kind: 'setup',
         title: `Mở ${model.name}`,
-        decision: `Vốn mở quán −${shortM(model.setupCost)}`,
-        note: `Kho đầu ${model.startingStockCups} ly · Định phí ${shortM(model.fixedCost)}/tháng.`,
+        decision: `Vốn setup −${shortM(model.setupCost)}`,
+        note: `Kho đầu ~${after.stockCups} ly (${model.startingInventory.phinPowderKg}kg Phin, ${model.startingInventory.cupsAndLidsPacks} lốc Ly) · Định phí ${shortM(model.fixedCost)}/th.`,
       })
     }
 
@@ -703,8 +1252,230 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         turnsInMonth: state.turnsInMonth + 1,
         phase: 'encounter',
         pendingEncounter: encounter,
-        feed: addFeed(state, `Tung được ${dice} → Ghé ô "${tile.shortName}" (Tháng ${state.month}/${state.totalMonths}).`),
+        feed: addFeed(state, `Tung ${dice} → Ghé ô "${tile.shortName}" (Tháng ${state.month}/${state.totalMonths}).`),
       }
+    }
+
+    case 'buy_ingredient': {
+      const qty = Math.max(0, Math.round(action.quantity))
+      if (state.phase !== 'rolling' || qty <= 0) return state
+      const spec = INGREDIENT_CATALOG[action.key]
+      if (!spec) return state
+      const unitPrice = getIngredientUnitPrice(state, action.key)
+      const cost = qty * unitPrice
+      if (state.cash < cost) return state
+
+      const nextInv: CoffeeInventory = {
+        ...state.inventory,
+        [action.key]: roundQty((state.inventory[action.key] ?? 0) + qty),
+      }
+      const after = syncDerivedMetrics({
+        ...state,
+        cash: state.cash - cost,
+        inventory: nextInv,
+        feed: addFeed(state, `Nhập +${qty} ${spec.unit} ${spec.name} (−${vnd(cost)}).`),
+      })
+      return appendLedger(state, after, {
+        tileName: 'Kho Nguyên Liệu',
+        kind: 'shop',
+        title: `Nhập ${spec.name}`,
+        decision: `+${qty} ${spec.unit}`,
+        note: `Tồn hiện tại: ${after.inventory[action.key]} ${spec.unit} · Pha tối đa ~${after.stockCups} ly.`,
+      })
+    }
+
+    case 'restock_smart': {
+      if (state.phase !== 'rolling') return state
+      const quote = computeSmartRestockQuote(state)
+      if (quote.totalUnits <= 0 || quote.totalCost <= 0 || state.cash < quote.totalCost) return state
+
+      const nextInv: CoffeeInventory = { ...state.inventory }
+      const boughtLabels: string[] = []
+      for (const key of INGREDIENT_KEYS) {
+        const add = quote.needed[key]
+        if (add > 0) {
+          nextInv[key] = roundQty((nextInv[key] ?? 0) + add)
+          boughtLabels.push(`+${add}${INGREDIENT_CATALOG[key].unit} ${INGREDIENT_CATALOG[key].name.split(' ').slice(-2).join(' ')}`)
+        }
+      }
+      const after = syncDerivedMetrics({
+        ...state,
+        cash: state.cash - quote.totalCost,
+        inventory: nextInv,
+        feed: addFeed(state, `Nhập đủ nguyên liệu T${state.month} (−${vnd(quote.totalCost)}).`),
+      })
+      return appendLedger(state, after, {
+        tileName: 'Kho Nguyên Liệu',
+        kind: 'shop',
+        title: `Nhập Đủ Tháng ${state.month}`,
+        decision: `${quote.totalUnits} đơn vị bổ sung`,
+        note: `${boughtLabels.slice(0, 4).join(', ')} · Pha tối đa ~${after.stockCups} ly.`,
+      })
+    }
+
+    case 'set_price_tier': {
+      if (state.phase !== 'rolling') return state
+      if (action.group === 'espresso' && !hasEspressoMachine(state)) return state
+      if (state.menu.pricing[action.group] === action.tier) return state
+
+      const after = syncDerivedMetrics({
+        ...state,
+        menu: {
+          ...state.menu,
+          pricing: {
+            ...state.menu.pricing,
+            [action.group]: action.tier,
+          },
+        },
+        feed: addFeed(
+          state,
+          `Đổi giá ${DRINK_GROUPS[action.group].name} → ${(DRINK_GROUPS[action.group].prices[action.tier] / 1000).toFixed(0)}k/ly.`,
+        ),
+      })
+      return after
+    }
+
+    case 'toggle_trend_menu': {
+      if (state.phase !== 'rolling') return state
+      const nextEnabled = !state.menu.trendEnabled
+      return syncDerivedMetrics({
+        ...state,
+        menu: { ...state.menu, trendEnabled: nextEnabled },
+        feed: addFeed(state, nextEnabled ? 'Đã BẬT nhóm món Matcha & Trend.' : 'Đã TẠM TẮT nhóm món Matcha & Trend.'),
+      })
+    }
+
+    case 'buy_investment': {
+      if (state.phase !== 'rolling') return state
+      const spec = COFFEE_INVESTMENTS.find(item => item.id === action.id)
+      if (!spec || state.investments[action.id]) return state
+
+      // Nâng cấp từ Espresso 1G lên 2G chỉ trả phần chênh 18M và giữ phần cố định tăng ròng
+      const upgradeDiscount = action.id === 'espresso2Group' && state.investments.espresso1Group ? 18_000_000 : 0
+      const effectiveCost = spec.cost - upgradeDiscount
+      if (state.cash < effectiveCost) return state
+
+      const fixedDelta = action.id === 'espresso2Group' && state.investments.espresso1Group
+        ? (spec.monthlyFixedDelta ?? 0) - 1_000_000
+        : (spec.monthlyFixedDelta ?? 0)
+      const capDelta = action.id === 'espresso2Group' && state.investments.espresso1Group
+        ? (spec.capacityBoost ?? 0) - 400
+        : (spec.capacityBoost ?? 0)
+
+      const nextInvestments = { ...state.investments, [action.id]: true }
+      const nextEquipLedger = spec.depreciable
+        ? [
+            ...state.equipmentLedger,
+            { id: action.id, cost: effectiveCost, acquiredReportsCount: state.reports.length },
+          ]
+        : state.equipmentLedger
+
+      const ratingBoost = action.id === 'espresso2Group' ? 0.3 : action.id === 'espresso1Group' || action.id === 'proGrinder' ? 0.15 : action.id === 'industrialFridge' ? 0.05 : 0
+      const nextRating = clamp(Number((state.rating + ratingBoost).toFixed(2)), 1, 5)
+      const nextDeliveryActive = action.id === 'deliveryApp' ? true : state.deliveryAppActive
+
+      const after = syncDerivedMetrics({
+        ...state,
+        cash: state.cash - effectiveCost,
+        fixedCost: state.fixedCost + fixedDelta,
+        maxCapacityCups: state.maxCapacityCups + capDelta,
+        rating: nextRating,
+        investments: nextInvestments,
+        deliveryAppActive: nextDeliveryActive,
+        equipmentLedger: nextEquipLedger,
+        upgradeLevel: state.upgradeLevel + 1,
+        feed: addFeed(state, `Đầu tư "${spec.name}" (−${vnd(effectiveCost)}).`),
+      })
+
+      return appendLedger(state, after, {
+        tileName: 'Đầu Tư Quán',
+        kind: 'investment',
+        title: spec.name,
+        decision: `Chi −${shortM(effectiveCost)}`,
+        note: `${spec.summary} · TS Ròng ${shortM(computeCoffeeNetWorth(after))}.`,
+      })
+    }
+
+    case 'toggle_delivery_app': {
+      if (state.phase !== 'rolling' || !state.investments.deliveryApp) return state
+      const nextActive = !state.deliveryAppActive
+      return syncDerivedMetrics({
+        ...state,
+        deliveryAppActive: nextActive,
+        feed: addFeed(state, nextActive ? 'Đã BẬT nhận đơn GrabFood/ShopeeFood (+24% đơn, phí 22%).' : 'Đã TẠM TẮT App giao đồ ăn.'),
+      })
+    }
+
+    case 'deposit_bond_fund': {
+      const amount = Math.min(state.cash, Math.max(0, Math.round(action.amount)))
+      if (state.phase !== 'rolling' || amount <= 0) return state
+      const after = {
+        ...state,
+        cash: state.cash - amount,
+        bondFund: state.bondFund + amount,
+        feed: addFeed(state, `Mua Chứng chỉ quỹ trái phiếu +${vnd(amount)} (0,7%/tháng).`),
+      }
+      return appendLedger(state, after, {
+        tileName: 'Tài Chính Quán',
+        kind: 'bank',
+        title: 'Mua Chứng Chỉ Quỹ',
+        decision: `+${shortM(amount)} (0,7%/th)`,
+        note: `Số dư CCQ: ${vnd(after.bondFund)}.`,
+      })
+    }
+
+    case 'withdraw_bond_fund': {
+      const amount = Math.min(state.bondFund, Math.max(0, Math.round(action.amount)))
+      if (state.phase !== 'rolling' || amount <= 0) return state
+      const after = {
+        ...state,
+        bondFund: state.bondFund - amount,
+        cash: state.cash + amount,
+        feed: addFeed(state, `Bán Chứng chỉ quỹ +${vnd(amount)} về tiền mặt.`),
+      }
+      return appendLedger(state, after, {
+        tileName: 'Tài Chính Quán',
+        kind: 'bank',
+        title: 'Rút Chứng Chỉ Quỹ',
+        decision: `+${shortM(amount)} tiền mặt`,
+        note: `Số dư CCQ còn lại: ${vnd(after.bondFund)}.`,
+      })
+    }
+
+    case 'invest_roastery_equity': {
+      const stake = COFFEE_RATES.roasteryEquityStake
+      if (state.phase !== 'rolling' || state.roasteryEquity > 0 || state.cash < stake) return state
+      const after = syncDerivedMetrics({
+        ...state,
+        cash: state.cash - stake,
+        roasteryEquity: stake,
+        feed: addFeed(state, `Góp vốn 20M vào Xưởng Rang Đối Tác (cổ tức 1,2–1,8%/th + giảm 5% giá hạt).`),
+      })
+      return appendLedger(state, after, {
+        tileName: 'Tài Chính Quán',
+        kind: 'investment',
+        title: 'Góp Vốn Xưởng Rang',
+        decision: `Góp ${shortM(stake)}`,
+        note: 'Nhận cổ tức hàng tháng (240k–360k) + giảm thêm 5% giá Bột/Hạt.',
+      })
+    }
+
+    case 'exit_roastery_equity': {
+      if (state.phase !== 'rolling' || state.roasteryEquity <= 0) return state
+      const back = state.roasteryEquity
+      const after = syncDerivedMetrics({
+        ...state,
+        roasteryEquity: 0,
+        cash: state.cash + back,
+        feed: addFeed(state, `Thoái vốn Xưởng Rang nhận lại +${vnd(back)}.`),
+      })
+      return appendLedger(state, after, {
+        tileName: 'Tài Chính Quán',
+        kind: 'investment',
+        title: 'Rút Vốn Xưởng Rang',
+        decision: `Thu hồi +${shortM(back)}`,
+        note: 'Đã nhận lại 20M tiền gốc góp vốn về tiền mặt.',
+      })
     }
 
     case 'resolve_encounter': {
@@ -719,6 +1490,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         ...state,
         pendingObligations: curObl,
         ledger: state.ledger ?? [],
+        inventory: { ...state.inventory },
         pendingEncounter: null,
         phase: 'rolling',
       }
@@ -727,21 +1499,37 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
       switch (choice.id) {
         case 'sup_promo_bulk':
         case 'sup_promo_mid':
-        case 'pack_small':
-        case 'pack_bulk': {
-          const cupsMap: Record<string, number> = {
-            sup_promo_bulk: 1_200,
-            sup_promo_mid: 650,
-            pack_bulk: 1_100,
-            pack_small: 600,
-          }
-          const cups = cupsMap[choice.id] ?? 600
-          const cost = choice.cost ?? 4_000_000
+        case 'pack_bulk':
+        case 'pack_small': {
+          const cost = choice.cost ?? 2_800_000
           if (next.cash < cost) return state
           next.cash -= cost
-          next.stockCups += cups
-          note = `Nhập +${cups.toLocaleString('vi-VN')} ly (Kho: ${next.stockCups.toLocaleString('vi-VN')} ly).`
-          next.feed = addFeed(next, `Nhập thêm ${cups.toLocaleString('vi-VN')} ly (−${cost.toLocaleString('vi-VN')} VND).`)
+          if (choice.id === 'sup_promo_bulk') {
+            next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg + 15)
+            next.inventory.condensedMilkCans = roundQty(next.inventory.condensedMilkCans + 36)
+            next.inventory.matchaSyrupPacks = roundQty(next.inventory.matchaSyrupPacks + 4)
+            next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks + 6)
+            note = 'Nhập +15kg Bột Phin, +36 hộp Sữa đặc, +4 gói Matcha, +6 lốc Ly-Nắp.'
+          } else if (choice.id === 'sup_promo_mid') {
+            next.inventory.espressoBeansKg = roundQty(next.inventory.espressoBeansKg + 6)
+            next.inventory.freshMilkLiters = roundQty(next.inventory.freshMilkLiters + 36)
+            next.inventory.matchaSyrupPacks = roundQty(next.inventory.matchaSyrupPacks + 3)
+            next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks + 4)
+            note = 'Nhập +6kg Hạt Espresso, +36L Sữa tươi, +3 gói Matcha, +4 lốc Ly.'
+          } else if (choice.id === 'pack_bulk') {
+            next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg + 12)
+            next.inventory.espressoBeansKg = roundQty(next.inventory.espressoBeansKg + 5)
+            next.inventory.freshMilkLiters = roundQty(next.inventory.freshMilkLiters + 24)
+            next.inventory.condensedMilkCans = roundQty(next.inventory.condensedMilkCans + 24)
+            next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks + 8)
+            note = 'Nhập gói toàn quán: +12kg Phin, +5kg Hạt, +24L Sữa tươi, +24 hộp Sữa đặc, +8 lốc Ly.'
+          } else {
+            next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg + 10)
+            next.inventory.condensedMilkCans = roundQty(next.inventory.condensedMilkCans + 24)
+            next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks + 5)
+            note = 'Nhập +10kg Phin, +24 hộp Sữa đặc, +5 lốc Ly-Nắp.'
+          }
+          next.feed = addFeed(next, `${choice.label}: ${note}`)
           break
         }
         case 'upgrade_pro':
@@ -749,17 +1537,22 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         case 'upgrade_lease': {
           const isPro = choice.id === 'upgrade_pro'
           const isLease = choice.id === 'upgrade_lease'
-          const cost = choice.cost ?? (isPro ? 10_000_000 : isLease ? 3_000_000 : 3_500_000)
+          const cost = choice.cost ?? (isPro ? 9_000_000 : isLease ? 3_000_000 : 3_500_000)
           const obl = choice.obligation ?? 0
           if (next.cash < cost) return state
           next.cash -= cost
           next.pendingObligations += obl
-          next.avgTicket += isPro ? 3_000 : isLease ? 2_000 : 1_000
-          next.maxCapacityCups += isPro ? 250 : isLease ? 180 : 100
+          next.maxCapacityCups += isPro ? 280 : isLease ? 200 : 120
           next.rating = clamp(Number((next.rating + (isPro ? 0.2 : isLease ? 0.15 : 0.1)).toFixed(2)), 1, 5)
+          if (!isLease) {
+            next.equipmentLedger = [
+              ...next.equipmentLedger,
+              { id: 'proGrinder', cost, acquiredReportsCount: next.reports.length },
+            ]
+          }
           next.upgradeLevel += 1
-          note = `Giá ly ${(next.avgTicket / 1000).toFixed(0)}k · Công suất ${next.maxCapacityCups} ly · ${next.rating.toFixed(1)}★.`
-          next.feed = addFeed(next, `Nâng cấp quán: giá ly lên ${(next.avgTicket / 1000).toFixed(0)}k, đánh giá ${next.rating.toFixed(1)}★.`)
+          note = `Công suất ${next.maxCapacityCups} ly · ${next.rating.toFixed(1)}★.`
+          next.feed = addFeed(next, `Nâng cấp quầy pha chế: công suất lên ${next.maxCapacityCups} ly, ${next.rating.toFixed(1)}★.`)
           break
         }
         case 'mkt_big':
@@ -776,7 +1569,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           next.marketingBoostPct += boost
           if (choice.id === 'mkt_kol') next.rating = clamp(Number((next.rating + 0.15).toFixed(2)), 1, 5)
           note = `Khách tháng này +${boost}%${obl > 0 ? ` · Hoãn ${shortM(obl)} tại Xuất Phát` : ''}.`
-          next.feed = addFeed(next, `Marketing (−${cost.toLocaleString('vi-VN')} VND): khách tháng này +${boost}%.`)
+          next.feed = addFeed(next, `Marketing (−${vnd(cost)}): khách tháng này +${boost}%.`)
           break
         }
         case 'staff_train':
@@ -802,41 +1595,44 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           next.feed = addFeed(next, `Nhân sự quán: đánh giá đạt ${next.rating.toFixed(1)}★.`)
           break
         }
-        case 'staff_overload':
-          next.maxCapacityCups = Math.max(400, next.maxCapacityCups - 120)
-          next.rating = clamp(Number((next.rating - 0.15).toFixed(2)), 1, 5)
-          note = `Công suất còn ${next.maxCapacityCups} ly · ${next.rating.toFixed(1)}★.`
-          next.feed = addFeed(next, 'Quá tải nhân sự cuối tuần: −120 ly công suất, −0,15★.')
-          break
         case 'accept_group':
         case 'small_group': {
-          const needCups = choice.id === 'accept_group' ? 120 : 50
-          const gain = choice.gain ?? (choice.id === 'accept_group' ? 6_000_000 : 2_600_000)
-          if (next.stockCups < needCups) return state
-          next.stockCups -= needCups
+          const isBig = choice.id === 'accept_group'
+          const reqPhin = isBig ? 3 : 1.25
+          const reqCond = isBig ? 10 : 4
+          const reqCups = isBig ? 1.2 : 0.5
+          const gain = choice.gain ?? (isBig ? 4_200_000 : 1_800_000)
+          if (
+            next.inventory.phinPowderKg < reqPhin
+            || next.inventory.condensedMilkCans < reqCond
+            || next.inventory.cupsAndLidsPacks < reqCups
+          ) {
+            return state
+          }
+          next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg - reqPhin)
+          next.inventory.condensedMilkCans = roundQty(next.inventory.condensedMilkCans - reqCond)
+          next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks - reqCups)
           next.cash += gain
-          if (choice.id === 'accept_group') next.rating = clamp(Number((next.rating + 0.1).toFixed(2)), 1, 5)
-          note = `Xuất −${needCups} ly kho, nhận +${vnd(gain)}.`
-          next.feed = addFeed(next, `Giao đơn nhóm (−${needCups} ly kho): thu +${gain.toLocaleString('vi-VN')} VND.`)
+          if (isBig) next.rating = clamp(Number((next.rating + 0.1).toFixed(2)), 1, 5)
+          note = `Pha đơn văn phòng (−${reqPhin}kg Phin, −${reqCond} hộp sữa, −${reqCups} lốc ly) → thu +${vnd(gain)}.`
+          next.feed = addFeed(next, note)
           break
         }
         case 'trend_launch':
         case 'trend_trial':
         case 'trend_workshop':
-        case 'trend_workshop_sponsor':
-        case 'trend_combo':
-        case 'trend_combo_defer': {
+        case 'trend_workshop_sponsor': {
           const cost = choice.cost ?? 0
-          const obl = choice.obligation ?? 0
           if (cost > 0 && next.cash < cost) return state
           next.cash -= cost
-          next.pendingObligations += obl
-          if (choice.id === 'trend_launch' || choice.id === 'trend_combo') {
-            next.marketingBoostPct += choice.id === 'trend_launch' ? 15 : 14
-            next.avgTicket += 2_000
-          } else if (choice.id === 'trend_trial' || choice.id === 'trend_combo_defer') {
-            next.marketingBoostPct += choice.id === 'trend_trial' ? 8 : 12
-            next.avgTicket += 1_000
+          if (choice.id === 'trend_launch') {
+            next.menu = { ...next.menu, trendEnabled: true }
+            next.inventory.matchaSyrupPacks = roundQty(next.inventory.matchaSyrupPacks + 5)
+            next.inventory.freshMilkLiters = roundQty(next.inventory.freshMilkLiters + 20)
+            next.marketingBoostPct += 16
+          } else if (choice.id === 'trend_trial') {
+            next.menu = { ...next.menu, trendEnabled: true }
+            next.marketingBoostPct += 9
           } else if (choice.id === 'trend_workshop') {
             next.marketingBoostPct += 16
             next.rating = clamp(Number((next.rating + 0.25).toFixed(2)), 1, 5)
@@ -844,12 +1640,12 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
             next.marketingBoostPct += 6
             next.rating = clamp(Number((next.rating + 0.1).toFixed(2)), 1, 5)
           }
-          note = `Giá ly ${(next.avgTicket / 1000).toFixed(0)}k · Boost +${next.marketingBoostPct}% · ${next.rating.toFixed(1)}★.`
+          note = `Boost +${next.marketingBoostPct}% · ${next.rating.toFixed(1)}★.`
           next.feed = addFeed(next, `Cập nhật xu hướng: ${choice.label}.`)
           break
         }
         case 'pay_tax': {
-          const cost = choice.cost ?? 3_500_000
+          const cost = choice.cost ?? 3_200_000
           if (next.cash >= cost) {
             next.cash -= cost
             next.rating = clamp(Number((next.rating + 0.05).toFixed(2)), 1, 5)
@@ -858,14 +1654,14 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
             next.cash = 0
             next.debt += shortfall
           }
-          note = `Hoàn tất thuế đúng hạn (+0,05★ nếu đủ tiền mặt).`
-          next.feed = addFeed(next, `Đã hoàn tất thuế & phí kinh doanh (−${cost.toLocaleString('vi-VN')} VND).`)
+          note = 'Hoàn tất thuế đúng hạn.'
+          next.feed = addFeed(next, `Đã hoàn tất thuế & phí kinh doanh (−${vnd(cost)}).`)
           break
         }
         case 'tax_split':
         case 'tax_defer': {
           const cost = choice.cost ?? 0
-          const obl = choice.obligation ?? 4_200_000
+          const obl = choice.obligation ?? 3_800_000
           if (cost > 0 && next.cash < cost) return state
           next.cash -= cost
           next.pendingObligations += obl
@@ -879,8 +1675,17 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           if (amt <= 0) return state
           next.cash -= amt
           next.savings += amt
-          note = `Quỹ dự phòng đạt ${vnd(next.savings)}.`
-          next.feed = addFeed(next, `Gửi ${amt.toLocaleString('vi-VN')} VND vào Quỹ dự phòng.`)
+          note = `Quỹ tiết kiệm đạt ${vnd(next.savings)}.`
+          next.feed = addFeed(next, `Gửi ${vnd(amt)} vào Quỹ tiết kiệm (0,45%/th).`)
+          break
+        }
+        case 'bank_bond': {
+          const amt = Math.min(next.cash, choice.cost ?? 15_000_000)
+          if (amt <= 0) return state
+          next.cash -= amt
+          next.bondFund += amt
+          note = `Chứng chỉ quỹ đạt ${vnd(next.bondFund)}.`
+          next.feed = addFeed(next, `Mua ${vnd(amt)} Chứng chỉ quỹ trái phiếu (0,7%/th).`)
           break
         }
         case 'bank_loan': {
@@ -888,8 +1693,8 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           if (next.debt + amt > 120_000_000) return state
           next.cash += amt
           next.debt += amt
-          note = `Dư nợ mới: ${vnd(next.debt)} (2%/tháng).`
-          next.feed = addFeed(next, `Vay vốn lưu động +${amt.toLocaleString('vi-VN')} VND (lãi 2%/tháng).`)
+          note = `Dư nợ mới: ${vnd(next.debt)} (1%/tháng).`
+          next.feed = addFeed(next, `Vay vốn lưu động +${vnd(amt)} (1%/tháng).`)
           break
         }
         case 'bank_repay': {
@@ -897,8 +1702,8 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           if (amt <= 0) return state
           next.cash -= amt
           next.debt -= amt
-          note = `Nợ còn lại: ${vnd(next.debt)}.`
-          next.feed = addFeed(next, `Trả bớt ${amt.toLocaleString('vi-VN')} VND nợ vay.`)
+          note = `Dư nợ còn: ${vnd(next.debt)}.`
+          next.feed = addFeed(next, `Trả bớt ${vnd(amt)} nợ vay.`)
           break
         }
         case 'bank_clear_obl': {
@@ -907,7 +1712,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           next.cash -= amt
           next.pendingObligations -= amt
           note = `Nghĩa vụ còn lại: ${vnd(next.pendingObligations)}.`
-          next.feed = addFeed(next, `Tất toán sớm ${amt.toLocaleString('vi-VN')} VND nghĩa vụ cuối tháng.`)
+          next.feed = addFeed(next, `Tất toán sớm ${vnd(amt)} nghĩa vụ cuối tháng.`)
           break
         }
         case 'fix_fast':
@@ -935,46 +1740,38 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         case 'ev_defer_beans': {
           const cost = choice.cost ?? 0
           const obl = choice.obligation ?? 0
-          const cups = choice.id === 'ev_lock_beans' ? 300 : 250
           if (cost > 0 && next.cash < cost) return state
           next.cash -= cost
           next.pendingObligations += obl
-          next.stockCups += cups
-          note = `Bổ sung +${cups} ly (Kho: ${next.stockCups} ly).`
-          next.feed = addFeed(next, `Nhập dự phòng +${cups} ly hạt (${choice.label}).`)
+          if (choice.id === 'ev_lock_beans') {
+            next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg + 10)
+            next.inventory.espressoBeansKg = roundQty(next.inventory.espressoBeansKg + 5)
+            next.inventory.cupsAndLidsPacks = roundQty(next.inventory.cupsAndLidsPacks + 4)
+            note = 'Gom dự phòng +10kg Phin, +5kg Hạt Espresso, +4 lốc Ly.'
+          } else {
+            next.inventory.phinPowderKg = roundQty(next.inventory.phinPowderKg + 8)
+            next.inventory.espressoBeansKg = roundQty(next.inventory.espressoBeansKg + 4)
+            note = 'Ký nhận +8kg Phin, +4kg Hạt (trả 4.4M tại Xuất Phát).'
+          }
+          next.feed = addFeed(next, note)
           break
         }
-        case 'ev_app_promo':
-          if (next.cash < (choice.cost ?? 3_000_000)) return state
-          next.cash -= choice.cost ?? 3_000_000
-          next.marketingBoostPct += 14
-          next.feed = addFeed(next, 'Đẩy gói hiển thị App giao đồ (+14% khách tháng).')
-          break
-        case 'ev_app_own_ship':
-          next.marketingBoostPct -= 4
-          next.avgTicket += 1_000
-          next.feed = addFeed(next, 'Chuyển đơn trực tiếp: +1k/ly thực thu, −4% khách.')
-          break
         case 'ev_coldbrew':
           next.marketingBoostPct -= 5
-          next.feed = addFeed(next, 'Bán Cold Brew qua buổi mất điện (−5% khách tháng).')
+          next.feed = addFeed(next, 'Bán Phin & Cold Brew qua buổi cắt điện (−5% khách).')
           break
         case 'ev_close_early':
           next.rating = clamp(Number((next.rating - 0.2).toFixed(2)), 1, 5)
           next.marketingBoostPct -= 12
-          next.feed = addFeed(next, 'Đóng cửa do mất điện: −0,2★ & −12% khách.')
+          next.feed = addFeed(next, 'Đóng cửa nửa ngày vì mất điện: −0,2★ & −12% khách.')
           break
         case 'ev_trim_menu':
-          next.marketingBoostPct -= 6
-          next.feed = addFeed(next, 'Tạm cắt món ít lãi để giữ kho (−6% khách tháng).')
-          break
-        case 'ev_app_drop':
-          next.marketingBoostPct -= 10
-          next.feed = addFeed(next, 'Giảm hiển thị trên App (−10% khách tháng).')
+          next.marketingBoostPct -= 5
+          next.feed = addFeed(next, 'Giữ vốn không gom hạt thêm (−5% khách).')
           break
         case 'delay_fix':
           next.rating = clamp(Number((next.rating - 0.25).toFixed(2)), 1, 5)
-          next.feed = addFeed(next, 'Xử lý chậm giờ cao điểm: đánh giá giảm −0,25★.')
+          next.feed = addFeed(next, 'Xay chậm giờ cao điểm: đánh giá giảm −0,25★.')
           break
         case 'thank_voucher': {
           const cost = choice.cost ?? 2_000_000
@@ -987,20 +1784,20 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         }
         case 'thank_free':
           next.rating = clamp(Number((next.rating + 0.15).toFixed(2)), 1, 5)
-          next.feed = addFeed(next, 'Nhận đánh giá tích cực: +0,15★.')
+          next.feed = addFeed(next, 'Nhận phản hồi tích cực: +0,15★.')
           break
         case 'hold_firm':
           next.marketingBoostPct -= 8
-          next.feed = addFeed(next, 'Đối thủ giảm giá mạnh khiến khách tháng này giảm nhẹ −8%.')
+          next.feed = addFeed(next, 'Đối thủ khuyến mãi mạnh: khách vãng lai giảm −8%.')
           break
         case 'skip':
         default:
           if (enc.kind === 'staff') {
             if (enc.title.includes('Nghỉ Đột Xuất')) {
-              next.maxCapacityCups = Math.max(400, next.maxCapacityCups - 120)
+              next.maxCapacityCups = Math.max(500, next.maxCapacityCups - 120)
               next.rating = clamp(Number((next.rating - 0.15).toFixed(2)), 1, 5)
-              note = `Quá tải ca: còn ${next.maxCapacityCups} ly · ${next.rating.toFixed(1)}★.`
-              next.feed = addFeed(next, 'Tự gồng ca thiếu người: −120 ly công suất, −0,15★.')
+              note = `Quá tải ca: công suất ${next.maxCapacityCups} ly · ${next.rating.toFixed(1)}★.`
+              next.feed = addFeed(next, note)
               break
             }
             next.rating = clamp(Number((next.rating + 0.05).toFixed(2)), 1, 5)
@@ -1009,7 +1806,8 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
           break
       }
 
-      return appendLedger(state, next, {
+      const synced = syncDerivedMetrics(next)
+      return appendLedger(state, synced, {
         tileName,
         kind: 'encounter',
         title: enc.title,
@@ -1019,72 +1817,83 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
     }
 
     case 'buy_supply_pack': {
+      // Legacy compatibility action: quy đổi tỷ lệ theo định lượng vật lý thật
       if (state.phase !== 'rolling' || action.cups <= 0 || action.cost <= 0 || state.cash < action.cost) return state
-      const after: CoffeeRunState = {
+      const scale = action.cups / 500
+      const nextInv: CoffeeInventory = {
+        ...state.inventory,
+        phinPowderKg: roundQty(state.inventory.phinPowderKg + Math.round(10 * scale)),
+        espressoBeansKg: roundQty(state.inventory.espressoBeansKg + (hasEspressoMachine(state) ? Math.round(4 * scale) : 0)),
+        freshMilkLiters: roundQty(state.inventory.freshMilkLiters + Math.round(18 * scale)),
+        condensedMilkCans: roundQty(state.inventory.condensedMilkCans + Math.round(24 * scale)),
+        matchaSyrupPacks: roundQty(state.inventory.matchaSyrupPacks + Math.round(3 * scale)),
+        cupsAndLidsPacks: roundQty(state.inventory.cupsAndLidsPacks + Math.max(1, Math.round(5 * scale))),
+      }
+      const after = syncDerivedMetrics({
         ...state,
         cash: state.cash - action.cost,
-        stockCups: state.stockCups + action.cups,
-        feed: addFeed(state, `Nhập nhanh +${action.cups.toLocaleString('vi-VN')} ly vào kho (−${action.cost.toLocaleString('vi-VN')} VND).`),
-      }
+        inventory: nextInv,
+        feed: addFeed(state, `Nhập nhanh lô nguyên liệu (~${action.cups} ly · −${vnd(action.cost)}).`),
+      })
       return appendLedger(state, after, {
-        tileName: 'Quán & Kho',
+        tileName: 'Kho & Menu',
         kind: 'shop',
-        title: 'Nhập Kho Nhanh',
-        decision: `+${action.cups.toLocaleString('vi-VN')} ly`,
-        note: `Kho sau nhập: ${after.stockCups.toLocaleString('vi-VN')} ly.`,
+        title: 'Nhập Combo Nguyên Liệu',
+        decision: `~${action.cups} ly quy đổi`,
+        note: `Ước tính pha tối đa ~${after.stockCups.toLocaleString('vi-VN')} ly.`,
       })
     }
 
     case 'deposit_savings': {
       const amount = Math.min(state.cash, Math.max(0, Math.round(action.amount)))
       if (state.phase !== 'rolling' || amount <= 0) return state
-      const after: CoffeeRunState = {
+      const after = {
         ...state,
         cash: state.cash - amount,
         savings: state.savings + amount,
-        feed: addFeed(state, `Gửi ${amount.toLocaleString('vi-VN')} VND vào Quỹ dự phòng.`),
+        feed: addFeed(state, `Gửi ${vnd(amount)} vào Quỹ tiết kiệm (0,45%/tháng).`),
       }
       return appendLedger(state, after, {
-        tileName: 'Ngân Hàng',
+        tileName: 'Tài Chính Quán',
         kind: 'bank',
-        title: 'Gửi Quỹ Dự Phòng',
+        title: 'Gửi Quỹ Tiết Kiệm',
         decision: `+${shortM(amount)} vào quỹ`,
-        note: `Quỹ dự phòng đạt ${vnd(after.savings)}.`,
+        note: `Quỹ tiết kiệm: ${vnd(after.savings)}.`,
       })
     }
 
     case 'withdraw_savings': {
       const amount = Math.min(state.savings, Math.max(0, Math.round(action.amount)))
       if (state.phase !== 'rolling' || amount <= 0) return state
-      const after: CoffeeRunState = {
+      const after = {
         ...state,
         savings: state.savings - amount,
         cash: state.cash + amount,
-        feed: addFeed(state, `Rút ${amount.toLocaleString('vi-VN')} VND từ Quỹ dự phòng về tiền mặt.`),
+        feed: addFeed(state, `Rút ${vnd(amount)} từ Quỹ tiết kiệm về tiền mặt.`),
       }
       return appendLedger(state, after, {
-        tileName: 'Ngân Hàng',
+        tileName: 'Tài Chính Quán',
         kind: 'bank',
-        title: 'Rút Quỹ Dự Phòng',
+        title: 'Rút Quỹ Tiết Kiệm',
         decision: `Rút ${shortM(amount)}`,
-        note: `Quỹ dự phòng còn ${vnd(after.savings)}.`,
+        note: `Quỹ tiết kiệm còn ${vnd(after.savings)}.`,
       })
     }
 
     case 'take_loan': {
       const amount = Math.max(0, Math.round(action.amount))
       if (state.phase !== 'rolling' || amount <= 0 || state.debt + amount > 120_000_000) return state
-      const after: CoffeeRunState = {
+      const after = {
         ...state,
         cash: state.cash + amount,
         debt: state.debt + amount,
-        feed: addFeed(state, `Vay bổ sung vốn lưu động +${amount.toLocaleString('vi-VN')} VND (2%/tháng).`),
+        feed: addFeed(state, `Vay vốn lưu động SME +${vnd(amount)} (lãi 1%/tháng).`),
       }
       return appendLedger(state, after, {
-        tileName: 'Ngân Hàng',
+        tileName: 'Tài Chính Quán',
         kind: 'bank',
         title: 'Vay Vốn Lưu Động',
-        decision: `Vay +${shortM(amount)} (2%/tháng)`,
+        decision: `Vay +${shortM(amount)} (1%/th)`,
         note: `Tổng nợ: ${vnd(after.debt)}.`,
       })
     }
@@ -1092,14 +1901,14 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
     case 'repay_loan': {
       const amount = Math.min(state.cash, state.debt, Math.max(0, Math.round(action.amount)))
       if (state.phase !== 'rolling' || amount <= 0) return state
-      const after: CoffeeRunState = {
+      const after = {
         ...state,
         cash: state.cash - amount,
         debt: state.debt - amount,
-        feed: addFeed(state, `Trả nợ vay ${amount.toLocaleString('vi-VN')} VND.`),
+        feed: addFeed(state, `Trả nợ vay ${vnd(amount)}.`),
       }
       return appendLedger(state, after, {
-        tileName: 'Ngân Hàng',
+        tileName: 'Tài Chính Quán',
         kind: 'bank',
         title: 'Trả Nợ Ngân Hàng',
         decision: `Trả ${shortM(amount)}`,
@@ -1110,20 +1919,27 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
     case 'continue_month': {
       if (state.phase !== 'month_report') return state
       if (state.outcome === 'bankrupt' || state.month >= state.totalMonths) {
-        const netCash = computeNetCash(state)
+        const netWorth = computeCoffeeNetWorth(state)
+        const liquid = state.cash + state.savings
         const month6Profit = state.lastMonthReport?.netProfit ?? 0
-        const won = state.outcome !== 'bankrupt' && month6Profit > 0 && netCash >= COFFEE_WIN_GOALS.minNetCash
+        const won =
+          state.outcome !== 'bankrupt'
+          && month6Profit > 0
+          && netWorth >= COFFEE_WIN_GOALS.minNetWorth
+          && liquid >= COFFEE_WIN_GOALS.minLiquidCash
+
         const stars: 0 | 1 | 2 | 3 = !won
           ? 0
-          : state.rating >= 4.4 && state.debt === 0
+          : state.rating >= 4.3 && state.debt === 0 && netWorth >= 145_000_000
             ? 3
-            : state.rating >= 4.0 || netCash >= 150_000_000
+            : state.rating >= 4.0 || netWorth >= 135_000_000
               ? 2
               : 1
+
         const rankTitle = state.outcome === 'bankrupt'
           ? 'Mất Thanh Khoản F&B'
           : !won
-            ? 'Chưa Vượt Mốc 120M & Hòa Vốn'
+            ? 'Chưa Đạt Chuẩn Vốn & Thanh Khoản 120M'
             : stars === 3
               ? 'Chủ Chuỗi Cà Phê Mẫu Mực'
               : stars === 2
@@ -1163,10 +1979,16 @@ export function getCoffeeCoachBrief(state: CoffeeRunState) {
 export function isCoffeeRunState(value: unknown): value is CoffeeRunState {
   if (!value || typeof value !== 'object') return false
   const candidate = value as Partial<CoffeeRunState>
-  return candidate.schemaVersion === 1
+  return candidate.schemaVersion === 2
     && candidate.chapterId === 'chapter-2'
     && typeof candidate.seed === 'string'
     && typeof candidate.modelId !== 'undefined'
+    && typeof candidate.inventory === 'object'
+    && candidate.inventory !== null
+    && typeof candidate.menu === 'object'
+    && candidate.menu !== null
+    && typeof candidate.investments === 'object'
+    && candidate.investments !== null
     && Number.isInteger(candidate.month)
     && candidate.month! >= 1
     && candidate.month! <= 6

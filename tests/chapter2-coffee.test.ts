@@ -2,28 +2,36 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   COFFEE_MODELS,
+  COFFEE_RATES,
   COFFEE_TILES,
   COFFEE_WIN_GOALS,
+  computeCoffeeNetWorth,
+  computeEquipmentBookValue,
   computeNetCash,
   computeProjectedMonthPnl,
+  computeSmartRestockQuote,
   createCoffeeRun,
   getCoffeeCoachBrief,
+  getIngredientUnitPrice,
   isCoffeeRunState,
   reduceCoffeeRun,
 } from '../src/game/chapter2-coffee/index.ts'
 
-test('createCoffeeRun generates unique internal seeds and preserves 100% Chapter 1 carryover', () => {
+test('createCoffeeRun generates unique internal seeds, uses schema v2, and preserves 100% Chapter 1 carryover', () => {
   assert.equal(COFFEE_TILES.length, 18)
   const r1 = createCoffeeRun()
   const r2 = createCoffeeRun()
   assert.ok(r1.seed.length >= 16)
   assert.notEqual(r1.seed, r2.seed)
+  assert.equal(r1.schemaVersion, 2)
+  assert.equal(isCoffeeRunState({ ...r1, schemaVersion: 1 }), false)
 
   const carry = createCoffeeRun('coffee-carry', { startingCash: 74_500_000, initialDebt: 6_000_000 })
   assert.equal(carry.startingCash, 74_500_000)
   assert.equal(carry.cash, 74_500_000)
   assert.equal(carry.debt, 6_000_000)
   assert.equal(computeNetCash(carry), 68_500_000)
+  assert.equal(computeCoffeeNetWorth(carry), 68_500_000)
   assert.equal(carry.phase, 'setup')
 })
 
@@ -33,7 +41,7 @@ test('same seed replays dice rolls deterministically across identical actions', 
     s = reduceCoffeeRun(s, { type: 'select_model', modelId: 'alley' })
     s = reduceCoffeeRun(s, { type: 'roll_dice' })
     if (s.phase === 'encounter' && s.pendingEncounter) {
-      s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: s.pendingEncounter.choices[0].id })
+      s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: s.pendingEncounter.choices[0]!.id })
     }
     return s
   }
@@ -64,49 +72,185 @@ test('1 Month equals 1 full lap around 18 tiles passing START (not 1 roll per mo
   assert.equal(state.phase, 'rolling')
 })
 
-test('monthly P&L deducts stock, charges stockout rating penalty when empty, and Pro Coach never leaks seed', () => {
+test('physical BOM brewing: fresh milk stockout only stops milk drinks while Phin keeps selling, and Pro Coach never leaks seed', () => {
   let state = createCoffeeRun('secret-coffee-seed-999', { startingCash: 90_000_000, initialDebt: 0 })
   state = reduceCoffeeRun(state, { type: 'select_model', modelId: 'alley' })
-  // Simulate dangerously low stock before completing Month 1
-  state = { ...state, stockCups: 200, position: 17 }
+  // Hết sạch Sữa tươi và chỉ còn 3 lốc ly (300 bộ) ở cuối vòng
+  state = {
+    ...state,
+    position: 17,
+    inventory: {
+      ...state.inventory,
+      freshMilkLiters: 0,
+      cupsAndLidsPacks: 3,
+      phinPowderKg: 20,
+      condensedMilkCans: 60,
+    },
+    stockCups: 300,
+  }
   const projected = computeProjectedMonthPnl(state)
   assert.ok(projected.missedCups > 0)
+  assert.equal(projected.drinkBreakdown.trend.sold, 0)
+  assert.ok(projected.drinkBreakdown.phin.sold > 0, 'Phin (sữa đặc) vẫn phải bán được khi hết sữa tươi')
 
   const brief = getCoffeeCoachBrief(state)
   assert.ok(!JSON.stringify(brief).includes('secret-coffee-seed-999'))
-  assert.ok(brief.bullets.some(b => b.includes('Kho')))
+  assert.ok(brief.bullets.some(b => b.includes('hụt') || b.includes('Nhập đủ')))
 
   const ratingBefore = state.rating
   state = reduceCoffeeRun(state, { type: 'roll_dice' }) // from pos 17 + 1..6 -> guaranteed >= 18 (passes START)
   assert.equal(state.phase, 'month_report')
-  assert.equal(state.lastMonthReport?.cupsSold, 200)
-  assert.equal(state.stockCups, 0)
+  assert.equal(state.lastMonthReport?.drinkBreakdown.trend.sold, 0)
+  assert.ok((state.lastMonthReport?.cupsSold ?? 0) <= 300)
   assert.equal(state.rating, Number((ratingBefore - 0.25).toFixed(2)))
 })
 
-test('100-seed 6-month Coffee Shop simulation rewards active stock/upgrade play vs passive neglect', () => {
+test('fresh milk spoilage drops from 35% to 12% with industrialFridge, and roasteryContract cuts bean cost by 18%', () => {
+  const base = reduceCoffeeRun(
+    createCoffeeRun('spoil-test', { startingCash: 120_000_000 }),
+    { type: 'select_model', modelId: 'cart' },
+  )
+
+  // Tắt Trend & chỉ để tồn 100L sữa tươi để kiểm chứng đúng tỷ lệ hao hụt cuối tháng
+  const noFridge = reduceCoffeeRun(
+    {
+      ...base,
+      position: 17,
+      menu: { ...base.menu, trendEnabled: false },
+      inventory: { ...base.inventory, freshMilkLiters: 100 },
+    },
+    { type: 'roll_dice' },
+  )
+  assert.equal(noFridge.phase, 'month_report')
+  assert.equal(noFridge.lastMonthReport?.milkSpoiledLiters, 35)
+  assert.equal(noFridge.inventory.freshMilkLiters, 65)
+
+  const withFridgeSetup = reduceCoffeeRun(
+    { ...base, position: 17, menu: { ...base.menu, trendEnabled: false } },
+    { type: 'buy_investment', id: 'industrialFridge' },
+  )
+  const withFridgeSettled = reduceCoffeeRun(
+    { ...withFridgeSetup, inventory: { ...withFridgeSetup.inventory, freshMilkLiters: 100 } },
+    { type: 'roll_dice' },
+  )
+  assert.equal(withFridgeSettled.phase, 'month_report')
+  assert.equal(withFridgeSettled.lastMonthReport?.milkSpoiledLiters, 12)
+  assert.equal(withFridgeSettled.inventory.freshMilkLiters, 88)
+
+  // Roastery Contract -18% và Roastery Equity -5% cộng dồn
+  assert.equal(getIngredientUnitPrice(base, 'phinPowderKg'), 200_000)
+  const afterContract = reduceCoffeeRun(base, { type: 'buy_investment', id: 'roasteryContract' })
+  assert.equal(getIngredientUnitPrice(afterContract, 'phinPowderKg'), 164_000)
+  assert.equal(getIngredientUnitPrice(afterContract, 'espressoBeansKg'), 262_400)
+  const afterEquity = reduceCoffeeRun(afterContract, { type: 'invest_roastery_equity' })
+  assert.equal(getIngredientUnitPrice(afterEquity, 'phinPowderKg'), 154_000)
+  assert.equal(computeCoffeeNetWorth(afterEquity), computeCoffeeNetWorth(base))
+})
+
+test('Espresso unlock, 3-tier pricing elasticity, delivery app 22% commission, equipment 10%/mo depreciation & smart restock', () => {
+  let s = reduceCoffeeRun(
+    createCoffeeRun('equip-test', { startingCash: 120_000_000 }),
+    { type: 'select_model', modelId: 'alley' },
+  )
+  // Chưa có máy pha thì đổi giá Espresso bị chặn
+  const blockedTier = reduceCoffeeRun(s, { type: 'set_price_tier', group: 'espresso', tier: 'premium' })
+  assert.equal(blockedTier, s)
+
+  const worthBeforeBuy = computeCoffeeNetWorth(s)
+  s = reduceCoffeeRun(s, { type: 'buy_investment', id: 'espresso1Group' })
+  assert.equal(computeEquipmentBookValue(s), 22_000_000)
+  assert.equal(computeCoffeeNetWorth(s), worthBeforeBuy, 'Mua thiết bị không làm hụt Tài sản ròng ngay lập tức')
+
+  const expStandard = computeProjectedMonthPnl(s)
+  assert.ok(expStandard.drinkBreakdown.espresso.demand > 0)
+
+  const expBudgetPhin = computeProjectedMonthPnl(reduceCoffeeRun(s, { type: 'set_price_tier', group: 'phin', tier: 'budget' }))
+  const expPremPhin = computeProjectedMonthPnl(reduceCoffeeRun(s, { type: 'set_price_tier', group: 'phin', tier: 'premium' }))
+  assert.ok(expBudgetPhin.drinkBreakdown.phin.demand > expStandard.drinkBreakdown.phin.demand)
+  assert.ok(expPremPhin.drinkBreakdown.phin.demand < expStandard.drinkBreakdown.phin.demand)
+
+  // Smart Restock đáp ứng trọn nhu cầu tháng
+  const quote = computeSmartRestockQuote(s)
+  assert.ok(quote.totalCost > 0)
+  s = reduceCoffeeRun(s, { type: 'restock_smart' })
+  assert.equal(computeProjectedMonthPnl(s).missedCups, 0)
+
+  // Delivery App 22% commission + Toggle ON/OFF
+  s = reduceCoffeeRun(s, { type: 'buy_investment', id: 'deliveryApp' })
+  assert.equal(s.deliveryAppActive, true)
+  const withApp = computeProjectedMonthPnl(s)
+  assert.ok(withApp.appCommission > 0)
+  s = reduceCoffeeRun(s, { type: 'toggle_delivery_app' })
+  assert.equal(s.deliveryAppActive, false)
+  assert.equal(computeProjectedMonthPnl(s).appCommission, 0)
+
+  // Chứng chỉ quỹ 0.7% + Góp vốn xưởng rang + Khấu hao 10% sau 1 tháng
+  s = reduceCoffeeRun(s, { type: 'deposit_bond_fund', amount: 15_000_000 })
+  s = reduceCoffeeRun(s, { type: 'invest_roastery_equity' })
+  const pnlWithFinance = computeProjectedMonthPnl(s)
+  assert.equal(Math.round(15_000_000 * COFFEE_RATES.bondFundMonthly), 105_000)
+  assert.ok(pnlWithFinance.investmentIncome > 300_000)
+
+  const settled = reduceCoffeeRun({ ...s, position: 17 }, { type: 'roll_dice' })
+  assert.equal(settled.phase, 'month_report')
+  assert.equal(computeEquipmentBookValue(settled), 19_800_000, 'Khấu hao 10% sau tháng đầu: 22M -> 19.8M')
+})
+
+test('100-seed 6-month Coffee Shop simulation rewards active ingredient/investment play vs passive neglect', () => {
   const simulate = (seed: string, modelId: 'cart' | 'alley' | 'street', active: boolean) => {
     let s = createCoffeeRun(seed, { startingCash: 90_000_000, initialDebt: 0 })
     s = reduceCoffeeRun(s, { type: 'select_model', modelId })
 
     while (s.phase !== 'finished') {
       if (s.phase === 'rolling') {
-        if (active && s.stockCups < 900 && s.cash >= 6_000_000) {
-          s = reduceCoffeeRun(s, { type: 'buy_supply_pack', cups: 950, cost: 6_000_000 })
+        if (active) {
+          // Ưu tiên hàng đầu: đảm bảo đủ nguyên liệu pha phục vụ khách (vay vốn lưu động nếu thiếu tiền nhập hàng)
+          const quote = computeSmartRestockQuote(s)
+          if (quote.totalUnits > 0) {
+            if (s.cash < quote.totalCost + 4_000_000 && s.debt + 20_000_000 <= 120_000_000) {
+              s = reduceCoffeeRun(s, { type: 'take_loan', amount: 20_000_000 })
+            }
+            if (s.cash >= quote.totalCost) {
+              s = reduceCoffeeRun(s, { type: 'restock_smart' })
+            } else if (s.cash >= 3_500_000) {
+              s = reduceCoffeeRun(s, { type: 'buy_supply_pack', cups: 500, cost: 3_500_000 })
+            }
+          }
+          // Sau khi đã đủ nguyên liệu mới đầu tư thiết bị/chuỗi cung ứng khi còn đệm tiền mặt an toàn
+          if (!s.investments.roasteryContract && s.month <= 3 && s.cash >= 30_000_000) {
+            s = reduceCoffeeRun(s, { type: 'buy_investment', id: 'roasteryContract' })
+          }
+          if (!s.investments.espresso1Group && s.month <= 3 && s.cash >= 36_000_000) {
+            s = reduceCoffeeRun(s, { type: 'buy_investment', id: 'espresso1Group' })
+          }
+          if (!s.investments.pastryDisplay && s.month <= 4 && s.cash >= 28_000_000) {
+            s = reduceCoffeeRun(s, { type: 'buy_investment', id: 'pastryDisplay' })
+          }
+          if (s.month >= 5 && s.debt > 0 && s.cash >= Math.min(s.debt, 15_000_000) + 16_000_000) {
+            s = reduceCoffeeRun(s, { type: 'repay_loan', amount: Math.min(s.debt, 15_000_000) })
+          }
         }
         s = reduceCoffeeRun(s, { type: 'roll_dice' })
       } else if (s.phase === 'encounter' && s.pendingEncounter) {
         const enc = s.pendingEncounter
         let chosen = enc.choices.at(-1)!.id
         if (active) {
+          const canGroupBig =
+            s.inventory.phinPowderKg >= 3
+            && s.inventory.condensedMilkCans >= 10
+            && s.inventory.cupsAndLidsPacks >= 1.2
+          const canGroupSmall =
+            s.inventory.phinPowderKg >= 1.25
+            && s.inventory.condensedMilkCans >= 4
+            && s.inventory.cupsAndLidsPacks >= 0.5
+          const cashReserve = 12_000_000
           const affordable = enc.choices.find(c => {
             if (c.id === 'skip' || c.id === 'bank_loan') return false
-            if (c.id === 'accept_group' && s.stockCups < 120) return false
-            if (c.id === 'small_group' && s.stockCups < 50) return false
-            if (c.id === 'bank_save' && s.cash < 30_000_000) return false
-            if (c.id === 'pack_bulk' && s.stockCups > 1_200) return false
-            if (c.id === 'pack_small' && s.stockCups > 1_200) return false
-            return (c.cost ?? 0) <= s.cash
+            if (c.id === 'accept_group' && !canGroupBig) return false
+            if (c.id === 'small_group' && !canGroupSmall) return false
+            if ((c.id === 'bank_save' || c.id === 'bank_bond') && s.cash < 30_000_000) return false
+            if (c.id === 'pay_tax') return s.cash >= (c.cost ?? 0)
+            return (c.cost ?? 0) === 0 || s.cash >= (c.cost ?? 0) + cashReserve
           })
           if (affordable) chosen = affordable.id
         } else {
@@ -124,7 +268,7 @@ test('100-seed 6-month Coffee Shop simulation rewards active stock/upgrade play 
   let activeWins = 0
   let passiveWins = 0
   for (let i = 0; i < 100; i++) {
-    const model = COFFEE_MODELS[i % COFFEE_MODELS.length].id
+    const model = COFFEE_MODELS[i % COFFEE_MODELS.length]!.id
     const activeRun = simulate(`cf-act-${i}`, model, true)
     assert.ok(isCoffeeRunState(activeRun))
     assert.equal(activeRun.reports.length, 6)
@@ -135,7 +279,7 @@ test('100-seed 6-month Coffee Shop simulation rewards active stock/upgrade play 
     if (passiveRun.outcome === 'won') passiveWins += 1
   }
 
-  assert.equal(COFFEE_WIN_GOALS.minNetCash, 120_000_000)
+  assert.equal(COFFEE_WIN_GOALS.minNetWorth, 120_000_000)
   assert.ok(activeWins >= 50, `Expected active play to win >= 50/100 seeds, got ${activeWins}/100`)
   assert.ok(activeWins > passiveWins, `Expected active play (${activeWins}) to outperform passive neglect (${passiveWins})`)
 })
@@ -214,9 +358,9 @@ test('Ch2 deferred START obligations accumulate, deduct on month_report, reset t
   assert.ok(targetState, 'Expected a deterministic seed to land on tax_split tile')
   const cashBeforeSplit = targetState.cash
   let s = reduceCoffeeRun(targetState, { type: 'resolve_encounter', choiceId: 'tax_split' })
-  assert.equal(s.cash, cashBeforeSplit - 1_500_000)
-  assert.equal(s.pendingObligations, 2_500_000)
-  assert.equal(s.ledger[0]?.obligationAfter, 2_500_000)
+  assert.equal(s.cash, cashBeforeSplit - 1_400_000)
+  assert.equal(s.pendingObligations, 2_200_000)
+  assert.equal(s.ledger[0]?.obligationAfter, 2_200_000)
 
   let guard = 0
   while (s.phase !== 'month_report' && s.phase !== 'finished' && guard < 40) {
@@ -234,7 +378,7 @@ test('Ch2 deferred START obligations accumulate, deduct on month_report, reset t
 
   assert.equal(s.phase, 'month_report')
   assert.equal(s.pendingObligations, 0)
-  assert.equal(s.lastMonthReport?.obligationsPaid, 2_500_000)
+  assert.equal(s.lastMonthReport?.obligationsPaid, 2_200_000)
   assert.equal(s.ledger[0]?.kind, 'month_close')
   assert.equal(s.ledger[0]?.obligationAfter, 0)
   for (let idx = 0; idx < s.ledger.length; idx++) {
