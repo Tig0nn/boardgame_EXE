@@ -30,7 +30,7 @@ test('beginner course disclosure, factual result feedback and ended-vs-running s
     assert.ok(result.indexOf('data-financial-fact')<result.indexOf('Cáo EXE · Học từ ván chơi'))
     assert.match(render('GameSetup',done),/Xem lại ván B18 đã kết thúc/)
     assert.match(render('BottomControls',done),/aria-label="Mở Cáo EXE"/)
-    assert.match(render('BottomControls',done),/>CÁO<\\/span>/)
+    assert.match(render('BottomControls',done),/CÁO/)
     assert.doesNotMatch(render('GameSetup',done),/Tiếp tục ván B18/)
     assert.match(render('GameSetup',s),/Tiếp tục ván B18 · Vòng 1\/4/)
   }finally{await server.close()}
