@@ -15,6 +15,7 @@ interface TopHudProps {
   helpDisabled?: boolean
   onHome?: () => void
   onOpenSettings?: () => void
+  onOpenFox?: () => void
   lap?: number
   round?: number
   totalLaps?: number
@@ -32,6 +33,7 @@ export function TopHud({
   onToggleSound,
   onHome,
   onOpenSettings,
+  onOpenFox,
   lap,
   round,
   totalLaps,
@@ -505,6 +507,39 @@ export function TopHud({
           />
         </div>
       </div>
+
+      {/* Cáo sits below the HUD/progress bar, preserving the three-button bottom row. */}
+      {onOpenFox && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%', marginTop: '7px' }}>
+          <button
+            type="button"
+            onClick={onOpenFox}
+            aria-label="Mở Cáo EXE"
+            title="Hỏi Cáo EXE về ván chơi"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+              minHeight: '44px',
+              minWidth: '80px',
+              padding: '7px 11px',
+              borderRadius: '999px',
+              border: '2px solid #FDBA74',
+              background: 'rgba(255, 247, 237, 0.97)',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
+              color: '#9A3412',
+              fontSize: '12px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              pointerEvents: 'auto',
+            }}
+          >
+            <span aria-hidden="true" style={{ fontSize: '21px', lineHeight: 1 }}>🦊</span>
+            <span>CÁO</span>
+          </button>
+        </div>
+      )}
     </header>
   )
 }
