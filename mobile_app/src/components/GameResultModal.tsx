@@ -10,6 +10,7 @@ import { evaluateFinancialHealth } from '../../../src/game/financial-health'
 import { extractChapterOneCarryover } from '../../../src/game/master-session'
 import { sound } from '../utils/audio'
 import { assetUrl } from '../utils/assets'
+import { EndgameWhatIf } from './EndgameWhatIf'
 
 interface GameResultModalProps {
   game: GameState
@@ -588,6 +589,7 @@ export function GameResultModal({
 
           {/* ĐÁNH GIÁ TÀI CHÍNH (FINANCIAL REVIEW) */}
           <div style={{ fontSize: '11.5px' }}>
+            <EndgameWhatIf game={game} />
             <FinancialReview game={game} />
           </div>
 
