@@ -33,6 +33,7 @@ export interface MasterSessionSnapshot {
   chapters: Record<string, ChapterProgress>
   learnedConcepts: string[]
   wallet?: PersistentWallet
+  proLicense?: import('./entitlements.ts').ProLicenseRecord
 }
 
 export interface SessionStorageAdapter {
@@ -204,7 +205,51 @@ export class MasterSessionManager {
 
   setTier(tier: SubscriptionTier): void {
     this.snapshot.tier = tier
+    if (tier === 'free') delete this.snapshot.proLicense
     this.persist()
+  }
+
+  getProLicense(): import('./entitlements.ts').ProLicenseRecord | null {
+    return this.snapshot.proLicense ? { ...this.snapshot.proLicense } : null
+  }
+
+  applyVerifiedProLicense(
+    license: import('./entitlements.ts').ProLicenseRecord,
+    now = Date.now(),
+  ): SubscriptionTier {
+    if (Entitlements.isLicenseLocallyValid(license, now)) {
+      this.snapshot.proLicense = {
+        token: license.token,
+        orderCode: license.orderCode,
+        expiresAt: license.expiresAt,
+      }
+      this.snapshot.tier = 'pro'
+    } else {
+      delete this.snapshot.proLicense
+      this.snapshot.tier = 'free'
+    }
+    this.persist()
+    return this.snapshot.tier
+  }
+
+  clearProLicense(): void {
+    delete this.snapshot.proLicense
+    this.snapshot.tier = 'free'
+    this.persist()
+  }
+
+  enforceProductionProGuard(isProduction: boolean, now = Date.now()): SubscriptionTier {
+    if (!isProduction) return this.snapshot.tier
+    const valid = Entitlements.isLicenseLocallyValid(this.snapshot.proLicense, now)
+    if (this.snapshot.tier === 'pro' && !valid) {
+      delete this.snapshot.proLicense
+      this.snapshot.tier = 'free'
+      this.persist()
+    } else if (this.snapshot.tier !== 'pro' && valid) {
+      this.snapshot.tier = 'pro'
+      this.persist()
+    }
+    return this.snapshot.tier
   }
 
   private readSnapshot(): MasterSessionSnapshot | null {
@@ -243,6 +288,14 @@ export class MasterSessionManager {
             chapterBalances,
           }
         : defaultWallet()
+      const rawLicense = (data as { proLicense?: unknown }).proLicense
+      const proLicense = Entitlements.isValidLicenseFormat(rawLicense)
+        ? {
+            token: rawLicense.token,
+            orderCode: rawLicense.orderCode,
+            expiresAt: rawLicense.expiresAt,
+          }
+        : undefined
       return {
         schemaVersion: 1,
         activeChapterId: data.activeChapterId,
@@ -251,6 +304,7 @@ export class MasterSessionManager {
         chapters,
         learnedConcepts: Array.isArray(data.learnedConcepts) ? data.learnedConcepts.filter((value): value is string => typeof value === 'string') : [],
         wallet,
+        ...(proLicense ? { proLicense } : {}),
       }
     } catch {
       return null

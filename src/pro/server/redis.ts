@@ -1,0 +1,233 @@
+import {
+  PAID_ORDER_TTL_SECONDS,
+  PENDING_ORDER_TTL_SECONDS,
+  isPersistentStoreConfigured,
+  type ProServerConfig,
+} from './config.ts'
+
+export type ProOrderStatus = 'pending' | 'paid' | 'expired' | 'underpaid'
+
+export interface ProOrderRecord {
+  orderCode: string
+  planId: 'playboard-pro'
+  amountVnd: number
+  paidAmountVnd?: number
+  status: ProOrderStatus
+  createdAt: number
+  expiresAt: number
+  paidAt?: number
+  licenseToken?: string
+  licenseExpiresAt?: number
+  transactionId?: string
+  provider?: 'sepay' | 'casso'
+}
+
+export interface RateLimitDecision {
+  allowed: boolean
+  retryAfterSeconds: number
+}
+
+export interface ProOrderStore {
+  getOrder(orderCode: string): Promise<ProOrderRecord | null>
+  saveOrder(record: ProOrderRecord, ttlSeconds?: number): Promise<void>
+  hasProcessedTransaction(txKey: string): Promise<boolean>
+  markTransactionProcessed(txKey: string, orderCode: string, ttlSeconds?: number): Promise<void>
+  checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitDecision>
+}
+
+interface MemoryEntry<T> {
+  value: T
+  expiresAt: number
+}
+
+export class MemoryProOrderStore implements ProOrderStore {
+  private readonly orders = new Map<string, MemoryEntry<ProOrderRecord>>()
+  private readonly processedTxs = new Map<string, MemoryEntry<string>>()
+  private readonly rates = new Map<string, { count: number; resetAt: number }>()
+  private readonly nowFn: () => number
+
+  constructor(nowFn: () => number = () => Date.now()) {
+    this.nowFn = nowFn
+  }
+
+  async getOrder(orderCode: string): Promise<ProOrderRecord | null> {
+    const entry = this.orders.get(orderCode)
+    if (!entry) return null
+    if (entry.expiresAt <= this.nowFn()) {
+      this.orders.delete(orderCode)
+      return null
+    }
+    return { ...entry.value }
+  }
+
+  async saveOrder(record: ProOrderRecord, ttlSeconds = PENDING_ORDER_TTL_SECONDS): Promise<void> {
+    this.orders.set(record.orderCode, {
+      value: { ...record },
+      expiresAt: this.nowFn() + ttlSeconds * 1000,
+    })
+  }
+
+  async hasProcessedTransaction(txKey: string): Promise<boolean> {
+    const entry = this.processedTxs.get(txKey)
+    if (!entry) return false
+    if (entry.expiresAt <= this.nowFn()) {
+      this.processedTxs.delete(txKey)
+      return false
+    }
+    return true
+  }
+
+  async markTransactionProcessed(
+    txKey: string,
+    orderCode: string,
+    ttlSeconds = PAID_ORDER_TTL_SECONDS,
+  ): Promise<void> {
+    this.processedTxs.set(txKey, {
+      value: orderCode,
+      expiresAt: this.nowFn() + ttlSeconds * 1000,
+    })
+  }
+
+  async checkRateLimit(
+    key: string,
+    limit: number,
+    windowSeconds: number,
+  ): Promise<RateLimitDecision> {
+    const now = this.nowFn()
+    const current = this.rates.get(key)
+    if (!current || current.resetAt <= now) {
+      this.rates.set(key, { count: 1, resetAt: now + windowSeconds * 1000 })
+      return { allowed: true, retryAfterSeconds: 0 }
+    }
+    if (current.count >= limit) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((current.resetAt - now) / 1000)),
+      }
+    }
+    current.count += 1
+    return { allowed: true, retryAfterSeconds: 0 }
+  }
+}
+
+export class UpstashRedisStore implements ProOrderStore {
+  private readonly baseUrl: string
+  private readonly token: string
+
+  constructor(baseUrl: string, token: string) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '')
+    this.token = token
+  }
+
+  private async runCommand<T>(command: string[]): Promise<T> {
+    const res = await fetch(this.baseUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(command),
+    })
+    if (!res.ok) {
+      throw new Error(`Upstash Redis error: ${res.status}`)
+    }
+    const data = (await res.json()) as { result: T; error?: string }
+    if (data.error) throw new Error(data.error)
+    return data.result
+  }
+
+  private async runPipeline(commands: string[][]): Promise<Array<{ result: unknown; error?: string }>> {
+    const res = await fetch(`${this.baseUrl}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(commands),
+    })
+    if (!res.ok) {
+      throw new Error(`Upstash pipeline error: ${res.status}`)
+    }
+    return (await res.json()) as Array<{ result: unknown; error?: string }>
+  }
+
+  async getOrder(orderCode: string): Promise<ProOrderRecord | null> {
+    const raw = await this.runCommand<string | null>(['GET', `pb:pro:order:${orderCode}`])
+    if (!raw) return null
+    try {
+      return JSON.parse(raw) as ProOrderRecord
+    } catch {
+      return null
+    }
+  }
+
+  async saveOrder(record: ProOrderRecord, ttlSeconds = PENDING_ORDER_TTL_SECONDS): Promise<void> {
+    await this.runCommand([
+      'SET',
+      `pb:pro:order:${record.orderCode}`,
+      JSON.stringify(record),
+      'EX',
+      String(Math.max(60, Math.round(ttlSeconds))),
+    ])
+  }
+
+  async hasProcessedTransaction(txKey: string): Promise<boolean> {
+    const val = await this.runCommand<string | null>(['GET', `pb:pro:tx:${txKey}`])
+    return val !== null
+  }
+
+  async markTransactionProcessed(
+    txKey: string,
+    orderCode: string,
+    ttlSeconds = PAID_ORDER_TTL_SECONDS,
+  ): Promise<void> {
+    await this.runCommand([
+      'SET',
+      `pb:pro:tx:${txKey}`,
+      orderCode,
+      'EX',
+      String(Math.max(60, Math.round(ttlSeconds))),
+    ])
+  }
+
+  async checkRateLimit(
+    key: string,
+    limit: number,
+    windowSeconds: number,
+  ): Promise<RateLimitDecision> {
+    const redisKey = `pb:pro:rl:${key}`
+    const results = await this.runPipeline([
+      ['INCR', redisKey],
+      ['TTL', redisKey],
+    ])
+    const count = Number(results[0]?.result ?? 1)
+    let ttl = Number(results[1]?.result ?? -1)
+    if (count === 1 || ttl < 0) {
+      await this.runCommand(['EXPIRE', redisKey, String(windowSeconds)])
+      ttl = windowSeconds
+    }
+    if (count > limit) {
+      return { allowed: false, retryAfterSeconds: Math.max(1, ttl) }
+    }
+    return { allowed: true, retryAfterSeconds: 0 }
+  }
+}
+
+let sharedDevMemoryStore: MemoryProOrderStore | null = null
+
+export function createOrderStore(config: ProServerConfig): {
+  store: ProOrderStore | null
+  persistent: boolean
+} {
+  if (isPersistentStoreConfigured(config)) {
+    return {
+      store: new UpstashRedisStore(config.upstashUrl, config.upstashToken),
+      persistent: true,
+    }
+  }
+  if (!config.isProduction) {
+    if (!sharedDevMemoryStore) sharedDevMemoryStore = new MemoryProOrderStore()
+    return { store: sharedDevMemoryStore, persistent: false }
+  }
+  return { store: null, persistent: false }
+}

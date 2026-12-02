@@ -37,8 +37,9 @@ import { MapScreen } from './components/MapScreen'
 import { CHAPTERS } from '../../src/data/chapters.ts'
 import type { ChapterId } from '../../src/data/chapters.ts'
 import { extractChapterOneCarryover, MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
-import { TrialEntitlementAdapter } from '../../src/game/entitlements.ts'
+import { TrialEntitlementAdapter, type ProLicenseRecord } from '../../src/game/entitlements.ts'
 import type { SubscriptionTier } from '../../src/data/chapters.ts'
+import { verifyProLicenseApi } from './utils/proApi'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import {
@@ -93,7 +94,7 @@ const coordinatesFor = (board: ReturnType<typeof boardFor>) => {
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 type Session = ReturnType<typeof createMobileSession>
 
-export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint, onNextChapter, tier = 'free', onActivatePro, onDeactivatePro }: {
+export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint, onNextChapter, tier = 'free', proLicense = null, onVerifiedProLicense, onActivatePro, onDeactivatePro }: {
   session: Session;
   onRestart: () => void;
   onHome?: () => void;
@@ -102,6 +103,8 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   onCheckpoint?: (game: ReturnType<Session['getSnapshot']>) => void;
   onNextChapter?: () => void;
   tier?: SubscriptionTier;
+  proLicense?: ProLicenseRecord | null;
+  onVerifiedProLicense?: (license: ProLicenseRecord) => void;
   onActivatePro?: () => void;
   onDeactivatePro?: () => void;
 }) {
@@ -367,6 +370,8 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
         isMuted={muted}
         onToggleMute={toggleMute}
         tier={tier}
+        proLicense={proLicense}
+        onVerifiedProLicense={onVerifiedProLicense}
         onActivatePro={onActivatePro}
         onDeactivatePro={onDeactivatePro}
         onRestart={onRestart}
@@ -383,7 +388,11 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
 }
 
 function createMasterSession() {
-  try { return new MasterSessionManager(window.localStorage) }
+  try {
+    const session = new MasterSessionManager(window.localStorage)
+    session.enforceProductionProGuard(!import.meta.env.DEV)
+    return session
+  }
   catch { return new MasterSessionManager() }
 }
 
@@ -571,6 +580,24 @@ export default function App() {
   }, [bootstrap.initialCoffeeRun, bootstrap.initialCrisisRun, bootstrap.initialGrowthRun, bootstrap.initialStocksRun, bootstrap.usedDevShortcut, masterSession])
 
   const refreshCampaign = () => setCampaignRevision(revision => revision + 1)
+
+  useEffect(() => {
+    const stored = masterSession.getProLicense()
+    if (!stored) return
+    let cancelled = false
+    void verifyProLicenseApi(stored.token)
+      .then((res) => {
+        if (cancelled) return
+        if (!res.valid) {
+          masterSession.clearProLicense()
+          setCampaignRevision(revision => revision + 1)
+        }
+      })
+      .catch(() => { /* Giữ nguyên license hợp lệ cục bộ khi mất mạng hoặc chưa kết nối API. */ })
+    return () => {
+      cancelled = true
+    }
+  }, [masterSession])
 
   const handleChapter1Checkpoint = useCallback((game: GameState) => {
     try {
@@ -831,15 +858,32 @@ export default function App() {
     refreshCampaign()
   }
 
-  const activateProTrial = () => {
-    masterSession.applyEntitlementAdapter(new TrialEntitlementAdapter(true))
-    refreshCampaign()
+  const handleVerifiedProLicense = useCallback(
+    (license: ProLicenseRecord) => {
+      masterSession.applyVerifiedProLicense(license)
+      setCampaignRevision(revision => revision + 1)
+    },
+    [masterSession],
+  )
+
+  const openProCheckout = () => {
+    setOverviewOpen(false)
+    setSettingsOpen(true)
   }
 
-  const deactivateProTrial = () => {
-    masterSession.setTier('free')
-    refreshCampaign()
-  }
+  const activateProDev = import.meta.env.DEV
+    ? () => {
+        masterSession.applyEntitlementAdapter(new TrialEntitlementAdapter(true))
+        refreshCampaign()
+      }
+    : undefined
+
+  const deactivateProDev = import.meta.env.DEV
+    ? () => {
+        masterSession.clearProLicense()
+        refreshCampaign()
+      }
+    : undefined
 
   // Các node 1.1–1.5 là chặng bên trong Chương 1; campaign chapters được quản lý riêng.
 
@@ -1067,6 +1111,7 @@ export default function App() {
   }
 
   const activeTier = masterSession.getTier()
+  const activeProLicense = masterSession.getProLicense()
 
   return (
     <>
@@ -1107,7 +1152,7 @@ export default function App() {
               developerTools={import.meta.env.DEV}
               onBack={() => setScreen('map')}
               onSelect={handleSelectChapter}
-              onActivatePro={activateProTrial}
+              onActivatePro={openProCheckout}
             />
           </Suspense>
         </MobileContainer>
@@ -1234,8 +1279,10 @@ export default function App() {
             onCheckpoint={handleChapter1Checkpoint}
             onNextChapter={handleProceedToChapter2}
             tier={activeTier}
-            onActivatePro={activateProTrial}
-            onDeactivatePro={deactivateProTrial}
+            proLicense={activeProLicense}
+            onVerifiedProLicense={handleVerifiedProLicense}
+            onActivatePro={activateProDev}
+            onDeactivatePro={deactivateProDev}
           />
         )
       )}
@@ -1248,7 +1295,7 @@ export default function App() {
             tier={activeTier}
             wallet={masterSession.getWallet()}
             developerTools={import.meta.env.DEV}
-            onActivatePro={activateProTrial}
+            onActivatePro={openProCheckout}
             onClose={() => setOverviewOpen(false)}
           />
         </Suspense>
@@ -1337,8 +1384,10 @@ export default function App() {
         isMuted={muted}
         onToggleMute={handleToggleSound}
         tier={activeTier}
-        onActivatePro={activateProTrial}
-        onDeactivatePro={deactivateProTrial}
+        proLicense={activeProLicense}
+        onVerifiedProLicense={handleVerifiedProLicense}
+        onActivatePro={activateProDev}
+        onDeactivatePro={deactivateProDev}
         onRestart={handleStartFreshGame}
         onHelp={openHelp}
       />

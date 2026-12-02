@@ -155,3 +155,53 @@ test('extractChapterOneCarryover preserves exact net liquid funds and debt witho
     debt: 15_000_000,
   })
 })
+
+
+test('verified Pro license persists and Production guard downgrades unsigned or expired Pro state', () => {
+  const storage = new MemoryStorage()
+  const now = 1_760_000_000_000
+
+  // Tampered localStorage with tier='pro' and no license must downgrade in Production
+  storage.setItem(
+    MASTER_SESSION_STORAGE_KEY,
+    JSON.stringify({
+      schemaVersion: 1,
+      activeChapterId: 'chapter-1',
+      tier: 'pro',
+      legacySaveMigrated: true,
+      chapters: {},
+      learnedConcepts: [],
+    }),
+  )
+  const tamperedSession = new MasterSessionManager(storage)
+  assert.equal(tamperedSession.enforceProductionProGuard(false, now), 'pro')
+  assert.equal(tamperedSession.enforceProductionProGuard(true, now), 'free')
+  assert.equal(tamperedSession.getTier(), 'free')
+
+  // Valid server-issued Pro license activates Pro and survives Production guard until expiry
+  const expiresAt = now + 30 * 86_400_000
+  assert.equal(
+    tamperedSession.applyVerifiedProLicense(
+      { token: 'payloadBase64.signatureBase64', orderCode: 'PBPRO8K29XA', expiresAt },
+      now,
+    ),
+    'pro',
+  )
+  const reloaded = new MasterSessionManager(storage)
+  assert.equal(reloaded.enforceProductionProGuard(true, now + 1000), 'pro')
+  assert.equal(reloaded.getProLicense()?.orderCode, 'PBPRO8K29XA')
+
+  // Once expired, Production guard revokes Pro back to Free
+  assert.equal(reloaded.enforceProductionProGuard(true, expiresAt + 1), 'free')
+  assert.equal(reloaded.getProLicense(), null)
+
+  // Explicit clearProLicense clears active license and drops back to Free
+  reloaded.applyVerifiedProLicense(
+    { token: 'payloadBase64.signatureBase64', orderCode: 'PBPRO2A3B4C', expiresAt },
+    now,
+  )
+  assert.equal(reloaded.getTier(), 'pro')
+  reloaded.clearProLicense()
+  assert.equal(reloaded.getTier(), 'free')
+  assert.equal(reloaded.getProLicense(), null)
+})

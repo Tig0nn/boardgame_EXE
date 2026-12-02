@@ -72,11 +72,11 @@ export function CampaignLibrary({ chapters, tier, developerTools = false, onBack
       <section className="campaign-paywall" role="dialog" aria-modal="true" aria-labelledby="campaign-paywall-title">
         <button className="campaign-icon-button campaign-paywall__close" type="button" aria-label="Đóng" onClick={() => setPaywallOpen(false)}>×</button>
         <MonoIcon name="sparkle" size={38} className="campaign-paywall__symbol" />
-        <p className="campaign-eyebrow">PLAYBOARD PRO · 29.000 đ/tháng</p>
+        <p className="campaign-eyebrow">PLAYBOARD PRO · 29.000 đ / 30 ngày</p>
         <h2 id="campaign-paywall-title">Mở rộng hành trình Chương 4–5</h2>
-        <ul><li>Chương 4: Khủng hoảng thị trường &amp; thanh khoản (sau khi xong Ch.3)</li><li>Chương 5: Nhân chuỗi F&amp;B, Nhượng quyền &amp; Gọi vốn 5 Tỷ</li><li>Báo cáo Stress-Test, Cap Table &amp; góc nhìn cố vấn chi tiết</li></ul>
-        <p className="campaign-paywall__note">{developerTools ? 'Chế độ thử nghiệm 29.000 đ/tháng (Dùng thử 0đ).' : 'Bật dùng thử PlayBoard Pro miễn phí ngay trong Cài đặt.'}</p>
-        {tier !== 'pro' && onActivatePro && <button className="campaign-primary-button" type="button" onClick={() => { onActivatePro(); setPaywallOpen(false) }}>Lên gói Pro (Dùng thử 0đ)</button>}
+        <ul><li>Chương 4: Khủng hoảng thị trường &amp; thanh khoản (sau khi xong Ch.3)</li><li>Chương 5: Nhân chuỗi F&amp;B, Nhượng quyền &amp; Gọi vốn 5 Tỷ</li><li>Báo cáo Stress-Test, Cap Table &amp; khôi phục đa thiết bị bằng Mã đơn</li></ul>
+        <p className="campaign-paywall__note">{developerTools ? 'Chế độ thử nghiệm DEV hoặc thanh toán VietQR.' : 'Quét mã VietQR trong Cài đặt · tự động kích hoạt sau vài giây, không cần đăng nhập.'}</p>
+        {tier !== 'pro' && onActivatePro && <button className="campaign-primary-button" type="button" onClick={() => { onActivatePro(); setPaywallOpen(false) }}>{developerTools ? 'Mở cài đặt Pro / DEV' : 'Thanh toán VietQR (29.000 đ / 30 ngày)'}</button>}
         <button className="campaign-secondary-button" type="button" onClick={() => setPaywallOpen(false)}>Để sau</button>
       </section>
     </div>}
