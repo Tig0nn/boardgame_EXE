@@ -1,3 +1,4 @@
+import { PremiumWhatIf } from './PremiumWhatIf'
 import { eventsForGame } from '../../../src/data/events'
 import { canChoose } from '../../../src/game/engine'
 import { money } from '../../../src/game/format'
@@ -186,6 +187,7 @@ export function EventModal({
         </div>
       )}
 
+      <PremiumWhatIf game={game} options={event.options} />
       {/* Danh Sách Các Lựa Chọn Hành Động */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
         {event.options

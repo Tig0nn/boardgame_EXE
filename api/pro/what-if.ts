@@ -1,0 +1,33 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { getProServerConfig, isSupabaseServerConfigured } from '../../src/pro/server/config.ts'
+import { SupabaseProOrderStore, verifySupabaseUserToken } from '../../src/pro/server/supabase.ts'
+import { createGuestSessions } from '../../src/pro/server/guest.ts'
+import { prepareWhatIf } from '../../src/pro/server/what-if.ts'
+import { extractBearerToken, parseJsonObject, readRequestBody, sendProJson } from '../../src/pro/server/http.ts'
+
+export default async function handler(req: IncomingMessage & {body?:unknown}, res:ServerResponse):Promise<void> {
+ if(req.method!=='GET' && req.method!=='POST'){res.statusCode=405;res.end();return}
+ const config=getProServerConfig()
+ if(!isSupabaseServerConfigured(config)){sendProJson(res,{status:503,body:{ok:false,error:'Quota chưa được cấu hình.'}});return}
+ try {
+  const token=extractBearerToken(req)
+  const user=token?await verifySupabaseUserToken(token,config):null
+  if(token&&!user){sendProJson(res,{status:401,body:{ok:false,error:'Phiên đăng nhập hết hạn.'}});return}
+  let subject:string
+  if(user) subject='user:'+user.id
+  else {
+   const guest=createGuestSessions(Buffer.from(config.guestSecret??''))(req.headers.cookie)
+   if(guest.cookie)res.setHeader('Set-Cookie',guest.cookie)
+   subject='guest:'+guest.id
+  }
+  const prepared=req.method==='POST'?prepareWhatIf(parseJsonObject(await readRequestBody(req, 1_100_000))):null
+  const store=new SupabaseProOrderStore(config.supabaseUrl,config.supabaseServiceRoleKey)
+  const quota=await store.rpc<{allowed:boolean;premium:boolean;remaining:number|null;day:string}>('pro_whatif_quota',{
+   p_subject:subject,p_request:prepared?.requestId??null,p_fingerprint:prepared?.fingerprint??null,
+  })
+  sendProJson(res,{status:quota.allowed?200:429,body:{ok:quota.allowed,quota,...(prepared&&quota.allowed?{preview:prepared.result}:{}),...(!quota.allowed?{error:'Đã dùng hết 2 lượt What-if hôm nay.'}:{})}})
+ } catch(err) {
+  const invalid=err instanceof Error && ['WHATIF_INPUT_INVALID','GUEST_SESSION_INVALID'].includes(err.message)
+  sendProJson(res,{status:invalid?400:503,body:{ok:false,error:invalid?'Yêu cầu What-if không hợp lệ.':'Chưa xác minh được quota. Ván chơi vẫn giữ nguyên.'}})
+ }
+}

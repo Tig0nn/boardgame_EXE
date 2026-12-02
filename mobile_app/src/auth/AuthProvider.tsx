@@ -4,7 +4,6 @@ import {
   applyMergedLicenseToSnapshot,
   detectProgressConflict,
   hasMeaningfulProgress,
-  mergeProEntitlement,
   type CloudSaveBundle,
 } from '../../../src/game/cloud-sync.ts'
 import type { ProLicenseRecord } from '../../../src/game/entitlements.ts'
@@ -64,6 +63,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
 
   const runInitialSyncForUser = useCallback(async (supaUser: User) => {
     const profile = extractCloudProfile(supaUser)
+    const expectedUserId = supaUser.id
+    licenseUpdatedRef.current(null)
+    setPendingConflict(null)
     setUser(profile)
     setSyncStatus('syncing')
     setSyncError(null)
@@ -76,11 +78,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         fetchMyProEntitlement().catch(() => null),
       ])
 
+      if(syncedUserIdRef.current !== expectedUserId) return
       const localBundle = readLocalRef.current()
-      const mergedLicense = mergeProEntitlement(
-        localBundle.masterSnapshot.proLicense,
-        myPro?.license ?? cloudBundle?.masterSnapshot.proLicense,
-      )
+      const mergedLicense = myPro?.license ?? null
+      licenseUpdatedRef.current(mergedLicense)
 
       if (detectProgressConflict(localBundle, cloudBundle)) {
         if (mergedLicense) {
@@ -138,6 +139,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     const handleSessionUser = (sessionUser: User | null) => {
       if (!mounted) return
       if (!sessionUser) {
+        licenseUpdatedRef.current(null)
         syncedUserIdRef.current = null
         setUser(null)
         setPendingConflict(null)
@@ -179,6 +181,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       window.clearTimeout(pushTimerRef.current)
       pushTimerRef.current = null
     }
+    licenseUpdatedRef.current(null)
     await signOutGoogle()
     syncedUserIdRef.current = null
     setUser(null)
@@ -195,10 +198,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     try {
       const localBundle = readLocalRef.current()
       const myPro = await fetchMyProEntitlement().catch(() => null)
-      const mergedLicense = mergeProEntitlement(
-        localBundle.masterSnapshot.proLicense,
-        myPro?.license,
-      )
+      if(syncedUserIdRef.current !== user.id) return
+      const mergedLicense = myPro?.license ?? null
+      licenseUpdatedRef.current(mergedLicense)
       const nextBundle: CloudSaveBundle = {
         masterSnapshot: applyMergedLicenseToSnapshot(
           localBundle.masterSnapshot,
@@ -225,16 +227,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       setSyncStatus('syncing')
       setSyncError(null)
       try {
+        const expectedUserId=user.id
+        const myPro=await fetchMyProEntitlement().catch(()=>null)
+        if(syncedUserIdRef.current!==expectedUserId)return
+        const verifiedLicense=myPro?.license??null
+        licenseUpdatedRef.current(verifiedLicense)
         const chosen = choice === 'cloud' ? pendingConflict.cloud : pendingConflict.local
         const mergedBundle: CloudSaveBundle = {
           masterSnapshot: applyMergedLicenseToSnapshot(
             chosen.masterSnapshot,
-            pendingConflict.mergedLicense,
+            verifiedLicense,
             !import.meta.env.DEV,
           ),
           chapter1Save: chosen.chapter1Save,
         }
-        applySyncedRef.current(mergedBundle, pendingConflict.mergedLicense)
+        applySyncedRef.current(mergedBundle, verifiedLicense)
         const pushedAt = await pushCloudProgress(user.id, mergedBundle)
         setPendingConflict(null)
         setLastSyncedAt(pushedAt)
@@ -256,6 +263,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       const targetUserId = user.id
       pushTimerRef.current = window.setTimeout(() => {
         pushTimerRef.current = null
+        if(syncedUserIdRef.current!==targetUserId)return
         const bundle = bundleOverride ?? readLocalRef.current()
         setSyncStatus('syncing')
         void pushCloudProgress(targetUserId, bundle)

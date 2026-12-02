@@ -1,5 +1,4 @@
 import {
-  PAID_ORDER_TTL_SECONDS,
   PENDING_ORDER_TTL_SECONDS,
   getProServerConfig,
   isBankConfigured,
@@ -27,6 +26,7 @@ export interface ProApiResult {
 export interface ProHandlerContext {
   config?: ProServerConfig
   store?: ProOrderStore | null
+  authenticate?: (token?: string | null) => Promise<string | null>
   now?: number
 }
 
@@ -43,12 +43,10 @@ function resolveDeps(ctx: ProHandlerContext): {
 
 async function resolveRequesterUserId(
   accessToken: string | null | undefined,
-  explicitUserId: string | null | undefined,
+  ctx: ProHandlerContext,
   config: ProServerConfig,
 ): Promise<string | null> {
-  if (typeof explicitUserId === 'string' && explicitUserId.trim().length > 0) {
-    return explicitUserId.trim()
-  }
+  if (ctx.authenticate) return ctx.authenticate(accessToken)
   const verified = await verifySupabaseUserToken(accessToken, config)
   return verified?.id ?? null
 }
@@ -103,7 +101,10 @@ export async function handleCreateOrder(
   const { config, store, now } = resolveDeps(params)
   const clientIp = params.clientIp ?? '127.0.0.1'
 
-  if (!store) {
+  if (!config.purchasesEnabled) return {status:503,body:{ok:false,error:'Thanh toán đang tạm khóa.'}}
+  const owner = await resolveRequesterUserId(params.accessToken, params, config)
+  if (!owner) return {status:401,body:{ok:false,error:'Đăng nhập Google trước khi mua Premium.'}}
+  if (!store?.settlePayment) {
     return {
       status: 503,
       body: {
@@ -148,11 +149,7 @@ export async function handleCreateOrder(
     }
   }
 
-  const requesterUserId = await resolveRequesterUserId(
-    params.accessToken,
-    params.userId,
-    config,
-  )
+  const requesterUserId = owner
 
   const record: ProOrderRecord = {
     orderCode,
@@ -193,9 +190,9 @@ export async function handleCreateOrder(
 }
 
 export async function handleOrderStatus(
-  params: ProHandlerContext & { orderCodeRaw: unknown },
+  params: ProHandlerContext & { orderCodeRaw: unknown; accessToken?: string | null },
 ): Promise<ProApiResult> {
-  const { store, now } = resolveDeps(params)
+  const { config, store, now } = resolveDeps(params)
   if (!store) {
     return {
       status: 503,
@@ -211,8 +208,10 @@ export async function handleOrderStatus(
     }
   }
 
+  const requester = await resolveRequesterUserId(params.accessToken, params, config)
+  if (!requester) return {status:401,body:{ok:false,error:'Đăng nhập Google để xem đơn.'}}
   const order = await store.getOrder(orderCode)
-  if (!order) {
+  if (!order || !order.userId || order.userId !== requester) {
     return {
       status: 404,
       body: { ok: false, error: 'Không tìm thấy mã đơn hoặc đơn đã hết hạn.' },
@@ -279,6 +278,8 @@ interface NormalizedBankTransfer {
   txId: string
   amountVnd: number
   descriptionText: string
+  account?: string
+  bank?: string
 }
 
 function extractIncomingTransfers(
@@ -291,7 +292,7 @@ function extractIncomingTransfers(
 
   if (provider === 'sepay') {
     const obj = payload as Record<string, unknown>
-    const transferType = typeof obj.transferType === 'string' ? obj.transferType.toLowerCase() : 'in'
+    const transferType = typeof obj.transferType === 'string' ? obj.transferType.toLowerCase() : ''
     if (transferType !== 'in') {
       return { transfers: [], skippedOutgoing: 1 }
     }
@@ -302,9 +303,9 @@ function extractIncomingTransfers(
     const text = [obj.code, obj.content, obj.description]
       .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
       .join(' ')
-    const txId = String(obj.id ?? obj.referenceCode ?? '').trim()
+    const txId = Number.isSafeInteger(obj.id) && Number(obj.id) > 0 ? String(obj.id) : ''
     return {
-      transfers: [{ txId, amountVnd: Math.round(amountRaw), descriptionText: text }],
+      transfers: [{ txId, amountVnd: amountRaw, descriptionText: text, account: String(obj.accountNumber ?? ''), bank: String(obj.gateway ?? '') }],
       skippedOutgoing: 0,
     }
   }
@@ -402,81 +403,28 @@ export async function handleBankWebhook(
       continue
     }
 
-    const txKey = `${provider}:${tx.txId || `${orderCode}:${tx.amountVnd}:${now}`}`
-    if (await store.hasProcessedTransaction(txKey)) {
-      alreadyProcessed += 1
-      continue
+    // New SePay flow only; old payOS numeric codes never match PBPRO.
+    if (provider !== 'sepay' || !tx.txId || tx.account !== config.bankAccount ||
+        tx.bank !== 'MBBank' || config.bankCode !== 'MBBank' || !Number.isSafeInteger(tx.amountVnd)) {
+      ignored += 1; continue
     }
-
+    if (!store.settlePayment) return {status:503,body:{ok:false,error:'Atomic settlement unavailable'}}
     const order = await store.getOrder(orderCode)
-    if (!order) {
-      ignored += 1
-      continue
-    }
-
-    if (order.status === 'paid' && order.licenseToken) {
-      await store.markTransactionProcessed(txKey, orderCode, PAID_ORDER_TTL_SECONDS)
-      alreadyProcessed += 1
-      continue
-    }
-
-    if (tx.amountVnd < order.amountVnd) {
-      await store.saveOrder(
-        {
-          ...order,
-          status: 'underpaid',
-          paidAmountVnd: tx.amountVnd,
-          transactionId: txKey,
-          provider,
-        },
-        PENDING_ORDER_TTL_SECONDS,
-      )
-      await store.markTransactionProcessed(txKey, orderCode, PENDING_ORDER_TTL_SECONDS)
-      underpaid.push({
-        orderCode,
-        paidAmountVnd: tx.amountVnd,
-        expectedVnd: order.amountVnd,
-      })
-      continue
-    }
-
-    const licenseExpiresAt = now + config.durationDays * 86_400_000
-    const issued = await signProLicense(
-      { orderCode, issuedAt: now, expiresAt: licenseExpiresAt },
-      config.licenseSecret,
-    )
-
-    await store.saveOrder(
-      {
-        ...order,
-        status: 'paid',
-        paidAt: now,
-        paidAmountVnd: tx.amountVnd,
-        licenseToken: issued.token,
-        licenseExpiresAt: issued.expiresAt,
-        transactionId: txKey,
-        provider,
-      },
-      PAID_ORDER_TTL_SECONDS,
-    )
-    await store.markTransactionProcessed(txKey, orderCode, PAID_ORDER_TTL_SECONDS)
-
-    if (order.userId && store.saveUserEntitlement) {
-      await store.saveUserEntitlement({
-        userId: order.userId,
-        orderCode,
-        token: issued.token,
-        expiresAt: issued.expiresAt,
-      })
-    }
-
-    activated.push({ orderCode, expiresAt: issued.expiresAt })
+    if (!order?.userId || order.amountVnd !== 29000 || tx.amountVnd > order.amountVnd) { ignored += 1; continue }
+    const txKey = provider + ':' + tx.txId
+    const issued = await signProLicense({orderCode,issuedAt:now,expiresAt:now + 30 * 86400000},config.licenseSecret)
+    const result = await store.settlePayment({orderCode,userId:order.userId,txKey,amountVnd:tx.amountVnd,now,token:issued.token,expiresAt:issued.expiresAt})
+    if (result === 'paid') activated.push({orderCode,expiresAt:issued.expiresAt})
+    else if (result === 'duplicate') alreadyProcessed += 1
+    else if (result === 'underpaid') underpaid.push({orderCode,paidAmountVnd:tx.amountVnd,expectedVnd:order.amountVnd})
+    else ignored += 1
   }
 
   return {
     status: 200,
     body: {
       ok: true,
+      success: true,
       provider,
       activated,
       underpaid,
@@ -524,8 +472,10 @@ export async function handleRestoreOrder(
     }
   }
 
+  const requester = await resolveRequesterUserId(params.accessToken, params, config)
+  if (!requester) return {status:401,body:{ok:false,error:'Đăng nhập Google để xem đơn.'}}
   const order = await store.getOrder(orderCode)
-  if (!order) {
+  if (!order || !order.userId || order.userId !== requester) {
     return {
       status: 404,
       body: { ok: false, error: 'Không tìm thấy mã đơn này trên hệ thống.' },
@@ -562,26 +512,6 @@ export async function handleRestoreOrder(
     }
   }
 
-  const requesterUserId = await resolveRequesterUserId(
-    params.accessToken,
-    params.userId,
-    config,
-  )
-  let claimedToAccount = false
-  if (requesterUserId && (!order.userId || order.userId === requesterUserId)) {
-    if (!order.userId) {
-      await store.saveOrder({ ...order, userId: requesterUserId }, PAID_ORDER_TTL_SECONDS)
-    }
-    if (store.saveUserEntitlement) {
-      await store.saveUserEntitlement({
-        userId: requesterUserId,
-        orderCode,
-        token: order.licenseToken,
-        expiresAt: order.licenseExpiresAt,
-      })
-      claimedToAccount = true
-    }
-  }
 
   return {
     status: 200,
@@ -589,7 +519,7 @@ export async function handleRestoreOrder(
       ok: true,
       orderCode,
       tier: 'pro',
-      claimedToAccount,
+      claimedToAccount: false,
       license: {
         token: order.licenseToken,
         orderCode,
@@ -616,7 +546,7 @@ export async function handleMyProEntitlement(
 
   const requesterUserId = await resolveRequesterUserId(
     params.accessToken,
-    params.userId,
+    params,
     config,
   )
   if (!requesterUserId) {
@@ -634,6 +564,10 @@ export async function handleMyProEntitlement(
     }
   }
 
+  const paid = await store.getOrder(entitlement.orderCode)
+  if (!paid || paid.status !== 'paid' || paid.userId !== requesterUserId || paid.licenseToken !== entitlement.token || paid.licenseExpiresAt !== entitlement.expiresAt) {
+    return {status:200,body:{ok:true,tier:'free',license:null}}
+  }
   if (config.licenseSecret) {
     const verified = await verifyProLicense(entitlement.token, config.licenseSecret, now)
     if (!verified.valid) {
@@ -659,7 +593,7 @@ export async function handleMyProEntitlement(
 }
 
 export async function handleVerifyLicense(
-  params: ProHandlerContext & { token: unknown },
+  params: ProHandlerContext & { token: unknown; accessToken?: string | null },
 ): Promise<ProApiResult> {
   const { config, now } = resolveDeps(params)
   if (!config.licenseSecret) {
@@ -669,6 +603,10 @@ export async function handleVerifyLicense(
     }
   }
 
+  const mine = await handleMyProEntitlement(params)
+  if (mine.status !== 200 || mine.body.tier !== 'pro' || (mine.body.license as {token?:string})?.token !== params.token) {
+    return {status:200,body:{ok:true,valid:false,tier:'free'}}
+  }
   const verified = await verifyProLicense(params.token, config.licenseSecret, now)
   if (!verified.valid) {
     return {

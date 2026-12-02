@@ -17,11 +17,11 @@ export const PRO_SUBSCRIPTION_PLAN = {
   durationDays: 30,
   priceLabel: '29.000 đ / 30 ngày',
   trialLabel: 'Thanh toán VietQR',
-  billingNote: 'Chuyển khoản VietQR · Tự động mở khóa 30 ngày không cần đăng nhập',
+  billingNote: '29.000đ / 30 ngày (720 giờ) · Cần đăng nhập Google trước khi mua',
   benefits: [
     'Mở khóa Chương 4 (Khủng hoảng thị trường) & Chương 5 (Nhân chuỗi & Gọi vốn) sau khi hoàn thành chương liền trước',
-    'Báo cáo Stress-Test, Cap Table & dòng tiền chi tiết cuối mỗi quý',
-    'Góc nhìn cố vấn chiến lược chuyên sâu theo từng kịch bản vĩ mô · Khôi phục bằng Mã đơn',
+    'What-if không giới hạn; Free có 2 lượt mỗi ngày',
+    'Khôi phục Premium bằng cùng tài khoản Google',
   ] as const,
 } as const
 

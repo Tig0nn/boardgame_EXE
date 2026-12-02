@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleVerifyLicense } from '../../src/pro/server/handlers.ts'
-import { parseJsonObject, readRequestBody, rejectMethod, sendProJson } from '../../src/pro/server/http.ts'
+import { extractBearerToken, parseJsonObject, readRequestBody, rejectMethod, sendProJson } from '../../src/pro/server/http.ts'
 
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
@@ -13,7 +13,7 @@ export default async function handler(
 
   try {
     const body = parseJsonObject(await readRequestBody(req))
-    const result = await handleVerifyLicense({ token: body.token })
+    const result = await handleVerifyLicense({ token: body.token, accessToken: extractBearerToken(req) })
     sendProJson(res, result)
   } catch (err) {
     console.error('[pro/verify]', err)

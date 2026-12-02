@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleOrderStatus } from '../../src/pro/server/handlers.ts'
-import { readQueryParam, rejectMethod, sendProJson } from '../../src/pro/server/http.ts'
+import { extractBearerToken, readQueryParam, rejectMethod, sendProJson } from '../../src/pro/server/http.ts'
 
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
@@ -13,7 +13,7 @@ export default async function handler(
 
   try {
     const orderCode = readQueryParam(req.url, 'orderCode')
-    const result = await handleOrderStatus({ orderCodeRaw: orderCode })
+    const result = await handleOrderStatus({ orderCodeRaw: orderCode, accessToken: extractBearerToken(req) })
     sendProJson(res, result)
   } catch (err) {
     console.error('[pro/order-status]', err)

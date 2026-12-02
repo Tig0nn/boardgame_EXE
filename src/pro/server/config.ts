@@ -6,6 +6,8 @@ export const PENDING_ORDER_TTL_SECONDS = 24 * 60 * 60
 export const PAID_ORDER_TTL_SECONDS = 400 * 24 * 60 * 60
 
 export interface ProServerConfig {
+  purchasesEnabled?: boolean
+  guestSecret?: string
   bankCode: string
   bankAccount: string
   bankAccountName: string
@@ -19,12 +21,6 @@ export interface ProServerConfig {
   supabaseUrl: string
   supabaseServiceRoleKey: string
   isProduction: boolean
-}
-
-function readPositiveInt(raw: string | undefined, fallback: number): number {
-  if (!raw) return fallback
-  const parsed = Number.parseInt(raw, 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
 export function getProServerConfig(
@@ -46,11 +42,13 @@ export function getProServerConfig(
   const rawSupabaseUrl = (env.SUPABASE_URL ?? env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
 
   return {
+    purchasesEnabled: env.PRO_PURCHASES_ENABLED === '1',
+    guestSecret: env.PRO_GUEST_SECRET ?? '',
     bankCode: (env.PRO_BANK_CODE ?? '').trim(),
     bankAccount: (env.PRO_BANK_ACCOUNT ?? '').trim(),
     bankAccountName: (env.PRO_BANK_ACCOUNT_NAME ?? '').trim(),
-    priceVnd: readPositiveInt(env.PRO_PRICE_VND, DEFAULT_PRO_PRICE_VND),
-    durationDays: readPositiveInt(env.PRO_DURATION_DAYS, DEFAULT_PRO_DURATION_DAYS),
+    priceVnd: DEFAULT_PRO_PRICE_VND,
+    durationDays: DEFAULT_PRO_DURATION_DAYS,
     licenseSecret,
     sepayWebhookApiKey: (env.SEPAY_WEBHOOK_API_KEY ?? '').trim(),
     cassoSecureToken: (env.CASSO_SECURE_TOKEN ?? '').trim(),

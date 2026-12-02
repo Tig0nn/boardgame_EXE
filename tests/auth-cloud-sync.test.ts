@@ -76,6 +76,12 @@ function createMockSupabaseFetch() {
       return new Response(JSON.stringify({ error: 'invalid jwt' }), { status: 401 })
     }
 
+    if(parsed.pathname === '/rest/v1/rpc/pro_settle_sepay') {
+      const i=JSON.parse(String(init?.body)),o=orders.get(i.p_order)!
+      o.status='paid';o.paid_at=i.p_issued;o.license_token=i.p_token;o.license_expires_at=i.p_expires
+      entitlements.set(String(o.user_id),{user_id:o.user_id,order_code:i.p_order,license_token:i.p_token,expires_at:i.p_expires})
+      return new Response(JSON.stringify('paid'),{status:200})
+    }
     if (parsed.pathname === '/rest/v1/pro_orders') {
       if (method === 'GET') {
         const eqParam = parsed.searchParams.get('order_code') ?? ''
@@ -216,7 +222,7 @@ test('mergeProEntitlement keeps longest valid license across local/cloud and rep
   assert.equal(reloaded.enforceProductionProGuard(true, now + 1000), 'pro')
 })
 
-test('SupabaseProOrderStore unifies VietQR orders, webhook entitlements, /me, and guest order claiming', async () => {
+test('SupabaseProOrderStore uses atomic RPC and account-only restore, rejects guest claiming', async () => {
   const now = 1_760_000_000_000
   const { fakeFetch, entitlements } = createMockSupabaseFetch()
   const store = new SupabaseProOrderStore(
@@ -229,6 +235,7 @@ test('SupabaseProOrderStore unifies VietQR orders, webhook entitlements, /me, an
     ...getProServerConfig({
       SUPABASE_URL: 'https://demo.supabase.co',
       SUPABASE_SERVICE_ROLE_KEY: 'service-role-secret',
+      PRO_PURCHASES_ENABLED:'1',
       PRO_BANK_CODE: 'MBBank',
       PRO_BANK_ACCOUNT: '0123456789',
       SEPAY_WEBHOOK_API_KEY: 'sepay-test-key',
@@ -241,12 +248,13 @@ test('SupabaseProOrderStore unifies VietQR orders, webhook entitlements, /me, an
   assert.equal(verifiedUser?.id, 'user-google-1')
   assert.equal(await verifySupabaseUserToken('bad-token', config, fakeFetch), null)
 
+  const authenticate=async(token?:string|null)=>token==='B'?'user-google-2':token==='A'?'user-google-1':null
   // 1. Logged-in user creates order -> bound to userId; webhook automatically writes pro_entitlements
   const createdOrder = await handleCreateOrder({
     store,
     config,
     now,
-    userId: 'user-google-1',
+    authenticate,accessToken:'A',
     clientIp: '10.1.0.1',
   })
   assert.equal(createdOrder.status, 200)
@@ -258,7 +266,7 @@ test('SupabaseProOrderStore unifies VietQR orders, webhook entitlements, /me, an
     config,
     now: now + 4000,
     headers: { authorization: 'Apikey sepay-test-key' },
-    rawBody: { id: 'tx-supa-1', transferType: 'in', transferAmount: 29_000, content: linkedOrderCode },
+    rawBody: { id: 1,accountNumber:'0123456789',gateway:'MBBank', transferType: 'in', transferAmount: 29_000, content: linkedOrderCode },
   })
   assert.equal(webhookRes.status, 200)
   assert.equal(entitlements.has('user-google-1'), true)
@@ -267,46 +275,17 @@ test('SupabaseProOrderStore unifies VietQR orders, webhook entitlements, /me, an
     store,
     config,
     now: now + 5000,
-    userId: 'user-google-1',
+    authenticate,accessToken:'A',
   })
   assert.equal(myPro.status, 200)
   assert.equal(myPro.body.tier, 'pro')
   assert.equal((myPro.body.license as { orderCode: string }).orderCode, linkedOrderCode)
 
-  // 2. Guest buys without login, then signs into a second Google account and claims order via restore
-  const guestOrder = await handleCreateOrder({
-    store,
-    config,
-    now: now + 10_000,
-    clientIp: '10.1.0.2',
-  })
-  const guestCode = String(guestOrder.body.orderCode)
-  await handleBankWebhook({
-    store,
-    config,
-    now: now + 12_000,
-    headers: { authorization: 'Apikey sepay-test-key' },
-    rawBody: { id: 'tx-supa-2', transferType: 'in', transferAmount: 29_000, content: guestCode },
-  })
-
-  const claimed = await handleRestoreOrder({
-    store,
-    config,
-    now: now + 15_000,
-    orderCodeRaw: guestCode,
-    userId: 'user-google-2',
-    clientIp: '10.1.0.2',
-  })
-  assert.equal(claimed.status, 200)
-  assert.equal(claimed.body.claimedToAccount, true)
-
-  const user2Pro = await handleMyProEntitlement({
-    store,
-    config,
-    now: now + 20_000,
-    userId: 'user-google-2',
-  })
-  assert.equal(user2Pro.status, 200)
-  assert.equal(user2Pro.body.tier, 'pro')
-  assert.equal((user2Pro.body.license as { orderCode: string }).orderCode, guestCode)
+  // Guessing A's order does not authorize B; guests cannot create/claim a purchase.
+  const other=await handleRestoreOrder({store,config,now:now+10000,authenticate,accessToken:'B',orderCodeRaw:linkedOrderCode})
+  assert.equal(other.status,404)
+  const guest=await handleCreateOrder({store,config,now:now+10000,authenticate})
+  assert.equal(guest.status,401)
+  const user2=await handleMyProEntitlement({store,config,now:now+10000,authenticate,accessToken:'B'})
+  assert.equal(user2.body.tier,'free')
 })

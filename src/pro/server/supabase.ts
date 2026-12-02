@@ -1,5 +1,5 @@
 import { isSupabaseServerConfigured, type ProServerConfig } from './config.ts'
-import type { ProOrderRecord, ProOrderStatus, ProOrderStore, RateLimitDecision } from './redis.ts'
+import type { ProOrderRecord, ProOrderStatus, ProOrderStore, RateLimitDecision, SettlementInput, SettlementResult } from './redis.ts'
 
 export interface ProUserEntitlement {
   userId: string
@@ -109,6 +109,16 @@ export class SupabaseProOrderStore implements ProOrderStore {
       'Content-Type': 'application/json',
       ...(prefer ? { Prefer: prefer } : {}),
     }
+  }
+
+  async rpc<T>(name: string, input: Record<string, unknown>): Promise<T> {
+    const res=await this.fetchFn(this.baseUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:this.headers(),body:JSON.stringify(input)})
+    if(!res.ok) throw Error('Supabase RPC refused: '+res.status)
+    return await res.json() as T
+  }
+
+  async settlePayment(i: SettlementInput): Promise<SettlementResult> {
+    return this.rpc<SettlementResult>('pro_settle_sepay',{p_order:i.orderCode,p_user:i.userId,p_tx:i.txKey,p_amount:i.amountVnd,p_token:i.token,p_issued:i.now,p_expires:i.expiresAt})
   }
 
   async getOrder(orderCode: string): Promise<ProOrderRecord | null> {
@@ -244,8 +254,8 @@ export async function verifySupabaseUserToken(
       },
     })
     if (!res.ok) return null
-    const data = (await res.json()) as { id?: unknown; email?: unknown }
-    if (typeof data.id !== 'string' || data.id.length === 0) return null
+    const data = (await res.json()) as { id?: unknown; email?: unknown; is_anonymous?: boolean }
+    if (typeof data.id !== 'string' || data.id.length === 0 || data.is_anonymous === true) return null
     return {
       id: data.id,
       ...(typeof data.email === 'string' ? { email: data.email } : {}),
