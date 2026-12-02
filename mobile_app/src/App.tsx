@@ -283,6 +283,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
               onHome={onHome || onRestart}
               onToggleMute={toggleMute}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenFox={() => { if (!busy.current) setFoxOpen(true) }}
             />
             <BottomControls
               onRollClick={rollDice}
@@ -290,7 +291,6 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
               lastDiceValue={game.dice || undefined}
               onBagClick={() => { if (!busy.current) setOverlay('portfolio') }}
               onGuideClick={() => { if (!busy.current) onHelp?.() }}
-              onFoxClick={() => { if (!busy.current) setFoxOpen(true) }}
             />
           </>
         }
