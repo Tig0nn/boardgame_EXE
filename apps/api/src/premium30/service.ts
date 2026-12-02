@@ -19,10 +19,15 @@ export class Premium30Service{
  }
  private async tx<T>(kind:'api'|'fulfillment',work:(c:PoolClient)=>Promise<T>,owner?:string){
   if(owner)z.uuid().parse(owner)
-  const c=await (kind==='api'?this.reader:this.writer).connect()
+  const pool=kind==='api'?this.reader:this.writer
+  // Docker port publishing changes the server's internal IP. Check the actual
+  // configured client endpoint, then the authenticated role/database identity.
+  const endpoint=new URL(pool.options.connectionString??'')
+  if(endpoint.hostname!=='127.0.0.1'||endpoint.href!==new URL(this.cfg.databaseUrl).href)throw unavailable()
+  const c=await pool.connect()
   try{
-   const identity=(await c.query<{role:string;db:string;host:string}>('SELECT current_user role,current_database() db,host(inet_server_addr()) host')).rows[0]
-   if(identity.role!=='exe_p30_'+kind||identity.db!==new URL(this.cfg.databaseUrl).pathname.slice(1)||identity.host!=='127.0.0.1')throw unavailable()
+   const identity=(await c.query<{role:string;db:string}>('SELECT current_user role,current_database() db')).rows[0]
+   if(identity.role!=='exe_p30_'+kind||identity.db!==new URL(this.cfg.databaseUrl).pathname.slice(1))throw unavailable()
    await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='2s';SET LOCAL statement_timeout='5s';SET LOCAL timezone='UTC'")
    if(owner)await c.query("SELECT set_config('exe.billing_owner',$1,true)",[owner])
    const value=await work(c);await c.query('COMMIT');return value

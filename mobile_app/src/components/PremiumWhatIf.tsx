@@ -11,7 +11,8 @@ export function PremiumWhatIf({game,options}:{game:GameState;options:Option[]}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const keys=useRef(new Map<string,string>()),latest=useRef(game)
  useEffect(()=>{latest.current=game},[game])
- if(options.length<2)return null
+ const available=options.filter(option=>canChoose(game,option.id))
+ if(available.length<2)return null
  async function preview(optionId:string){
   if(busy)return
   const source=game,key=[source.seed,source.turn,source.eventId,source.log.length,optionId].join(':')
@@ -26,7 +27,7 @@ export function PremiumWhatIf({game,options}:{game:GameState;options:Option[]}){
  }
  return <details className="premium-card"><summary>What-if · {state.ready?(state.premium?'Không giới hạn':`${state.remaining??0} lượt còn lại`):'Chưa xác minh lượt'}</summary>
   <p>Mô phỏng tác động ngay sau một quyết định bằng engine hiện có; không phải dự báo kết quả cả ván.</p>
-  <div className="premium-card__actions">{options.map(option=><button type="button" key={option.id} disabled={busy||!state.ready||!state.premium&&state.remaining===0||!canChoose(game,option.id)} onClick={()=>{void preview(option.id)}}>Thử: {option.label}</button>)}</div>
+  <div className="premium-card__actions">{available.map(option=><button type="button" key={option.id} disabled={busy||!state.ready||!state.premium&&state.remaining===0} onClick={()=>{void preview(option.id)}}>Thử: {option.label}</button>)}</div>
   {message&&<p role="status" aria-live="polite">{message}</p>}
  </details>
 }
