@@ -7,6 +7,7 @@ export interface BottomControlsProps {
   onBagClick?: () => void;
   onPortfolioClick?: () => void;
   onGuideClick?: () => void;
+  onFoxClick?: () => void;
   onLogClick?: () => void;
   lastDiceValue?: number;
   disabled?: boolean;
@@ -24,6 +25,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
   onBagClick,
   onPortfolioClick,
   onGuideClick,
+  onFoxClick,
   onLogClick,
   lastDiceValue,
   disabled,
@@ -253,6 +255,39 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
             }}
           />
         </button>
+
+        {/* Cáo nằm cùng lớp điều khiển nổi với Túi đồ/Sổ tay, không bị canvas che. */}
+        {onFoxClick && (
+          <button
+            type="button"
+            onClick={() => { sound.playClick(); onFoxClick() }}
+            title="Hỏi Cáo EXE về ván chơi"
+            aria-label="Mở Cáo EXE"
+            style={{
+              border: '2px solid #FDBA74',
+              borderRadius: '16px',
+              background: 'linear-gradient(180deg, #FFF7ED, #FED7AA)',
+              color: '#9A3412',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '2px',
+              padding: '4px',
+              marginBottom: '6px',
+              minWidth: '54px',
+              minHeight: '56px',
+              width: 'clamp(54px, 14vw, 64px)',
+              flexShrink: 0,
+              fontWeight: 900,
+            }}
+          >
+            <span aria-hidden="true" style={{ fontSize: '26px', lineHeight: 1 }}>🦊</span>
+            <span style={{ fontSize: '11px', lineHeight: 1 }}>CÁO</span>
+          </button>
+        )}
 
         {/* Bên Phải: Nút Sổ Tay (Kiến Thức) (Icon Huy Hiệu Gỗ To Đẹp) */}
         <button
