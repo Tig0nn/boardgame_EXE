@@ -1,0 +1,13 @@
+{
+  "id": "billing-pilot-0000",
+  "targetProject": "whafkpoyjevhicmsfwtr",
+  "sql": "apps/api/drizzle-proposals/pilot/0000_billing_pilot.PROPOSED.sql",
+  "sha256Utf8Lf": "2d81e512619baf1588546f7c68f4df67c932f2d0160e6243ad1252d559f9cb4e",
+  "status": "PROPOSED_NOT_APPLIED",
+  "journal": "billing_pilot.migration_journal",
+  "gameplayMigrationJournal": "DO_NOT_USE",
+  "defaultSales": false,
+  "seededBuyers": 0,
+  "credentialProvisioning": "SEPARATE_OWNER_APPROVAL",
+  "rollback": "DISABLE_NEW_PURCHASES_NOT_DROP_OR_AUTO_RESTORE"
+}

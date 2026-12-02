@@ -1,0 +1,53 @@
+{
+  "format": "EXE_BILLING_OFF_RELEASE_PROPOSAL_V1",
+  "authorized": false,
+  "sourceReference": "99aea50ab92a7c548c972bddd94d6b9c38d18428",
+  "mainBaseline": "986244606d14d15ccd6b10abe20bd64b8887a76e",
+  "repository": "Tig0nn/boardgame_EXE",
+  "releaseBranch": "codex/exe-payment-release-review",
+  "supabaseProjectRef": "whafkpoyjevhicmsfwtr",
+  "migrationBundleSha256": "4887b16b97081ac98de99ebd4d9716f5fb9abd5b6a172a5235c7f14ad097ccb2",
+  "render": {
+    "workspaceId": "tea-d9b023daeets73a1rr9g",
+    "proposedServiceName": "exe-premium-billing-api",
+    "existingServiceId": null,
+    "plan": "free",
+    "region": "singapore",
+    "autoDeploy": false,
+    "rootDirectory": "",
+    "buildCommand": "npm ci --include=dev && npm ci --prefix apps/api --include=dev && npm ci --prefix apps/billing-web --include=dev && npm run build --prefix apps/api && npm run build --prefix apps/billing-web",
+    "startCommand": "node apps/api/dist/apps/api/src/billing/pilot-entrypoint.js",
+    "healthCheckPath": "/ready",
+    "remainingQuotaVerified": false
+  },
+  "runtimePublicConfig": {
+    "EXE_PILOT_MODE": "live",
+    "EXE_PILOT_PROJECT_REF": "whafkpoyjevhicmsfwtr",
+    "EXE_PILOT_WEB_ENABLED": "1",
+    "EXE_PILOT_PURCHASES": "0",
+    "EXE_PILOT_CHECKOUT_POLICY": "independent_internal",
+    "EXE_PILOT_DEPLOY_APPROVAL": null,
+    "EXE_PILOT_INDEPENDENT_APPROVAL": null,
+    "EXE_PILOT_CHANNEL": null,
+    "EXE_PILOT_EPOCH": null,
+    "EXE_PILOT_RETURN_ORIGIN": null
+  },
+  "privateServerVariablesRequired": [
+    "PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY",
+    "EXE_PILOT_RECIPIENT_ACCOUNT", "EXE_PILOT_RECIPIENT_BIN",
+    "EXE_PILOT_API_DATABASE_URL", "EXE_PILOT_FULFILLMENT_DATABASE_URL"
+  ],
+  "privateServerFilesRequired": ["EXE_PILOT_DB_CA_FILE"],
+  "frontendPublicVariablesRequired": ["VITE_EXE_BILLING_ENABLED", "VITE_EXE_BILLING_PUBLIC_KEY"],
+  "webhookUrl": null,
+  "webhookRegistrationAuthorized": false,
+  "databasePurchasesEnabled": false,
+  "maxBuyers": 2,
+  "maxProviderCheckoutAttempts": 2,
+  "sku": "exe_premium_lifetime",
+  "amountVnd": 29000,
+  "currency": "VND",
+  "realOrderCreationAuthorized": false,
+  "realTransactionAuthorized": false,
+  "v5CheckpointStatus": "CHECKPOINT_BLOCKED"
+}

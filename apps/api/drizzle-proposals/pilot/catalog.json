@@ -1,0 +1,1955 @@
+{
+  "columns": [
+    {
+      "relname": "buyers",
+      "attname": "slot",
+      "type": "smallint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "buyers",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "buyers_pkey",
+      "attname": "slot",
+      "type": "smallint",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "buyers_user_id_key",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "buyers_user_id_slot_key",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "buyers_user_id_slot_key",
+      "attname": "slot",
+      "type": "smallint",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements",
+      "attname": "sku",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements",
+      "attname": "source_order_id",
+      "type": "uuid",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements",
+      "attname": "source_status",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'paid'::text"
+    },
+    {
+      "relname": "entitlements",
+      "attname": "status",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'active'::text"
+    },
+    {
+      "relname": "entitlements",
+      "attname": "granted_at",
+      "type": "timestamp with time zone",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "now()"
+    },
+    {
+      "relname": "entitlements_pkey",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements_pkey",
+      "attname": "sku",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "entitlements_source_order_id_key",
+      "attname": "source_order_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "event_key",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "channel",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "reference",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "order_code",
+      "type": "bigint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "proof",
+      "type": "jsonb",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "proof_hash",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox",
+      "attname": "state",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'pending'::text"
+    },
+    {
+      "relname": "inbox",
+      "attname": "received_at",
+      "type": "timestamp with time zone",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "now()"
+    },
+    {
+      "relname": "inbox_channel_reference_key",
+      "attname": "channel",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox_channel_reference_key",
+      "attname": "reference",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "inbox_pkey",
+      "attname": "event_key",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "migration_journal",
+      "attname": "id",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "migration_journal",
+      "attname": "source_sha256",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "migration_journal_pkey",
+      "attname": "id",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "id",
+      "type": "uuid",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "slot",
+      "type": "smallint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "epoch",
+      "type": "bigint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "order_code",
+      "type": "bigint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "sku",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'exe_premium_lifetime'::text"
+    },
+    {
+      "relname": "orders",
+      "attname": "amount_vnd",
+      "type": "integer",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "29000"
+    },
+    {
+      "relname": "orders",
+      "attname": "currency",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'VND'::text"
+    },
+    {
+      "relname": "orders",
+      "attname": "channel",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "idempotency_key",
+      "type": "uuid",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "status",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "link_id",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "checkout_url",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "currency_verified",
+      "type": "boolean",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "false"
+    },
+    {
+      "relname": "orders",
+      "attname": "released",
+      "type": "boolean",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "false"
+    },
+    {
+      "relname": "orders",
+      "attname": "created_at",
+      "type": "timestamp with time zone",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "now()"
+    },
+    {
+      "relname": "orders",
+      "attname": "fulfilled_at",
+      "type": "timestamp with time zone",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "receipt_key",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "check_token",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "lease_until",
+      "type": "timestamp with time zone",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "next_check_at",
+      "type": "timestamp with time zone",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders",
+      "attname": "check_count",
+      "type": "integer",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "0"
+    },
+    {
+      "relname": "orders_id_user_id_sku_status_key",
+      "attname": "id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_id_user_id_sku_status_key",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_id_user_id_sku_status_key",
+      "attname": "sku",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_id_user_id_sku_status_key",
+      "attname": "status",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_order_code_key",
+      "attname": "order_code",
+      "type": "bigint",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_pkey",
+      "attname": "id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_slot_key",
+      "attname": "slot",
+      "type": "smallint",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_user_id_idempotency_key_key",
+      "attname": "user_id",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "orders_user_id_idempotency_key_key",
+      "attname": "idempotency_key",
+      "type": "uuid",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "receipts",
+      "attname": "event_key",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "receipts",
+      "attname": "order_id",
+      "type": "uuid",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "receipts",
+      "attname": "created_at",
+      "type": "timestamp with time zone",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "now()"
+    },
+    {
+      "relname": "receipts_pkey",
+      "attname": "event_key",
+      "type": "text",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "settings",
+      "attname": "id",
+      "type": "boolean",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "true"
+    },
+    {
+      "relname": "settings",
+      "attname": "project_ref",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "settings",
+      "attname": "issuer",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "settings",
+      "attname": "channel",
+      "type": "text",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "'UNCONFIGURED'::text"
+    },
+    {
+      "relname": "settings",
+      "attname": "epoch",
+      "type": "bigint",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "0"
+    },
+    {
+      "relname": "settings",
+      "attname": "purchases_enabled",
+      "type": "boolean",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "false"
+    },
+    {
+      "relname": "settings",
+      "attname": "attempts_used",
+      "type": "integer",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": "0"
+    },
+    {
+      "relname": "settings_epoch_key",
+      "attname": "epoch",
+      "type": "bigint",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    },
+    {
+      "relname": "settings_pkey",
+      "attname": "id",
+      "type": "boolean",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "",
+      "default_expr": null
+    }
+  ],
+  "extraRelations": [],
+  "functions": [],
+  "triggers": [],
+  "relations": [
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "owner": "postgres",
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    }
+  ],
+  "constraints": [
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "conname": "buyers_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (slot)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "conname": "buyers_slot_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((slot = ANY (ARRAY[1, 2])))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "conname": "buyers_user_id_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "conname": "buyers_user_id_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (user_id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "conname": "buyers_user_id_slot_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (user_id, slot)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((((status = 'active'::text) AND (source_status = 'paid'::text)) OR ((status = 'revoked'::text) AND (source_status = 'refunded'::text))))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (user_id, sku)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_sku_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((sku = 'exe_premium_lifetime'::text))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_source_order_id_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (source_order_id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_source_order_id_user_id_sku_source_status_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (source_order_id, user_id, sku, source_status) REFERENCES billing_pilot.orders(id, user_id, sku, status) DEFERRABLE INITIALLY DEFERRED"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "conname": "entitlements_user_id_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "conname": "inbox_channel_reference_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (channel, reference)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "conname": "inbox_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (event_key)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "conname": "inbox_proof_hash_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((length(proof_hash) = 64))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "conname": "inbox_state_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((state = ANY (ARRAY['pending'::text, 'processed'::text, 'review'::text])))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "conname": "migration_journal_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "conname": "migration_journal_source_sha256_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((length(source_sha256) = 64))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_amount_vnd_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((amount_vnd = 29000))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK (((order_code = ((epoch * 10) + slot)) AND ((order_code >= 1) AND (order_code <= '9007199254740991'::bigint))))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_check1",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK (((status <> ALL (ARRAY['paid'::text, 'refunded'::text])) OR ((fulfilled_at IS NOT NULL) AND (receipt_key IS NOT NULL))))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_check_count_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((check_count >= 0))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_currency_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((currency = 'VND'::text))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_epoch_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (epoch) REFERENCES billing_pilot.settings(epoch)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_id_user_id_sku_status_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (id, user_id, sku, status)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_order_code_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (order_code)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_receipt_key_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (receipt_key) REFERENCES billing_pilot.receipts(event_key) DEFERRABLE INITIALLY DEFERRED"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_sku_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((sku = 'exe_premium_lifetime'::text))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_slot_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (slot) REFERENCES billing_pilot.buyers(slot)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_slot_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (slot)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_status_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((status = ANY (ARRAY['creating'::text, 'pending'::text, 'review'::text, 'paid'::text, 'refunded'::text])))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_user_id_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_user_id_idempotency_key_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (user_id, idempotency_key)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "conname": "orders_user_id_slot_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (user_id, slot) REFERENCES billing_pilot.buyers(user_id, slot) DEFERRABLE INITIALLY DEFERRED"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "conname": "receipts_event_key_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (event_key) REFERENCES billing_pilot.inbox(event_key)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "conname": "receipts_order_id_fkey",
+      "contype": "f",
+      "convalidated": true,
+      "definition": "FOREIGN KEY (order_id) REFERENCES billing_pilot.orders(id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "conname": "receipts_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (event_key)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_attempts_used_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK (((attempts_used >= 0) AND (attempts_used <= 2)))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_epoch_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK (((epoch >= 0) AND (epoch <= '900719925474098'::bigint)))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_epoch_key",
+      "contype": "u",
+      "convalidated": true,
+      "definition": "UNIQUE (epoch)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_id_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK (id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_issuer_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((issuer = 'https://whafkpoyjevhicmsfwtr.supabase.co/auth/v1'::text))"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_pkey",
+      "contype": "p",
+      "convalidated": true,
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "conname": "settings_project_ref_check",
+      "contype": "c",
+      "convalidated": true,
+      "definition": "CHECK ((project_ref = 'whafkpoyjevhicmsfwtr'::text))"
+    }
+  ],
+  "policies": [
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "buyers",
+      "policyname": "api_buyers",
+      "roles": "{exe_billing_api}",
+      "cmd": "SELECT",
+      "qual": "(user_id = (NULLIF(current_setting('exe.billing_owner'::text, true), ''::text))::uuid)",
+      "with_check": null
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "buyers",
+      "policyname": "writer_buyers",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "entitlements",
+      "policyname": "api_entitlements",
+      "roles": "{exe_billing_api}",
+      "cmd": "SELECT",
+      "qual": "(user_id = (NULLIF(current_setting('exe.billing_owner'::text, true), ''::text))::uuid)",
+      "with_check": null
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "entitlements",
+      "policyname": "writer_entitlements",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "ALL",
+      "qual": "true",
+      "with_check": "true"
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "inbox",
+      "policyname": "writer_inbox",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "ALL",
+      "qual": "true",
+      "with_check": "true"
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "orders",
+      "policyname": "api_orders",
+      "roles": "{exe_billing_api}",
+      "cmd": "SELECT",
+      "qual": "(user_id = (NULLIF(current_setting('exe.billing_owner'::text, true), ''::text))::uuid)",
+      "with_check": null
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "orders",
+      "policyname": "writer_orders",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "ALL",
+      "qual": "true",
+      "with_check": "true"
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "receipts",
+      "policyname": "writer_receipts",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "ALL",
+      "qual": "true",
+      "with_check": "true"
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "settings",
+      "policyname": "settings_read",
+      "roles": "{exe_billing_api,exe_billing_fulfillment}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "schemaname": "billing_pilot",
+      "tablename": "settings",
+      "policyname": "writer_settings",
+      "roles": "{exe_billing_fulfillment}",
+      "cmd": "UPDATE",
+      "qual": "true",
+      "with_check": "true"
+    }
+  ],
+  "tableAcl": [
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "exe_billing_api",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "buyers",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "exe_billing_api",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "entitlements",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "migration_journal",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "exe_billing_api",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "receipts",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "exe_billing_api",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    }
+  ],
+  "columnAcl": [
+    {
+      "nspname": "billing_pilot",
+      "relname": "inbox",
+      "attname": "state",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "check_count",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "check_token",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "checkout_url",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "currency_verified",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "fulfilled_at",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "lease_until",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "link_id",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "next_check_at",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "receipt_key",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "orders",
+      "attname": "status",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "relname": "settings",
+      "attname": "attempts_used",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "UPDATE",
+      "is_grantable": false
+    }
+  ],
+  "schemaAcl": [
+    {
+      "nspname": "billing_pilot",
+      "owner": "postgres",
+      "grantor": "postgres",
+      "grantee": "exe_billing_api",
+      "privilege_type": "USAGE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "owner": "postgres",
+      "grantor": "postgres",
+      "grantee": "exe_billing_fulfillment",
+      "privilege_type": "USAGE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "owner": "postgres",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "CREATE",
+      "is_grantable": false
+    },
+    {
+      "nspname": "billing_pilot",
+      "owner": "postgres",
+      "grantor": "postgres",
+      "grantee": "postgres",
+      "privilege_type": "USAGE",
+      "is_grantable": false
+    }
+  ],
+  "roles": [
+    {
+      "rolname": "exe_billing_api",
+      "rolsuper": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false,
+      "rolbypassrls": false,
+      "rolinherit": false,
+      "rolcanlogin": false
+    },
+    {
+      "rolname": "exe_billing_api_login",
+      "rolsuper": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false,
+      "rolbypassrls": false,
+      "rolinherit": false,
+      "rolcanlogin": true
+    },
+    {
+      "rolname": "exe_billing_fulfillment",
+      "rolsuper": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false,
+      "rolbypassrls": false,
+      "rolinherit": false,
+      "rolcanlogin": false
+    },
+    {
+      "rolname": "exe_billing_fulfillment_login",
+      "rolsuper": false,
+      "rolcreaterole": false,
+      "rolcreatedb": false,
+      "rolbypassrls": false,
+      "rolinherit": false,
+      "rolcanlogin": true
+    }
+  ],
+  "memberships": [
+    {
+      "role": "exe_billing_api",
+      "member": "exe_billing_api_login",
+      "grantor": "postgres",
+      "admin_option": false,
+      "inherit_option": false,
+      "set_option": true
+    },
+    {
+      "role": "exe_billing_api",
+      "member": "postgres",
+      "grantor": "local_root",
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+    },
+    {
+      "role": "exe_billing_api_login",
+      "member": "postgres",
+      "grantor": "local_root",
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+    },
+    {
+      "role": "exe_billing_fulfillment",
+      "member": "exe_billing_fulfillment_login",
+      "grantor": "postgres",
+      "admin_option": false,
+      "inherit_option": false,
+      "set_option": true
+    },
+    {
+      "role": "exe_billing_fulfillment",
+      "member": "postgres",
+      "grantor": "local_root",
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+    },
+    {
+      "role": "exe_billing_fulfillment_login",
+      "member": "postgres",
+      "grantor": "local_root",
+      "admin_option": true,
+      "inherit_option": false,
+      "set_option": false
+    }
+  ]
+}
