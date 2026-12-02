@@ -29,16 +29,18 @@ test('synthetic existing VA checkout recovery: no second POST; signed webhook al
   })
   await db.query('CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY)')
   for(const file of ['0000_billing_pilot.PROPOSED.sql','0001_order_outcomes.PROPOSED.sql'])await db.query(await readFile(new URL('../drizzle-proposals/pilot/'+file,import.meta.url),'utf8'))
-  const cfg=readPilotConfig({NODE_ENV:'test',EXE_ENV:'local-billing-test',EXE_PILOT_MODE:'mock',EXE_PILOT_PROJECT_REF:'whafkpoyjevhicmsfwtr',EXE_PILOT_CHANNEL:'pilot-fixture',EXE_PILOT_EPOCH:'1234567',EXE_PILOT_RETURN_ORIGIN:'https://billing.example.test',EXE_PILOT_PURCHASES:'1',EXE_PILOT_CHECKOUT_POLICY:'independent_internal',EXE_PILOT_INDEPENDENT_APPROVAL:'owner-approved-two-buyer-independent-pilot'})!
-  const a=randomUUID(),b=randomUUID(),key=randomUUID(),code=cfg.epoch*10+1,linkId='link-'+code,va='SYNTHETICVA01'
+  // Public identifiers reproduce the exact approved exception; all users,
+  // credentials, bank values, provider responses and database rows are synthetic.
+  const cfg=readPilotConfig({NODE_ENV:'test',EXE_ENV:'local-billing-test',EXE_PILOT_MODE:'mock',EXE_PILOT_PROJECT_REF:'whafkpoyjevhicmsfwtr',EXE_PILOT_CHANNEL:'EXE_Premium_Lifetime',EXE_PILOT_EPOCH:'20261202010743',EXE_PILOT_RETURN_ORIGIN:'https://billing.example.test',EXE_PILOT_PURCHASES:'1',EXE_PILOT_CHECKOUT_POLICY:'independent_internal',EXE_PILOT_INDEPENDENT_APPROVAL:'owner-approved-two-buyer-independent-pilot'})!
+  const a=randomUUID(),b=randomUUID(),key=randomUUID(),code=cfg.epoch*10+1,linkId='40bea3189f4c448e951e4e42bdb4ad0b',va='SYNTHETICVA01'
   const credentials={...synthetic,accountNumber:'123456789',bin:'970422'}
   await db.query('INSERT INTO auth.users VALUES($1),($2)',[a,b])
   await db.query('INSERT INTO billing_pilot.buyers(slot,user_id) VALUES(1,$1)',[a])
   await db.query('UPDATE billing_pilot.settings SET channel=$1,epoch=$2,purchases_enabled=true',[cfg.channel,cfg.epoch])
   let posts=0,gets=0
   const transport:typeof fetch=async(_input,init)=>{
-    if(init?.method==='POST'){posts++;return response(checkout(code,{accountNumber:va,bin:'970422'}))}
-    gets++;return response(payment(code,{transactions:[{reference:'synthetic-va-payment',amount:29000,accountNumber:va}]}))
+    if(init?.method==='POST'){posts++;return response(checkout(code,{paymentLinkId:linkId,checkoutUrl:'https://pay.payos.vn/web/'+linkId,accountNumber:va,bin:'970422'}))}
+    gets++;return response(payment(code,{id:linkId,transactions:[{reference:'synthetic-va-payment',amount:29000,accountNumber:va}]}))
   }
   const oldService=new PilotBilling(reader,writer,cfg,PilotPayOSProvider.mock(cfg,credentials,transport))
   const created=await oldService.create(a,key),id=created.order!.id
@@ -66,18 +68,24 @@ test('synthetic existing VA checkout recovery: no second POST; signed webhook al
     assert.equal((await service.reconcile(a,id)).order.status,'pending');assert.equal(gets,1)
     assert.deepEqual(await ledger(),{orders:1,inbox:0,receipts:0,entitlements:0,attempts_used:1,purchases_enabled:false})
   })
-  const event=(patch:Record<string,unknown>={})=>webhook(code,{accountNumber:va,virtualAccountNumber:va,reference:'synthetic-va-payment',...patch})
+  const event=(patch:Record<string,unknown>={})=>webhook(code,{paymentLinkId:linkId,accountNumber:va,virtualAccountNumber:va,reference:'synthetic-va-payment',...patch})
   await t.test('wrong VA/order/link/amount/currency/BIN or signature cannot persist any settlement',async()=>{
     for(const patch of [{accountNumber:va+'X'},{virtualAccountNumber:va+'X'},{orderCode:code+1},{paymentLinkId:'other-link'},{amount:1},{currency:'USD'},{bin:'970415'}])await assert.rejects(()=>service.webhook(event(patch)),{code:'INVALID_PROVIDER_PROOF'})
     await assert.rejects(()=>service.webhook({...event(),signature:'0'.repeat(64)}),{code:'INVALID_PROVIDER_PROOF'})
     assert.equal((await ledger()).inbox,0)
   })
-  await t.test('real SDK signature with synthetic VA fixture grants atomically once; A/B remain isolated',async()=>{
+  await t.test('signed primary plus empty VA and duplicate VA deliveries grant atomically once; A/B remain isolated',async()=>{
     // SDK canonicalizes empty optional strings and null identically. Both
     // deliveries still require the exact bound account and original signature.
     const nullOptional=event({virtualAccountNumber:null})
     nullOptional.signature=(await signer.crypto.createSignatureFromObj(nullOptional.data,synthetic.checksumKey))!
-    await Promise.all([service.webhook(event()),service.webhook(nullOptional)])
+    const primaryEmpty=event({accountNumber:credentials.accountNumber,virtualAccountNumber:''})
+    primaryEmpty.signature=(await signer.crypto.createSignatureFromObj(primaryEmpty.data,synthetic.checksumKey))!
+    // The genuine callback representation must fulfill on its own before
+    // duplicate deliveries exercise idempotency across optional VA variants.
+    await service.webhook(primaryEmpty)
+    assert.deepEqual(await ledger(),{orders:1,inbox:1,receipts:1,entitlements:1,attempts_used:1,purchases_enabled:false})
+    await Promise.all([service.webhook(primaryEmpty),service.webhook(event()),service.webhook(nullOptional)])
     assert.deepEqual(await ledger(),{orders:1,inbox:1,receipts:1,entitlements:1,attempts_used:1,purchases_enabled:false})
     assert.equal((await service.order(a,id)).order.status,'paid')
     assert.equal((await service.entitlements(a)).entitlements[0].status,'active')

@@ -34,8 +34,8 @@ async function diagnosis(account:string,virtual:string|null|undefined){
  return result as Record<string,boolean>
 }
 
-test('primary-only rejection describes missing/null/empty/conflicting VA using booleans only',async()=>{
- for(const value of [undefined,null,'','OTHER_VA']){
+test('primary-only rejection still describes missing/null/conflicting VA using booleans only',async()=>{
+ for(const value of [undefined,null,'OTHER_VA']){
   const d=await diagnosis(primary,value)
   assert.ok(d);assert.ok(Object.values(d).every(v=>typeof v==='boolean'))
   assert.equal(d.accountNumberMatchesPrimary,true);assert.equal(d.accountNumberMatchesApprovedVa,false)
@@ -57,10 +57,24 @@ test('exact VA with conflicting optional VA and unrecognized account are disting
  assert.equal(unknown.virtualAccountNumberMatchesApprovedVa,true);assert.equal(unknown.rejectedUnrecognizedAccount,true)
 })
 
-test('valid beneficiary acceptance policy stays unchanged',async()=>{
+test('existing bound VA acceptance remains valid',async()=>{
  for(const [account,virtual] of [[primary,va],[va,va],[va,''],[va,null],[va,undefined]] as const){
   assert.equal((await makeProvider().verifyWebhook(await event(account,virtual))).currencyEvidence,'signed_webhook')
  }
+})
+
+test('only the approved paid order accepts signed exact primary with explicitly empty VA',async()=>{
+ const proof=await makeProvider().verifyWebhook(await event(primary,''))
+ assert.equal(proof.currencyEvidence,'signed_webhook');assert.equal(proof.orderCode,orderCode);assert.equal(proof.linkId,linkId)
+ for(const patch of [{amount:1},{currency:'USD'},{bin:'970415'},{accountNumber:'OTHER_ACCOUNT'},{virtualAccountNumber:' '},{virtualAccountNumber:'OTHER_VA'}]){
+  const body=await event(primary,'',patch)
+  await assert.rejects(()=>makeProvider().verifyWebhook(body),{code:'INVALID_PROVIDER_PROOF'})
+ }
+ const wrongEpoch={...cfg,epoch:cfg.epoch+1}
+ const bindings=parseRecipientBindings([{projectRef:cfg.projectRef,channel:cfg.channel,orderCode,linkId,primaryAccountNumber:primary,virtualAccountNumber:va,bin:'970422',amountVnd:29000,currency:'VND',evidence:{source:'owner_risk_accepted',mappingStatus:'OWNER_RISK_ACCEPTED',sha256:'a'.repeat(64),reference:'synthetic-only',reviewedAt:'2026-11-29T00:00:00Z',ownerApprovalReference:'synthetic-only'}}],wrongEpoch,credentials)
+ const provider=PilotPayOSProvider.mock(wrongEpoch,credentials,async()=>{throw Error('No network')},bindings)
+ const body=await event(primary,'')
+ await assert.rejects(()=>provider.verifyWebhook(body),{code:'INVALID_PROVIDER_PROOF'})
 })
 
 test('no beneficiary flags before valid signature, schema and exact binding',async()=>{
@@ -86,7 +100,7 @@ test('HTTP diagnostic contains exactly allowlisted boolean keys and no raw accou
  const messages:string[]=[]
  const app=buildPilotApp(new PilotBilling({} as never,{} as never,cfg,makeProvider()),cfg,undefined,{level:'info',stream:new Writable({write(chunk,_encoding,done){messages.push(String(chunk));done()}})})
  try{
-  const body=await event(primary,'')
+  const body=await event(primary,null)
   const response=await app.inject({method:'POST',url:'/v1/billing/webhooks/payos',payload:body})
   assert.equal(response.statusCode,400);assert.equal(response.json().error.code,'INVALID_PROVIDER_PROOF')
   const logs=messages.flatMap(s=>s.trim().split('\n')).map(s=>JSON.parse(s))
