@@ -12,6 +12,7 @@
     "lint": "eslint src tests scripts",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:integration": "node --experimental-strip-types --test --test-concurrency=1 tests/pilot.integration.ts tests/pilot-failure.integration.ts tests/independent-pilot.integration.ts tests/supabase-bootstrap.integration.ts tests/pilot-vietqr.integration.ts",
+    "test:premium30": "node --experimental-strip-types --test --test-concurrency=1 tests/premium30.integration.ts",
     "billing:migration": "node --experimental-strip-types scripts/billing-migrate.ts",
     "start": "node dist/apps/api/src/billing/pilot-entrypoint.js"
   },

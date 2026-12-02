@@ -59,3 +59,4 @@ jobs:
       - run: npm run build --prefix apps/billing-web
       - run: node --experimental-strip-types apps/api/scripts/prepare-local-test.ts
       - run: npm run test:integration --prefix apps/api
+      - run: npm run test:premium30 --prefix apps/api
