@@ -44,6 +44,8 @@ import { verifyProLicenseApi } from './utils/proApi'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/authContext'
 import { SaveConflictModal } from './components/SaveConflictModal'
+import { FoxLearningCard } from './components/FoxLearningCard'
+import { evaluateMascotSignals, type MascotInsight } from './game/mascot-coach'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import {
@@ -124,6 +126,17 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   const [particles, setParticles] = useState<MoneyParticle[]>([])
   const [diceSealValue, setDiceSealValue] = useState<number | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [foxOpen, setFoxOpen] = useState(false)
+  const [foxInsight, setFoxInsight] = useState<MascotInsight | null>(null)
+  const previousFoxGame = useRef(game)
+  useEffect(() => {
+    const previous = previousFoxGame.current
+    if (previous !== game) {
+      const latest = evaluateMascotSignals(previous, game)[0]
+      if (latest) setFoxInsight(latest)
+      previousFoxGame.current = game
+    }
+  }, [game])
   const busy = useRef(false)
   const generation = useRef(0)
   const particleId = useRef(0)
@@ -157,7 +170,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   }, [])
 
   const send = (command: MobileCommand): boolean => {
-    if (helpOpen || busy.current || Date.now() < nextActionAt.current) return false
+    if (helpOpen || foxOpen || busy.current || Date.now() < nextActionAt.current) return false
     try {
       if (!session.dispatch(command, game)) return false
       // Reject the second click of a double tap even if a same-phase sheet has already rerendered.
@@ -178,7 +191,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   }
 
   const rollDice = async () => {
-    if (helpOpen || busy.current || Date.now() < nextActionAt.current || overlay || game.phase !== 'rolling') return
+    if (helpOpen || foxOpen || busy.current || Date.now() < nextActionAt.current || overlay || game.phase !== 'rolling') return
     busy.current = true
     const token = ++generation.current
     setAnimatedTile(game.position)
@@ -278,6 +291,28 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
               onBagClick={() => { if (!busy.current) setOverlay('portfolio') }}
               onGuideClick={() => { if (!busy.current) onHelp?.() }}
             />
+            {!helpOpen && !animation && (
+              <button
+                type="button"
+                aria-label="Mở Cáo EXE"
+                onClick={() => setFoxOpen(true)}
+                style={{
+                  position: 'absolute',
+                  right: '14px',
+                  bottom: '105px',
+                  zIndex: 48,
+                  minHeight: '44px',
+                  padding: '8px 12px',
+                  borderRadius: '999px',
+                  border: '2px solid #FDBA74',
+                  background: '#FFF7ED',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.22)',
+                  color: '#9A3412',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >🦊 Cáo EXE</button>
+            )}
           </>
         }
       >
@@ -293,6 +328,26 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
           {pieces}
         </BoardView>
       </MobileContainer>
+
+      {foxOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cáo EXE"
+          onClick={() => setFoxOpen(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(15,23,42,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px' }}
+        >
+          <div
+            onClick={event => event.stopPropagation()}
+            style={{ boxSizing: 'border-box', width: '100%', maxWidth: '440px', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: '18px', padding: '16px', boxShadow: '0 18px 60px rgba(0,0,0,0.35)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+              <button type="button" onClick={() => setFoxOpen(false)} style={{ minHeight: '40px', border: 0, borderRadius: '10px', background: '#E2E8F0', padding: '8px 14px', cursor: 'pointer', fontWeight: 700 }}>Đóng</button>
+            </div>
+            <FoxLearningCard game={game} insight={foxInsight} />
+          </div>
+        </div>
+      )}
 
       {!animation && !overlay && (!dismissResult || game.phase !== 'finished') && (
         <GamePhase
