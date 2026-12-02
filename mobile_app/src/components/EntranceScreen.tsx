@@ -286,81 +286,83 @@ export const EntranceScreen: React.FC<EntranceScreenProps> = ({
           />
         </button>
 
+        {/* Home account control: always a legible, touch-friendly 52px target. */}
         {auth && auth.configured && (
-          auth.user ? (
-            <button
-              type="button"
-              onClick={handleOpenSettings}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '6px 14px 6px 8px',
-                borderRadius: '999px',
-                border: '1.5px solid rgba(255, 255, 255, 0.72)',
-                background: 'rgba(15, 23, 42, 0.76)',
-                backdropFilter: 'blur(8px)',
-                color: '#F8FAFC',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.35)',
-                maxWidth: '290px',
-              }}
-            >
-              {auth.user.avatarUrl ? (
-                <img
-                  src={auth.user.avatarUrl}
-                  alt={auth.user.displayName}
-                  referrerPolicy="no-referrer"
-                  style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                />
-              ) : (
-                <GoogleLogoIcon size={16} />
-              )}
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {auth.user.displayName}
-              </span>
-              <span
+          <div style={{ width: 'min(100%, 286px)', flexShrink: 0 }}>
+            {auth.user ? (
+              <button
+                type="button"
+                onClick={handleOpenSettings}
+                aria-label={`Tài khoản Google: ${auth.user.displayName}. Mở cài đặt tài khoản.`}
+                title="Mở tài khoản Google và Cloud Save"
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  padding: '2px 7px',
-                  borderRadius: '999px',
-                  background: auth.syncStatus === 'error' ? '#DC2626' : '#059669',
-                  color: '#FFFFFF',
-                  flexShrink: 0,
+                  width: '100%',
+                  minHeight: '54px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '7px 12px',
+                  borderRadius: '14px',
+                  border: '1.5px solid #CBD5E1',
+                  background: 'rgba(255, 255, 255, 0.97)',
+                  color: '#1E293B',
+                  textAlign: 'left',
+                  boxShadow: '0 5px 15px rgba(15,23,42,0.28)',
+                  cursor: 'pointer',
                 }}
               >
-                {auth.syncStatus === 'syncing' ? 'Đang lưu' : 'Cloud'}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={googleBusy || auth.loading}
-              onClick={() => void handleGoogleSignIn()}
-              aria-label="Đăng nhập với Google"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '9px 18px',
-                borderRadius: '999px',
-                border: '1.5px solid rgba(255, 255, 255, 0.9)',
-                background: 'rgba(255, 255, 255, 0.94)',
-                color: '#1E293B',
-                fontSize: '12.5px',
-                fontWeight: 800,
-                cursor: googleBusy ? 'wait' : 'pointer',
-                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.35)',
-              }}
-            >
-              <GoogleLogoIcon size={17} />
-              <span>{googleBusy ? 'Đang chuyển sang Google...' : 'Đăng nhập với Google'}</span>
-            </button>
-          )
+                <span aria-hidden="true" style={{ flexShrink: 0, display: 'grid', placeItems: 'center', width: '30px', height: '30px', borderRadius: '50%', background: '#F1F5F9' }}>
+                  <GoogleLogoIcon size={21} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: '1px' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 900, lineHeight: 1.3 }}>Đã đăng nhập Google</span>
+                  <span style={{ fontSize: '12px', color: '#475569', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{auth.user.displayName}</span>
+                </span>
+                <span style={{
+                  flexShrink: 0,
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  borderRadius: '999px',
+                  padding: '4px 6px',
+                  background: auth.syncStatus === 'error' ? '#FEE2E2' : auth.syncStatus === 'syncing' ? '#DBEAFE' : '#DCFCE7',
+                  color: auth.syncStatus === 'error' ? '#B91C1C' : auth.syncStatus === 'syncing' ? '#1D4ED8' : '#166534',
+                }}>
+                  {auth.syncStatus === 'error' ? 'Lỗi Sync' : auth.syncStatus === 'syncing' ? 'Đang lưu' : 'Cloud'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={googleBusy || auth.loading}
+                onClick={() => void handleGoogleSignIn()}
+                aria-label="Đăng nhập với Google"
+                className="account-google-login-button"
+                style={{
+                  width: '100%',
+                  minHeight: '52px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  padding: '10px 16px',
+                  borderRadius: '14px',
+                  border: '1.5px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#1E293B',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  cursor: googleBusy || auth.loading ? 'wait' : 'pointer',
+                  boxShadow: '0 5px 15px rgba(15,23,42,0.28)',
+                }}
+              >
+                <GoogleLogoIcon size={22} />
+                <span>{googleBusy ? 'Đang chuyển sang Google...' : auth.loading ? 'Đang kiểm tra tài khoản...' : 'Đăng nhập với Google'}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {googleError && (
