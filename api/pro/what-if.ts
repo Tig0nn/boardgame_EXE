@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { getProServerConfig, isSupabaseServerConfigured } from '../../src/pro/server/config.ts'
 import { SupabaseProOrderStore, verifySupabaseUserToken } from '../../src/pro/server/supabase.ts'
 import { createGuestSessions } from '../../src/pro/server/guest.ts'
+import { prepareEndgameWhatIf } from '../../src/pro/server/endgame-what-if.ts'
+import { EndgameRejected } from '../../mobile_app/src/game/endgame-whatif-contract.ts'
 import { prepareWhatIf } from '../../src/pro/server/what-if.ts'
 import { extractBearerToken, parseJsonObject, readRequestBody, sendProJson } from '../../src/pro/server/http.ts'
 
@@ -23,7 +25,10 @@ export default async function handler(req: IncomingMessage & {body?:unknown}, re
    subject='guest:'+guest.id
   }
   stage='input'
-  const prepared=req.method==='POST'?prepareWhatIf(parseJsonObject(await readRequestBody(req, 1_100_000))):null
+  const input=req.method==='POST'?parseJsonObject(await readRequestBody(req, 4_000_000)):null
+  const endgame=input?.mode==='endgame'?await prepareEndgameWhatIf(input):null
+  if(endgame?.catalog){sendProJson(res,{status:200,body:{ok:true,catalog:endgame.catalog}});return}
+  const prepared=endgame??(input?prepareWhatIf(input):null)
   const store=new SupabaseProOrderStore(config.supabaseUrl,config.supabaseServiceRoleKey)
   stage='rpc'
   const quota=await store.rpc<{allowed:boolean;premium:boolean;remaining:number|null;day:string}>('pro_whatif_quota',{
@@ -32,6 +37,7 @@ export default async function handler(req: IncomingMessage & {body?:unknown}, re
   sendProJson(res,{status:quota.allowed?200:429,body:{ok:quota.allowed,quota,...(prepared&&quota.allowed?{preview:prepared.result}:{}),...(!quota.allowed?{error:'Đã dùng hết 2 lượt What-if hôm nay.'}:{})}})
  } catch(err) {
   // Never log the exception, upstream body, environment, token or cookie.
+  if(err instanceof EndgameRejected){sendProJson(res,{status:422,body:{ok:false,code:err.message,error:'Không thể giữ nguyên các quyết định tiếp theo cho phương án này. Chọn quyết định khác; chưa trừ lượt.'}});return}
   const message=err instanceof Error?err.message:''
   const known=['GUEST_SECRET_REQUIRED','GUEST_SESSION_INVALID','WHATIF_INPUT_INVALID']
   const http=stage==='rpc'?/^Supabase RPC refused: ([45]\d{2})$/.exec(message):null
