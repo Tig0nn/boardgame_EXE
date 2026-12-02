@@ -11,7 +11,7 @@ test('beginner course disclosure, factual result feedback and ended-vs-running s
     name:'b18-ux-ui',resolveId(id){if(id==='virtual:b18-ux-ui')return '\0b18-ux-ui'},load(id){if(id==='\0b18-ux-ui')return `
       import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
       import {CourseChoices} from '/src/components/CourseChoices.tsx';import {GameResultModal} from '/mobile_app/src/components/GameResultModal.tsx';import {GameSetup} from '/mobile_app/src/components/GameSetup.tsx';import {BottomControls} from '/mobile_app/src/components/BottomControls.tsx';import {TopHud} from '/mobile_app/src/components/TopHud.tsx';
-      export const render=(name,game)=>renderToStaticMarkup(createElement({CourseChoices,GameResultModal,GameSetup,BottomControls,TopHud}[name],{game,saved:game,onRestore(){},onStart(){},onChoose(){},onHelp(){},onRestart(){},onExport(){},onOpenFox(){}}));
+      export const render=(name,game)=>renderToStaticMarkup(createElement({CourseChoices,GameResultModal,GameSetup,BottomControls,TopHud}[name],{game,saved:game,onRestore(){},onStart(){},onChoose(){},onHelp(){},onRestart(){},onExport(){},onOpenFox(){},cash:game?.portfolio?.cash??0,lap:game?.lap??1,totalLaps:game?.totalLaps??4}));
     `},
   }],resolve:{dedupe:['react','react-dom']},server:{middlewareMode:true},appType:'custom'})
   try{
