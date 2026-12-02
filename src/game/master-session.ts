@@ -111,8 +111,8 @@ export class MasterSessionManager {
     this.persist()
   }
 
-  getChapters(): ChapterView[] {
-    const entitlements = this.getEntitlements()
+  getChapters(verifiedTier?: SubscriptionTier): ChapterView[] {
+    const entitlements = verifiedTier === undefined ? this.getEntitlements() : new Entitlements(verifiedTier)
     return this.registry.map(chapter => {
       const progress = this.snapshot.chapters[chapter.id] ?? { status: 'not-started', progress: 0 }
       const priorChapter = chapter.prerequisiteId ? this.snapshot.chapters[chapter.prerequisiteId] : undefined
@@ -126,9 +126,9 @@ export class MasterSessionManager {
     })
   }
 
-  selectChapter(chapterId: string): boolean {
+  selectChapter(chapterId: string, verifiedTier?: SubscriptionTier): boolean {
     const chapter = this.registry.find(candidate => candidate.id === chapterId)
-    const view = this.getChapters().find(candidate => candidate.id === chapterId)
+    const view = this.getChapters(verifiedTier).find(candidate => candidate.id === chapterId)
     if (!chapter || !view || view.locked) return false
     this.snapshot.activeChapterId = chapter.id
     this.persist()

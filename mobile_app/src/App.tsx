@@ -37,9 +37,8 @@ import { MapScreen } from './components/MapScreen'
 import { CHAPTERS } from '../../src/data/chapters.ts'
 import type { ChapterId } from '../../src/data/chapters.ts'
 import { extractChapterOneCarryover, MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
-import { TrialEntitlementAdapter, type ProLicenseRecord } from '../../src/game/entitlements.ts'
-import type { SubscriptionTier } from '../../src/data/chapters.ts'
-import { verifyProLicenseApi } from './utils/proApi'
+import { TrialEntitlementAdapter, Entitlements } from '../../src/game/entitlements.ts'
+import { premium } from './premium/runtime'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import {
@@ -94,7 +93,7 @@ const coordinatesFor = (board: ReturnType<typeof boardFor>) => {
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 type Session = ReturnType<typeof createMobileSession>
 
-export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint, onNextChapter, tier = 'free', proLicense = null, onVerifiedProLicense, onActivatePro, onDeactivatePro }: {
+export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = false, onCheckpoint, onNextChapter }: {
   session: Session;
   onRestart: () => void;
   onHome?: () => void;
@@ -102,11 +101,6 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
   helpOpen?: boolean;
   onCheckpoint?: (game: ReturnType<Session['getSnapshot']>) => void;
   onNextChapter?: () => void;
-  tier?: SubscriptionTier;
-  proLicense?: ProLicenseRecord | null;
-  onVerifiedProLicense?: (license: ProLicenseRecord) => void;
-  onActivatePro?: () => void;
-  onDeactivatePro?: () => void;
 }) {
   // React subscribes to immutable engine snapshots: https://react.dev/reference/react/useSyncExternalStore
   const game = useSyncExternalStore(session.subscribe, session.getSnapshot)
@@ -368,13 +362,7 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         isMuted={muted}
-        onToggleMute={toggleMute}
-        tier={tier}
-        proLicense={proLicense}
-        onVerifiedProLicense={onVerifiedProLicense}
-        onActivatePro={onActivatePro}
-        onDeactivatePro={onDeactivatePro}
-        onRestart={onRestart}
+        onToggleMute={toggleMute}        onRestart={onRestart}
         onHelp={onHelp}
       />
 
@@ -545,6 +533,8 @@ function createInitialAppBootstrap(): {
 export default function App() {
   const [bootstrap] = useState(createInitialAppBootstrap)
   const masterSession = bootstrap.masterSession
+  const premiumState = useSyncExternalStore(premium.subscribe, premium.getSnapshot, premium.getSnapshot)
+  const verifiedTier = premiumState.ready && premiumState.premium ? 'pro' : 'free'
   const [screen, setScreen] = useState<'entrance' | 'map' | 'game' | 'setup' | 'campaign' | 'chapter-intro' | 'chapter-run'>(bootstrap.initialScreen)
   const [session, setSession] = useState<Session | null>(null)
   const [saved, setSaved] = useState(() => loadGameLocally())
@@ -565,6 +555,14 @@ export default function App() {
 
   useEffect(() => { preloadGameAssets() }, [])
   useEffect(() => {
+    const stop = premium.start()
+    const tick = window.setInterval(() => premium.tick(), 1000)
+    const refresh = () => { if (document.visibilityState === 'visible') void premium.refresh() }
+    window.addEventListener('focus', refresh); window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { stop(); window.clearInterval(tick); window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', refresh) }
+  }, [])
+  useEffect(() => {
     let legacySave: string | null = null
     try { if (saved) legacySave = window.localStorage.getItem(GAME_SAVE_KEY) } catch { /* Continue in memory if storage is blocked. */ }
     migrateLegacyChapterOneSave(masterSession, legacySave)
@@ -581,23 +579,6 @@ export default function App() {
 
   const refreshCampaign = () => setCampaignRevision(revision => revision + 1)
 
-  useEffect(() => {
-    const stored = masterSession.getProLicense()
-    if (!stored) return
-    let cancelled = false
-    void verifyProLicenseApi(stored.token)
-      .then((res) => {
-        if (cancelled) return
-        if (!res.valid) {
-          masterSession.clearProLicense()
-          setCampaignRevision(revision => revision + 1)
-        }
-      })
-      .catch(() => { /* Giữ nguyên license hợp lệ cục bộ khi mất mạng hoặc chưa kết nối API. */ })
-    return () => {
-      cancelled = true
-    }
-  }, [masterSession])
 
   const handleChapter1Checkpoint = useCallback((game: GameState) => {
     try {
@@ -618,16 +599,25 @@ export default function App() {
     setCampaignRevision(revision => revision + 1)
   }, [masterSession])
 
-  const handleSelectChapter = (chapterId: string) => {
-    if (!masterSession.selectChapter(chapterId)) return
+  const verifyPaidChapter = async (chapterId: string) => {
+    if (chapterId !== 'chapter-4' && chapterId !== 'chapter-5') return true
+    try { await premium.authorizeChapter(chapterId); return true }
+    catch { setSaveNotice('Cần xác minh Premium còn hạn để mở Chương 4–5. Ván lưu được giữ nguyên.'); setSettingsOpen(true); return false }
+  }
+
+  const handleSelectChapter = async (chapterId: string) => {
+    if ((chapterId === 'chapter-4' || chapterId === 'chapter-5') && !await verifyPaidChapter(chapterId)) return
+    if (!masterSession.selectChapter(chapterId, chapterId === 'chapter-4' || chapterId === 'chapter-5' ? 'pro' : verifiedTier)) return
     setSelectedChapterId(chapterId as ChapterId)
     if (chapterId === 'chapter-1') setScreen('map')
     else setScreen('chapter-intro')
     refreshCampaign()
   }
 
-  const startCampaignChapter = () => {
+  const startCampaignChapter = async () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
+    if ((selectedChapterId === 'chapter-4' || selectedChapterId === 'chapter-5') && !await verifyPaidChapter(selectedChapterId)) return
+    if (masterSession.getChapters(selectedChapterId === 'chapter-4' || selectedChapterId === 'chapter-5' ? 'pro' : verifiedTier).find(chapter => chapter.id === selectedChapterId)?.locked) return
     const wallet = masterSession.getWallet()
     setCoffeeRun(null)
     setStocksRun(null)
@@ -686,8 +676,10 @@ export default function App() {
     refreshCampaign()
   }
 
-  const resumeCampaignChapter = () => {
+  const resumeCampaignChapter = async () => {
     if (!selectedChapterId || selectedChapterId === 'chapter-1') return
+    if ((selectedChapterId === 'chapter-4' || selectedChapterId === 'chapter-5') && !await verifyPaidChapter(selectedChapterId)) return
+    if (masterSession.getChapters(selectedChapterId === 'chapter-4' || selectedChapterId === 'chapter-5' ? 'pro' : verifiedTier).find(chapter => chapter.id === selectedChapterId)?.locked) return
     const checkpoint = masterSession.getCheckpoint<unknown>(selectedChapterId)
     setCoffeeRun(null)
     setStocksRun(null)
@@ -858,32 +850,13 @@ export default function App() {
     refreshCampaign()
   }
 
-  const handleVerifiedProLicense = useCallback(
-    (license: ProLicenseRecord) => {
-      masterSession.applyVerifiedProLicense(license)
-      setCampaignRevision(revision => revision + 1)
-    },
-    [masterSession],
-  )
 
   const openProCheckout = () => {
     setOverviewOpen(false)
     setSettingsOpen(true)
   }
 
-  const activateProDev = import.meta.env.DEV
-    ? () => {
-        masterSession.applyEntitlementAdapter(new TrialEntitlementAdapter(true))
-        refreshCampaign()
-      }
-    : undefined
 
-  const deactivateProDev = import.meta.env.DEV
-    ? () => {
-        masterSession.clearProLicense()
-        refreshCampaign()
-      }
-    : undefined
 
   // Các node 1.1–1.5 là chặng bên trong Chương 1; campaign chapters được quản lý riêng.
 
@@ -925,9 +898,10 @@ export default function App() {
   }
 
   // Chạm Đảo Chương trên Bản Đồ (Chương 1 -> 5)
-  const handleSelectMapChapter = (chapterId: ChapterId) => {
+  const handleSelectMapChapter = async (chapterId: ChapterId) => {
+    if ((chapterId === 'chapter-4' || chapterId === 'chapter-5') && !await verifyPaidChapter(chapterId)) return
     sound.playClick()
-    if (!masterSession.selectChapter(chapterId)) return
+    if (!masterSession.selectChapter(chapterId, chapterId === 'chapter-4' || chapterId === 'chapter-5' ? 'pro' : verifiedTier)) return
     setSelectedChapterId(chapterId)
 
     if (chapterId === 'chapter-1') {
@@ -1081,7 +1055,7 @@ export default function App() {
     setScreen('map')
   }
 
-  const chapterViews = masterSession.getChapters()
+  const chapterViews = masterSession.getChapters(verifiedTier)
   const selectedChapter = chapterViews.find(chapter => chapter.id === selectedChapterId)
   const selectedDefinition = CHAPTERS.find(chapter => chapter.id === selectedChapterId)
 
@@ -1110,8 +1084,7 @@ export default function App() {
     handleSelectMapChapter('chapter-5')
   }
 
-  const activeTier = masterSession.getTier()
-  const activeProLicense = masterSession.getProLicense()
+  const activeTier = verifiedTier
 
   return (
     <>
@@ -1182,7 +1155,7 @@ export default function App() {
           <Chapter2CoffeeScreen
             chapter={selectedDefinition}
             state={coffeeRun}
-            aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+            aiCompanionExtended={new Entitlements(verifiedTier).canUseFeature('ai-companion-extended')}
             isMuted={muted}
             onToggleMute={handleToggleSound}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -1199,7 +1172,7 @@ export default function App() {
           <Chapter3StocksScreen
             chapter={selectedDefinition}
             state={stocksRun}
-            aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+            aiCompanionExtended={new Entitlements(verifiedTier).canUseFeature('ai-companion-extended')}
             isMuted={muted}
             onToggleMute={handleToggleSound}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -1246,8 +1219,8 @@ export default function App() {
             <ChapterRunScreen
               chapter={selectedDefinition}
               state={campaignRun}
-              detailedReports={masterSession.getEntitlements().canUseFeature('detailed-reports')}
-              aiCompanionExtended={masterSession.getEntitlements().canUseFeature('ai-companion-extended')}
+              detailedReports={new Entitlements(verifiedTier).canUseFeature('detailed-reports')}
+              aiCompanionExtended={new Entitlements(verifiedTier).canUseFeature('ai-companion-extended')}
               onChoose={decisionId => handleCampaignAction({ type: 'choose', decisionId })}
               onContinue={() => handleCampaignAction({ type: 'continue' })}
               onBack={() => setScreen('map')}
@@ -1277,13 +1250,7 @@ export default function App() {
             onHelp={openHelp}
             helpOpen={guideHelpOpen}
             onCheckpoint={handleChapter1Checkpoint}
-            onNextChapter={handleProceedToChapter2}
-            tier={activeTier}
-            proLicense={activeProLicense}
-            onVerifiedProLicense={handleVerifiedProLicense}
-            onActivatePro={activateProDev}
-            onDeactivatePro={deactivateProDev}
-          />
+            onNextChapter={handleProceedToChapter2}          />
         )
       )}
 
@@ -1359,6 +1326,10 @@ export default function App() {
         </Suspense>
       )}
 
+      {screen === 'chapter-run' && (selectedChapterId === 'chapter-4' || selectedChapterId === 'chapter-5') && !premiumState.premium && (
+        <Modal title="Kiểm tra Premium" onClose={() => setScreen('map')}><p>Chương này cần Premium còn hạn được backend xác minh. Ván lưu được giữ nguyên.</p><button type="button" onClick={() => { void premium.refresh(); setSettingsOpen(true) }}>Kiểm tra tài khoản và quyền</button></Modal>
+      )}
+
       {/* Popup Luật chơi Chương 1 kích hoạt khi chạm Đảo Chương 1 trên Bản đồ */}
       {chapterRulesTab !== null && (
         <UnifiedGameGuide
@@ -1382,13 +1353,7 @@ export default function App() {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         isMuted={muted}
-        onToggleMute={handleToggleSound}
-        tier={activeTier}
-        proLicense={activeProLicense}
-        onVerifiedProLicense={handleVerifiedProLicense}
-        onActivatePro={activateProDev}
-        onDeactivatePro={deactivateProDev}
-        onRestart={handleStartFreshGame}
+        onToggleMute={handleToggleSound}        onRestart={handleStartFreshGame}
         onHelp={openHelp}
       />
     </>

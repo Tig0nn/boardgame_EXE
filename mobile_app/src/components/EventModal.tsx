@@ -15,6 +15,7 @@ import { paymentOptionCopy } from '../../../src/components/financial-decision-co
 import { GamifiedModal } from './GamifiedModal'
 import { sound } from '../utils/audio'
 import { assetUrl } from '../utils/assets'
+import { PremiumWhatIf } from './PremiumWhatIf'
 
 export function EventModal({
   game,
@@ -313,6 +314,7 @@ export function EventModal({
             )
           })}
       </div>
+      {!trading && <PremiumWhatIf key={`${game.turn}:${game.log.length}`} game={game} options={event.options} />}
     </GamifiedModal>
   )
 }

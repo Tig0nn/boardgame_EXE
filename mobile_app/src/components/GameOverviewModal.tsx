@@ -91,11 +91,11 @@ export function GameOverviewModal({
             <h3>Gói Free &amp; PlayBoard Pro · 29.000 đ / 30 ngày ({tier === 'pro' ? 'Đang bật PRO' : 'FREE'})</h3>
             <ul className="campaign-modal-list">
               <li><strong>Free (0đ):</strong> Chơi Chương 1–3 cùng Sổ tay luật chơi và Túi đồ xuyên suốt.</li>
-              <li><strong>Pro (29.000 đ / 30 ngày):</strong> Chuyển khoản VietQR mở khóa Chương 4–5 (sau khi xong chương liền trước), báo cáo Stress-Test &amp; Cap Table chi tiết từng quý, khôi phục đa thiết bị bằng Mã đơn.</li>
+              <li><strong>Pro (29.000 đ / 30 ngày):</strong> Thanh toán payOS mở khóa Chương 4–5 (sau khi xong chương liền trước), báo cáo Stress-Test &amp; Cap Table chi tiết từng quý, khôi phục theo tài khoản Billing.</li>
             </ul>
             {tier !== 'pro' && onActivatePro && (
               <button type="button" className="campaign-modal-btn-secondary" onClick={onActivatePro}>
-                {developerTools ? 'Mở nâng cấp Pro (VietQR / DEV)' : 'Thanh toán VietQR · Lên Pro (29.000 đ / 30 ngày)'}
+                {developerTools ? 'Mở nâng cấp Pro (VietQR / DEV)' : 'Mua Premium qua payOS · Lên Pro (29.000 đ / 30 ngày)'}
               </button>
             )}
           </section>

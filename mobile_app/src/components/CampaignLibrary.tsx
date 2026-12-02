@@ -74,9 +74,9 @@ export function CampaignLibrary({ chapters, tier, developerTools = false, onBack
         <MonoIcon name="sparkle" size={38} className="campaign-paywall__symbol" />
         <p className="campaign-eyebrow">PLAYBOARD PRO · 29.000 đ / 30 ngày</p>
         <h2 id="campaign-paywall-title">Mở rộng hành trình Chương 4–5</h2>
-        <ul><li>Chương 4: Khủng hoảng thị trường &amp; thanh khoản (sau khi xong Ch.3)</li><li>Chương 5: Nhân chuỗi F&amp;B, Nhượng quyền &amp; Gọi vốn 5 Tỷ</li><li>Báo cáo Stress-Test, Cap Table &amp; khôi phục đa thiết bị bằng Mã đơn</li></ul>
+        <ul><li>Chương 4: Khủng hoảng thị trường &amp; thanh khoản (sau khi xong Ch.3)</li><li>Chương 5: Nhân chuỗi F&amp;B, Nhượng quyền &amp; Gọi vốn 5 Tỷ</li><li>Báo cáo Stress-Test, Cap Table &amp; khôi phục theo tài khoản Billing</li></ul>
         <p className="campaign-paywall__note">{developerTools ? 'Chế độ thử nghiệm DEV hoặc thanh toán VietQR.' : 'Quét mã VietQR trong Cài đặt · tự động kích hoạt sau vài giây, không cần đăng nhập.'}</p>
-        {tier !== 'pro' && onActivatePro && <button className="campaign-primary-button" type="button" onClick={() => { onActivatePro(); setPaywallOpen(false) }}>{developerTools ? 'Mở cài đặt Pro / DEV' : 'Thanh toán VietQR (29.000 đ / 30 ngày)'}</button>}
+        {tier !== 'pro' && onActivatePro && <button className="campaign-primary-button" type="button" onClick={() => { onActivatePro(); setPaywallOpen(false) }}>{developerTools ? 'Mở cài đặt Pro / DEV' : 'Mua Premium qua payOS (29.000 đ / 30 ngày)'}</button>}
         <button className="campaign-secondary-button" type="button" onClick={() => setPaywallOpen(false)}>Để sau</button>
       </section>
     </div>}
