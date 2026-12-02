@@ -61,10 +61,10 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     if (!chapter || chapter.locked) {
       if (chapter?.lockReason === 'coming-soon') {
         showToast(`Chương ${node.stageNumber} (${chapter.title}): Đang cập nhật!`);
+      } else if (chapter?.lockReason === 'pro') {
+        showToast(`Chương ${node.stageNumber} cần PlayBoard Pro (29.000đ/tháng) — Vào Cài đặt để bật dùng thử!`);
       } else if (chapter?.lockReason === 'progression') {
         showToast(`Hoàn thành Chương ${Math.max(1, node.stageNumber - 1)} để mở Chương ${node.stageNumber}!`);
-      } else if (chapter?.lockReason === 'pro') {
-        showToast(`Chương ${node.stageNumber}: Cần gói PlayBoard Pro!`);
       } else {
         showToast(`Chương ${node.stageNumber}: Đang cập nhật!`);
       }

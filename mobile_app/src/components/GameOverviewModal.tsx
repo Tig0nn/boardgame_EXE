@@ -88,14 +88,14 @@ export function GameOverviewModal({
           </section>
 
           <section className="campaign-modal-section">
-            <h3>Gói Free &amp; PlayBoard Pro ({tier === 'pro' ? 'Đang bật PRO' : 'FREE'})</h3>
+            <h3>Gói Free &amp; PlayBoard Pro · 29.000 đ/tháng ({tier === 'pro' ? 'Đang bật PRO' : 'FREE'})</h3>
             <ul className="campaign-modal-list">
-              <li><strong>Free:</strong> Chơi Chương 1–3 cùng Sổ tay luật chơi và Túi đồ xuyên suốt.</li>
-              <li><strong>Pro:</strong> Mở Chương 4–5, Cố vấn AI phân tích rủi ro trước khi chọn phương án, biểu đồ dòng tiền và báo cáo chi tiết từng kỳ.</li>
+              <li><strong>Free (0đ):</strong> Chơi Chương 1–3 cùng Sổ tay luật chơi và Túi đồ xuyên suốt.</li>
+              <li><strong>Pro (29.000 đ/tháng · Dùng thử miễn phí):</strong> Mở khóa Chương 4–5 (sau khi xong chương liền trước), báo cáo Stress-Test &amp; Cap Table chi tiết từng quý.</li>
             </ul>
-            {developerTools && tier !== 'pro' && onActivatePro && (
+            {tier !== 'pro' && onActivatePro && (
               <button type="button" className="campaign-modal-btn-secondary" onClick={onActivatePro}>
-                DEV/TEST: Kích hoạt Pro mock
+                {developerTools ? 'Bật PlayBoard Pro (Dùng thử 0đ)' : 'Lên gói Pro trong Cài đặt · Dùng thử 0đ'}
               </button>
             )}
           </section>

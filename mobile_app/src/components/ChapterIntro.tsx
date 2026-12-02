@@ -18,7 +18,7 @@ export function ChapterIntro({ chapter, developerTools = false, hasCheckpoint = 
       <MonoIcon name={chapter.number === 2 ? 'startup' : chapter.number === 3 ? 'operations' : chapter.number === 4 ? 'market-shock' : 'growth'} size={42} />
       <p className="campaign-eyebrow">MỤC TIÊU HỌC TẬP</p>
       <p>{chapter.learningGoal}</p>
-      <div className="chapter-intro__rounds"><strong>4 kỳ quyết định</strong><span>Diễn biến thị trường được hệ thống tạo mới tự động cho mỗi lượt chơi.</span></div>
+      <div className="chapter-intro__rounds"><strong>6 vòng bàn cờ 18 ô</strong><span>Diễn biến thị trường được hệ thống tạo mới tự động cho mỗi lượt chơi.</span></div>
       {hasCheckpoint && <button className="campaign-secondary-button" type="button" onClick={onResume}>Tiếp tục checkpoint <MonoIcon name="arrow" size={18} /></button>}
       <button className="campaign-primary-button" type="button" onClick={onStart}>Bắt đầu chương <MonoIcon name="arrow" size={18} /></button>
     </section>

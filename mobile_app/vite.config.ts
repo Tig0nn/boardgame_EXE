@@ -32,6 +32,8 @@ export default defineConfig({
           }
           if (normalized.includes('/src/game/chapter2-coffee/')) return 'chapter2-engine'
           if (normalized.includes('/src/game/chapter3-stocks/')) return 'chapter3-engine'
+          if (normalized.includes('/src/game/chapter4-crisis/')) return 'chapter4-engine'
+          if (normalized.includes('/src/game/chapter5-growth/')) return 'chapter5-engine'
           return undefined
         },
       },

@@ -35,15 +35,15 @@ export const CHAPTERS: readonly ChapterDefinition[] = [
   },
   {
     id: 'chapter-4', number: 4, title: 'Khủng hoảng thị trường',
-    subtitle: 'Phòng thủ danh mục và thanh khoản',
-    learningGoal: 'Ứng phó cú sốc lãi suất, nhu cầu và chi phí mà không mất khả năng thanh toán.',
-    status: 'coming-soon', requiredTier: 'pro', prerequisiteId: 'chapter-3', engine: 'chapter-4',
+    subtitle: 'Phòng thủ danh mục, tỷ giá, vàng & thanh khoản 6 quý',
+    learningGoal: 'Ứng phó lạm phát, lãi suất thả nổi, cú sốc tỷ giá và tái cơ cấu nợ qua 6 vòng bàn cờ mà không trễ nghĩa vụ.',
+    status: 'available', requiredTier: 'pro', prerequisiteId: 'chapter-3', engine: 'chapter-4',
   },
   {
     id: 'chapter-5', number: 5, title: 'Tăng trưởng & gọi vốn',
-    subtitle: 'Mở rộng doanh nghiệp có kỷ luật',
-    learningGoal: 'Cân nhắc vốn vay, vốn cổ phần, pha loãng và giá trị dài hạn.',
-    status: 'coming-soon', requiredTier: 'pro', prerequisiteId: 'chapter-4', engine: 'chapter-5',
+    subtitle: 'Mở chuỗi F&B, nhượng quyền, Bếp trung tâm & gọi vốn 5 Tỷ',
+    learningGoal: 'Nhân bản 3–5 quán, đầu tư Bếp trung tâm, kiểm soát Cap Table ≥ 65% và đưa định giá chuỗi đạt ≥ 5 Tỷ VND.',
+    status: 'available', requiredTier: 'pro', prerequisiteId: 'chapter-4', engine: 'chapter-5',
   },
 ] as const
 

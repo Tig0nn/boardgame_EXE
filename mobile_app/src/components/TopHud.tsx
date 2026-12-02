@@ -23,7 +23,6 @@ interface TopHudProps {
 
 export function TopHud({
   cash,
-  debt = 0,
   lawfulProceeds,
   currentFund,
   targetGoal,
@@ -505,41 +504,6 @@ export function TopHud({
             }}
           />
         </div>
-
-        {/* ROW 4: Dải Nợ tách riêng dưới thanh tiến độ, không đè Tiền mặt */}
-        {debt > 0 && (
-          <div
-            className="hud-debt-row"
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              width: '100%',
-            }}
-          >
-            <div
-              title={`Tổng nợ vay hiện tại: ${money(debt)}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '2px 9px',
-                borderRadius: '999px',
-                background: 'rgba(153, 27, 27, 0.92)',
-                border: '1px solid rgba(252, 165, 165, 0.65)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
-                color: '#fff1f2',
-                fontFamily: 'var(--font-body)',
-                fontSize: 'clamp(9.5px, 2.5vw, 11px)',
-                fontWeight: 800,
-                fontVariantNumeric: 'tabular-nums',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <span>Nợ vay:</span>
-              <span>−{money(debt)}</span>
-            </div>
-          </div>
-        )}
       </div>
     </header>
   )

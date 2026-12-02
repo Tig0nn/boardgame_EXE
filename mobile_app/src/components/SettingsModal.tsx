@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
+import type { SubscriptionTier } from '../../../src/data/chapters.ts';
+import { PRO_SUBSCRIPTION_PLAN } from '../../../src/game/entitlements.ts';
 import { webAnalytics } from '../analytics/runtime';
 import { sound } from '../utils/audio';
 import { GamifiedModal } from './GamifiedModal';
+import { MonoIcon } from './MonoIcon';
 import { isAutoShowRulesEnabled, setAutoShowRulesEnabled } from '../game/rules-settings';
 import { assetUrl } from '../utils/assets';
 
@@ -10,6 +13,9 @@ interface SettingsModalProps {
   onClose: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
+  tier?: SubscriptionTier;
+  onActivatePro?: () => void;
+  onDeactivatePro?: () => void;
   onRestart?: () => void;
   onHelp?: () => void;
 }
@@ -63,6 +69,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   isMuted,
   onToggleMute,
+  tier = 'free',
+  onActivatePro,
+  onDeactivatePro,
   onRestart,
 }) => {
   const [autoRules, setAutoRules] = useState(() => isAutoShowRulesEnabled());
@@ -349,6 +358,125 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </div>
         </div>
+
+        {/* 2B. THẺ NÂNG CẤP GÓI PLAYBOARD PRO (29.000đ/THÁNG · DÙNG THỬ MIỄN PHÍ) */}
+        {(onActivatePro || onDeactivatePro) && (
+          <div
+            style={{
+              background: tier === 'pro'
+                ? 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)'
+                : 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+              border: tier === 'pro' ? '1.5px solid #F59E0B' : '1.5px solid #FCD34D',
+              borderRadius: '20px',
+              padding: '12px 14px',
+              display: 'grid',
+              gap: '9px',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.14)',
+              color: '#78350F',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '10px',
+                    background: tier === 'pro' ? '#D97706' : '#F59E0B',
+                    color: '#FFFFFF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <MonoIcon name="star" size={18} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#78350F' }}>
+                    {PRO_SUBSCRIPTION_PLAN.name} · {PRO_SUBSCRIPTION_PLAN.priceLabel}
+                  </div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#92400E' }}>
+                    {tier === 'pro' ? 'Đang kích hoạt · Mở Chương 4–5 theo tiến độ' : `${PRO_SUBSCRIPTION_PLAN.trialLabel} · Mở khóa Chương 4–5`}
+                  </div>
+                </div>
+              </div>
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                  background: tier === 'pro' ? '#047857' : '#92400E',
+                  color: '#FFFFFF',
+                  fontSize: '10.5px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {tier === 'pro' ? 'PRO ACTIVE' : 'FREE'}
+              </span>
+            </div>
+
+            <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '4px', fontSize: '11.5px', lineHeight: 1.4, color: '#78350F' }}>
+              {PRO_SUBSCRIPTION_PLAN.benefits.map(benefit => (
+                <li key={benefit}>{benefit}</li>
+              ))}
+            </ul>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', color: '#92400E', fontWeight: 600 }}>
+                {PRO_SUBSCRIPTION_PLAN.billingNote}
+              </span>
+              {tier !== 'pro' && onActivatePro ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    onActivatePro();
+                  }}
+                  style={{
+                    border: 0,
+                    borderRadius: '12px',
+                    padding: '8px 14px',
+                    background: 'linear-gradient(180deg, #F59E0B 0%, #D97706 100%)',
+                    color: '#FFFFFF',
+                    fontFamily: 'inherit',
+                    fontSize: '12.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <MonoIcon name="star" size={14} />
+                  <span>Lên gói Pro (Dùng thử 0đ · 29k/th)</span>
+                </button>
+              ) : tier === 'pro' && onDeactivatePro ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    onDeactivatePro();
+                  }}
+                  style={{
+                    border: '1px solid #D97706',
+                    borderRadius: '12px',
+                    padding: '6px 12px',
+                    background: 'rgba(255, 255, 255, 0.72)',
+                    color: '#78350F',
+                    fontFamily: 'inherit',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Chuyển về gói Free
+                </button>
+              ) : null}
+            </div>
+          </div>
+        )}
 
         {/* 3. THẺ KHỞI ĐỘNG LẠI VÁN CHƠI (RUBY CRIMSON VỚI XÁC NHẬN 2 BƯỚC AN TOÀN) */}
         {onRestart && (

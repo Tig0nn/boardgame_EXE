@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChapterDefinition } from '../../../src/data/chapters.ts'
 import {
   computeBreakEvenPrice,
-  computeEligibleStockValue,
   computeMarginLimit,
   computeMarginRatio,
   computePortfolioValue,
   computeStocksLiquidationCash,
   computeStocksNetWorth,
-  countActiveOrders,
   getAssetValuationLabel,
   getTickerFundamentals,
   reduceStocksRun,
@@ -673,13 +671,9 @@ export function Chapter3StocksScreen({
   const netWorth = computeStocksNetWorth(state)
   const liquidationTotal = computeStocksLiquidationCash(state)
   const portfolioVal = computePortfolioValue(state)
-  const eligibleStockVal = computeEligibleStockValue(state)
-  const marginLimit = computeMarginLimit(state)
-  const marginRoom = Math.max(0, marginLimit - state.marginDebt)
   const marginRatio = computeMarginRatio(state)
   const totalDebt = state.debt + state.marginDebt
   const distinctAssets = state.holdings.filter(h => h.shares > 0).length
-  const activeOrders = countActiveOrders(state)
   const script = STOCK_ROUND_SCRIPTS[state.round - 1] ?? STOCK_ROUND_SCRIPTS[0]
   const displayTileIndex = animation ? animatedTile : state.position
   const inspectedTile = inspectedTileId !== null ? STOCK_TILES[inspectedTileId] ?? null : null
@@ -858,7 +852,7 @@ export function Chapter3StocksScreen({
               <div>
                 <p className="st-eyebrow">
                   <MonoIcon name="growth" size={12} />
-                  <span>{script.label} · TS RÒNG {fmtCompactM(netWorth)}</span>
+                  <span>{script.label}</span>
                 </p>
                 <h2>Túi Đồ Đầu Tư 2026</h2>
               </div>
@@ -878,46 +872,25 @@ export function Chapter3StocksScreen({
               </button>
             </nav>
 
-            {/* TAB 1: DANH MỤC, QUỸ, MARGIN & BẢNG GIÁ THAM KHẢO (CHỈ XEM) */}
+            {/* TAB 1: TÀI SẢN ĐANG GIỮ & BẢNG GIÁ THAM KHẢO (CHỈ XEM) */}
             {drawerTab === 'portfolio' && (
               <div className="st-list-stack">
                 <article className="st-card">
                   <header>
-                    <strong>Tổng Quan Tài Khoản &amp; Thị Trường</strong>
-                    <span className="st-tag">VNX {state.vnxIndex} · F&amp;G {state.fearGreed}</span>
+                    <strong>Tài Sản &amp; Dư Nợ Đang Giữ</strong>
                   </header>
                   <div className="st-stats-grid">
-                    <span>Tổng Tài Sản Ròng<strong>{vnd(netWorth)}</strong></span>
                     <span>Tiền mặt giao dịch<strong>{vnd(state.cash)}</strong></span>
                     <span>Tiết kiệm (1,25%/quý)<strong>{vnd(state.savings)}</strong></span>
                     <span>Quỹ Trái Phiếu (1,8%/quý)<strong>{vnd(state.bondFund)}</strong></span>
-                    <span>Giá trị cổ phiếu / vàng<strong>{vnd(portfolioVal)}</strong></span>
-                    <span>Đa dạng · Lệnh chờ<strong>{distinctAssets}/3 mã · {activeOrders}/3 lệnh</strong></span>
+                    <span>Cổ phiếu / Vàng<strong>{vnd(portfolioVal)}</strong></span>
+                    {state.marginDebt > 0 && (
+                      <span>Nợ Margin (3%/quý)<strong className="st-red">{vnd(state.marginDebt)}</strong></span>
+                    )}
+                    {state.debt > 0 && (
+                      <span>Nợ mang Ch.2 (1,5%/quý)<strong className="st-red">{vnd(state.debt)}</strong></span>
+                    )}
                   </div>
-                </article>
-
-                <article className="st-card">
-                  <header>
-                    <strong>Ký Quỹ Margin &amp; Nợ (3%/quý · Call &lt; 35%)</strong>
-                    <span className={marginWarning ? 'st-red' : ''}>{vnd(state.marginDebt)}</span>
-                  </header>
-                  <div className="st-stats-grid">
-                    <span>Cổ phiếu làm TSĐB<strong>{vnd(eligibleStockVal)}</strong></span>
-                    <span>Hạn mức Margin (40%)<strong>{vnd(marginLimit)}</strong></span>
-                    <span>Còn được vay thêm<strong>{vnd(marginRoom)}</strong></span>
-                    <span>Tỷ lệ ký quỹ<strong className={marginWarning ? 'st-red' : 'st-green'}>{Math.round(marginRatio * 100)}% (Call &lt; 35%)</strong></span>
-                  </div>
-                  {state.marginDebt > 0 && (
-                    <div className="st-margin-meter" aria-label="Thanh an toàn Margin">
-                      <div
-                        className={`st-margin-meter__fill ${marginRatio < 0.45 ? 'is-danger' : ''}`}
-                        style={{ width: `${Math.max(8, Math.min(100, Math.round(marginRatio * 100)))}%` }}
-                      />
-                    </div>
-                  )}
-                  {state.debt > 0 && (
-                    <p className="st-red">Nợ mang từ Chương 2 (1,5%/quý): {vnd(state.debt)}</p>
-                  )}
                 </article>
 
                 {state.holdings.filter(h => h.shares > 0).length === 0 ? (

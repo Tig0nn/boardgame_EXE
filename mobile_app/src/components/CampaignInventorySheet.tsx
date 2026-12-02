@@ -7,8 +7,12 @@ const CONCEPT_LABELS: Record<string, string> = {
   'chapter-1:completed': 'Hoàn thành Chương 1 · Tài chính cá nhân',
   'chapter-2:completed': 'Hoàn thành Chương 2 · Quán Cà Phê',
   'chapter-3:completed': 'Hoàn thành Chương 3 · Sàn Chứng Khoán',
+  'chapter-4:completed': 'Hoàn thành Chương 4 · Khủng hoảng thị trường',
+  'chapter-5:completed': 'Hoàn thành Chương 5 · Nhân chuỗi & Gọi vốn 5 Tỷ',
   runway: 'Quản trị dòng tiền (Runway)',
   liquidity: 'Thanh khoản tiền mặt',
+  crisis: 'Phòng thủ khủng hoảng & đảo nợ',
+  fundraising: 'Cap Table & gọi vốn Thiên thần',
 }
 
 function formatConceptLabel(raw: string): string {
@@ -47,7 +51,7 @@ export function CampaignInventorySheet({
       <section className="campaign-modal-card" role="dialog" aria-modal="true" aria-labelledby="campaign-inventory-title">
         <header className="campaign-modal-header">
           <div>
-            <p className="campaign-modal-eyebrow">TÚI ĐỒ HÀNH TRÌNH · CHƯƠNG 1–3</p>
+            <p className="campaign-modal-eyebrow">TÚI ĐỒ HÀNH TRÌNH · 5 CHƯƠNG</p>
             <h2 id="campaign-inventory-title">Ví &amp; Dấu Ấn Hành Trình</h2>
           </div>
           <button type="button" className="campaign-modal-close" aria-label="Đóng túi đồ" onClick={onClose}>×</button>

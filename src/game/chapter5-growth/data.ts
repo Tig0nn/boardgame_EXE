@@ -1,0 +1,131 @@
+import type { GrowthFocusSpec, GrowthRoundScript, GrowthTile } from './types.ts'
+
+export const GROWTH_WIN_GOALS = {
+  minValuationVnd: 5_000_000_000,
+  minTotalStores: 3,
+  minFounderOwnershipPct: 65,
+  totalRounds: 6,
+  maxOwnedStores: 5,
+  maxFranchiseStores: 5,
+} as const
+
+export const GROWTH_ECONOMICS = {
+  baseOwnedStoreQuarterlyRevenue: 320_000_000,
+  baseCogsPct: 0.30,
+  centralKitchenCogsPct: 0.20,
+  ownedStoreQuarterlyFixedOpex: 130_000_000,
+  centralKitchenCapex: 120_000_000,
+  centralKitchenQuarterlyOpex: 22_000_000,
+  storeExpandCapex: 95_000_000,
+  franchiseSetupFeeVnd: 120_000_000,
+  franchiseQuarterlyRoyaltyVnd: 12_000_000,
+  franchiseQuarterlySupplyProfitVnd: 13_500_000,
+  debtQuarterlyRate: 0.024,
+  maxCreditLineVnd: 450_000_000,
+  ownedStoreBookValueVnd: 120_000_000,
+} as const
+
+export const GROWTH_FOCUSES: readonly GrowthFocusSpec[] = [
+  {
+    id: 'organic_chain',
+    name: 'Mở Chuỗi Tự Vận Hành (Giữ 100% Cổ Phần)',
+    tagline: 'Giữ nguyên toàn bộ tiền mặt để tự mở quán số 2 & Bếp Trung Tâm khi dòng tiền chín muồi.',
+    allocationSummary: '100% Tiền mặt · Kiểm soát tối đa quyền sở hữu',
+  },
+  {
+    id: 'franchise_fast',
+    name: 'Chuẩn Hóa Nhượng Quyền Sớm (−30M SOP)',
+    tagline: 'Chi 30M dựng bộ SOP + nâng điểm thương hiệu +0,2★ để sớm mở bán Franchise 120M/điểm.',
+    allocationSummary: '−30M SOP · Brand +0,2★ · Lợi thế Franchise',
+  },
+  {
+    id: 'angel_scale',
+    name: 'Sẵn Sàng Bếp Trung Tâm (−80M Cọc Thiết Bị)',
+    tagline: 'Đặt cọc sớm 80M dây chuyền rang xay: mở Bếp Trung Tâm về sau chỉ cần thêm 40M, giảm COGS còn 20%.',
+    allocationSummary: '−80M cọc thiết bị · Hạ giá vốn nhanh',
+  },
+] as const
+
+export const GROWTH_ROUND_SCRIPTS: readonly GrowthRoundScript[] = [
+  {
+    round: 1,
+    label: 'Quý 1 · Chuẩn hóa Cửa hàng gốc',
+    headline: 'Tối ưu doanh thu cửa hàng đầu tiên và chuẩn bị dòng tiền trước khi mở rộng.',
+    demandFactor: 1.0,
+    supplyCostInflPct: 0,
+    maxAngelRoundVnd: 400_000_000,
+    angelPreMoneyFloorVnd: 1_800_000_000,
+    clue: 'Đầu tư Bếp Trung Tâm (120M) sớm sẽ hạ giá vốn toàn chuỗi từ 30% xuống 20%.',
+  },
+  {
+    round: 2,
+    label: 'Quý 2 · Nhân bản Cửa hàng 2–3',
+    headline: 'Nhu cầu GenZ tăng tốt ở khu văn phòng; mặt bằng mới cần CAPEX 95M/quán.',
+    demandFactor: 1.05,
+    supplyCostInflPct: 1,
+    maxAngelRoundVnd: 600_000_000,
+    angelPreMoneyFloorVnd: 2_200_000_000,
+    clue: 'Cộng 2 quán tự mở + 1 quán Franchise giúp chạm ngưỡng ≥ 3 quán mà ít áp lực vốn.',
+  },
+  {
+    round: 3,
+    label: 'Quý 3 · Bài toán Bếp Trung Tâm',
+    headline: 'Giá nguyên liệu đầu vào nhích +3%; sở hữu Bếp Trung Tâm giúp khóa biên lãi vượt trội.',
+    demandFactor: 1.06,
+    supplyCostInflPct: 3,
+    maxAngelRoundVnd: 800_000_000,
+    angelPreMoneyFloorVnd: 2_600_000_000,
+    clue: 'Mỗi quán Franchise mang ngay +120M phí ký & +25,5M/quý Royalty + cung ứng hạt.',
+  },
+  {
+    round: 4,
+    label: 'Quý 4 · Bùng nổ Nhượng quyền',
+    headline: 'Các đối tác tỉnh tìm mua Franchise nhờ bộ quy trình chuẩn & thương hiệu ≥ 4,0★.',
+    demandFactor: 1.08,
+    supplyCostInflPct: 2,
+    maxAngelRoundVnd: 1_000_000_000,
+    angelPreMoneyFloorVnd: 3_200_000_000,
+    clue: 'Khi gọi vốn Thiên thần, nhập mức vốn vừa đủ để giữ Founder ≥ 65% cổ phần.',
+  },
+  {
+    round: 5,
+    label: 'Quý 5 · Vòng Gọi Vốn Thiên Thần',
+    headline: 'Quỹ đầu tư định giá dựa trên EBITDA quy năm & số điểm bán hoạt động ổn định.',
+    demandFactor: 1.1,
+    supplyCostInflPct: 1,
+    maxAngelRoundVnd: 1_200_000_000,
+    angelPreMoneyFloorVnd: 3_800_000_000,
+    clue: 'Trả bớt nợ vay & nâng điểm thương hiệu ≥ 4,3★ trước Quý 6 giúp đẩy bội số định giá.',
+  },
+  {
+    round: 6,
+    label: 'Quý 6 · Kiểm toán & Chốt Định Giá 5 Tỷ',
+    headline: 'Kiểm toán cuối chu kỳ xác lập định giá chuỗi, tổng số cửa hàng & Cap Table.',
+    demandFactor: 1.12,
+    supplyCostInflPct: 0,
+    maxAngelRoundVnd: 1_200_000_000,
+    angelPreMoneyFloorVnd: 4_200_000_000,
+    clue: 'Đích chiến thắng: Định giá ≥ 5 Tỷ · ≥ 3 cửa hàng · Cổ phần Founder ≥ 65% · Tiền mặt ≥ 0.',
+  },
+] as const
+
+export const GROWTH_TILES: readonly GrowthTile[] = [
+  { id: 0, kind: 'start', name: 'Kiểm Toán Cuối Quý', shortName: 'Kiểm Toán', note: 'Chốt doanh thu chuỗi, giá vốn, Royalty nhượng quyền và cập nhật định giá doanh nghiệp.' },
+  { id: 1, kind: 'store_expand', name: 'Mặt Bằng Quán Mới', shortName: 'Mở Quán', note: 'Mở thêm cửa hàng tự vận hành (CAPEX 95M) tăng doanh thu và bội số chuỗi.' },
+  { id: 2, kind: 'qa_audit', name: 'Kiểm Định Chất Lượng QA', shortName: 'QA Chuỗi', note: 'Kiểm tra vệ sinh an toàn & độ đồng đều pha chế toàn hệ thống.' },
+  { id: 3, kind: 'central_kitchen', name: 'Bếp Trung Tâm & Rang Xay', shortName: 'Bếp TT', note: 'Đầu tư 120M (hoặc 40M nếu đã cọc) để hạ giá vốn toàn chuỗi từ 30% xuống 20%.' },
+  { id: 4, kind: 'bank', name: 'Ngân Hàng Doanh Nghiệp', shortName: 'Ngân Hàng', note: 'Tự nhập Triệu VND vay tín dụng mở rộng (2,4%/quý, hạn mức 450M) hoặc trả nợ.' },
+  { id: 5, kind: 'franchise_deal', name: 'Đối Tác Nhượng Quyền', shortName: 'Franchise', note: 'Ký hợp đồng Franchise thu 120M phí ban đầu + 25,5M/quý tiền bản quyền & cung ứng.' },
+  { id: 6, kind: 'supply_event', name: 'Biến Động Chuỗi Cung Ứng', shortName: 'Cung Ứng', note: 'Giá nguyên liệu biến động theo thị trường; Bếp Trung Tâm giúp tự chủ biên lãi.' },
+  { id: 7, kind: 'angel_pitch', name: 'Phòng Đàm Phán Thiên Thần', shortName: 'Gọi Vốn', note: 'Tự nhập số vốn gọi (Triệu VND) và kiểm soát pha loãng giữ Founder ≥ 65%.' },
+  { id: 8, kind: 'brand_boost', name: 'Chiến Dịch Thương Hiệu', shortName: 'Thương Hiệu', note: 'Tăng nhận diện và điểm chất lượng 4,0★–5,0★ để đẩy bội số định giá.' },
+  { id: 9, kind: 'store_expand', name: 'Chi Nhánh Khu Văn Phòng', shortName: 'Mở Quán', note: 'Mở rộng thêm điểm bán tự vận hành đón tệp khách văn phòng.' },
+  { id: 10, kind: 'franchise_deal', name: 'Hợp Đồng Nhượng Quyền Tỉnh', shortName: 'Franchise', note: 'Phát triển đối tác nhượng quyền khu vực với dòng thu thụ động hàng quý.' },
+  { id: 11, kind: 'bank', name: 'Tài Trợ Vốn Lưu Động', shortName: 'Ngân Hàng', note: 'Tự nhập số tiền vay mở rộng chuỗi hoặc tất toán nợ ngân hàng.' },
+  { id: 12, kind: 'angel_pitch', name: 'Demo Day Nhà Đầu Tư', shortName: 'Gọi Vốn', note: 'Trình bày tăng trưởng EBITDA & Cap Table trước nhà đầu tư Thiên thần.' },
+  { id: 13, kind: 'qa_audit', name: 'Đánh Giá Mystery Shopper', shortName: 'QA Chuỗi', note: 'Giữ chuẩn vận hành đồng nhất giữa quán tự mở và quán nhượng quyền.' },
+  { id: 14, kind: 'central_kitchen', name: 'Kho Lạnh & Điều Phối', shortName: 'Bếp TT', note: 'Tối ưu chuỗi cung ứng và kiểm soát hao hụt nguyên liệu toàn hệ thống.' },
+  { id: 15, kind: 'brand_boost', name: 'Hợp Tác Cộng Đồng GenZ', shortName: 'Thương Hiệu', note: 'Đẩy điểm thương hiệu và doanh thu bình quân mỗi cửa hàng.' },
+  { id: 16, kind: 'supply_event', name: 'Áp Lực Mặt Bằng & Nhân Sự', shortName: 'Vận Hành', note: 'Ứng biến chi phí vận hành chuỗi khi quy mô tăng nhanh.' },
+  { id: 17, kind: 'franchise_deal', name: 'Triển Lãm Nhượng Quyền', shortName: 'Franchise', note: 'Cơ hội chốt thêm điểm nhượng quyền và mở rộng doanh thu cung ứng.' },
+] as const

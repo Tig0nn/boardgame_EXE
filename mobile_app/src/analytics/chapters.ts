@@ -2,10 +2,12 @@ import type { RealEstateRunState } from '../../../src/game/chapter2-realestate/i
 import type { ChapterRunState } from '../../../src/game/chapter-runtime.ts'
 import type { CoffeeRunState } from '../../../src/game/chapter2-coffee/index.ts'
 import type { StocksRunState } from '../../../src/game/chapter3-stocks/index.ts'
+import type { CrisisRunState } from '../../../src/game/chapter4-crisis/index.ts'
+import type { GrowthRunState } from '../../../src/game/chapter5-growth/index.ts'
 import type { createGameplayAnalytics } from './core.ts'
 import type { GameSignal, Outcome } from './schema.ts'
 
-type Run = RealEstateRunState | ChapterRunState | CoffeeRunState | StocksRunState
+type Run = RealEstateRunState | ChapterRunState | CoffeeRunState | StocksRunState | CrisisRunState | GrowthRunState
 type Observer = Pick<ReturnType<typeof createGameplayAnalytics>, 'gameStarted' | 'transition'>
 
 /** Only canonical committed reports; no portfolio, seed or financial values leave the adapter. */

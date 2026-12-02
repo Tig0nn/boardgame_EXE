@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHAPTERS } from '../src/data/chapters.ts'
-import { Entitlements, MockEntitlementAdapter } from '../src/game/entitlements.ts'
+import { Entitlements, MockEntitlementAdapter, PRO_SUBSCRIPTION_PLAN, TrialEntitlementAdapter } from '../src/game/entitlements.ts'
 import { extractChapterOneCarryover, MasterSessionManager, MASTER_SESSION_STORAGE_KEY, migrateLegacyChapterOneSave, type SessionStorageAdapter } from '../src/game/master-session.ts'
 import { createCampaignRun } from '../mobile_app/src/game/campaign-engines.ts'
 
@@ -11,11 +11,12 @@ class MemoryStorage implements SessionStorageAdapter {
   setItem(key: string, value: string) { this.values.set(key, value) }
 }
 
-test('registry describes five chapters with Free 1–3 and Pro 4–5', () => {
+test('registry describes five available chapters with Free 1–3, Pro 4–5, and 29k Pro plan', () => {
   assert.deepEqual(CHAPTERS.map(chapter => chapter.id), ['chapter-1', 'chapter-2', 'chapter-3', 'chapter-4', 'chapter-5'])
   assert.ok(CHAPTERS.slice(0, 3).every(chapter => chapter.requiredTier === 'free'))
   assert.ok(CHAPTERS.slice(3).every(chapter => chapter.requiredTier === 'pro'))
-  assert.deepEqual(CHAPTERS.map(chapter => chapter.status), ['available', 'available', 'available', 'coming-soon', 'coming-soon'])
+  assert.deepEqual(CHAPTERS.map(chapter => chapter.status), ['available', 'available', 'available', 'available', 'available'])
+  assert.equal(PRO_SUBSCRIPTION_PLAN.priceVnd, 29_000)
 })
 
 test('entitlements allow only declared chapters and Pro features', () => {
@@ -31,29 +32,48 @@ test('entitlements allow only declared chapters and Pro features', () => {
   assert.equal(pro.canUseFeature('detailed-reports'), true)
 })
 
-test('chapter progression and staged release gate are checked before selection', () => {
+test('chapter progression and Pro tier are both required to unlock Chapters 4 and 5', () => {
   const session = new MasterSessionManager(new MemoryStorage())
   assert.equal(session.selectChapter('chapter-2'), false, 'Chapter 1 is a prerequisite')
   session.markChapterProgress('chapter-1', 'completed', 1)
   assert.equal(session.selectChapter('chapter-2'), true)
   session.markChapterProgress('chapter-2', 'completed', 1)
   assert.equal(session.selectChapter('chapter-3'), true)
+
+  // Enabling Pro BEFORE completing Chapter 3 must still lock Chapter 4 by progression
+  session.applyEntitlementAdapter(new TrialEntitlementAdapter(true))
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-4')?.lockReason, 'progression')
+  assert.equal(session.selectChapter('chapter-4'), false, 'Pro does not skip Chapter 3 progression requirement')
+
+  // Reverting to Free locks Chapter 4 by Pro even after Chapter 3 completion
+  session.setTier('free')
   session.markChapterProgress('chapter-3', 'completed', 1)
   assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-3')?.lockReason, null)
-  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-4')?.lockReason, 'coming-soon')
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-4')?.lockReason, 'pro')
   assert.equal(session.selectChapter('chapter-4'), false)
-  session.applyEntitlementAdapter(new MockEntitlementAdapter(true))
-  assert.equal(session.selectChapter('chapter-4'), false, 'Pro does not bypass the staged release gate')
+
+  // With both Chapter 3 completed AND Pro enabled, Chapter 4 unlocks while Chapter 5 waits for Chapter 4
+  session.applyEntitlementAdapter(new TrialEntitlementAdapter(true))
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-4')?.lockReason, null)
+  assert.equal(session.selectChapter('chapter-4'), true)
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-5')?.lockReason, 'progression')
+  assert.equal(session.selectChapter('chapter-5'), false)
+
+  session.markChapterProgress('chapter-4', 'completed', 1)
+  assert.equal(session.getChapters().find(chapter => chapter.id === 'chapter-5')?.lockReason, null)
+  assert.equal(session.selectChapter('chapter-5'), true)
   assert.equal(session.selectChapter('chapter-99'), false)
 })
 
-test('mock Pro is disabled by default and persistent when explicitly enabled for dev', () => {
+test('mock/trial Pro adapters persist tier in session storage and allow downgrading to Free', () => {
   const storage = new MemoryStorage()
   const session = new MasterSessionManager(storage)
   assert.equal(session.applyEntitlementAdapter(new MockEntitlementAdapter()), 'free')
-  assert.equal(session.applyEntitlementAdapter(new MockEntitlementAdapter(true)), 'pro')
+  assert.equal(session.applyEntitlementAdapter(new TrialEntitlementAdapter(true)), 'pro')
   assert.equal(JSON.parse(storage.getItem(MASTER_SESSION_STORAGE_KEY)!).tier, 'pro')
   assert.equal(new MasterSessionManager(storage).getTier(), 'pro')
+  session.setTier('free')
+  assert.equal(new MasterSessionManager(storage).getTier(), 'free')
 })
 
 test('chapter checkpoints and learned concepts persist without transferring money', () => {
