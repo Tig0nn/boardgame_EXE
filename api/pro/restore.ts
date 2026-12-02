@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleRestoreOrder } from '../../src/pro/server/handlers.ts'
 import {
+  extractBearerToken,
   extractClientIp,
   parseJsonObject,
   readRequestBody,
@@ -22,6 +23,7 @@ export default async function handler(
     const result = await handleRestoreOrder({
       orderCodeRaw: body.orderCode,
       clientIp: extractClientIp(req),
+      accessToken: extractBearerToken(req),
     })
     sendProJson(res, result)
   } catch (err) {

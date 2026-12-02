@@ -1,4 +1,5 @@
 import type { ProLicenseRecord } from '../../../src/game/entitlements.ts'
+import { getCurrentAccessToken } from '../auth/supabaseClient'
 
 export interface CreateProOrderResponse {
   ok: true
@@ -97,8 +98,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data as unknown as T
 }
 
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getCurrentAccessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 export async function createProOrder(): Promise<CreateProOrderResponse> {
-  return requestJson<CreateProOrderResponse>('/api/pro/create-order', { method: 'POST' })
+  return requestJson<CreateProOrderResponse>('/api/pro/create-order', {
+    method: 'POST',
+    headers: await authHeaders(),
+  })
 }
 
 export async function getProOrderStatus(orderCode: string): Promise<OrderStatusResponse> {
@@ -111,8 +120,25 @@ export async function getProOrderStatus(orderCode: string): Promise<OrderStatusR
 export async function restoreProOrder(orderCode: string): Promise<RestoreProOrderResponse> {
   return requestJson<RestoreProOrderResponse>('/api/pro/restore', {
     method: 'POST',
+    headers: await authHeaders(),
     body: JSON.stringify({ orderCode }),
   })
+}
+
+export async function fetchMyProEntitlement(): Promise<{
+  ok: true
+  tier: 'pro' | 'free'
+  license: ProLicenseRecord | null
+} | null> {
+  const token = await getCurrentAccessToken()
+  if (!token) return null
+  return requestJson<{ ok: true; tier: 'pro' | 'free'; license: ProLicenseRecord | null }>(
+    '/api/pro/me',
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  )
 }
 
 export async function verifyProLicenseApi(token: string): Promise<VerifyProLicenseResponse> {

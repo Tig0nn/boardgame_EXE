@@ -29,6 +29,8 @@ function createTestConfig(overrides: Partial<ProServerConfig> = {}): ProServerCo
     cassoSecureToken: 'casso-secret-token',
     upstashUrl: '',
     upstashToken: '',
+    supabaseUrl: '',
+    supabaseServiceRoleKey: '',
     isProduction: false,
     ...overrides,
   }

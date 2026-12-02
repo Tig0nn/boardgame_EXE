@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { sound } from '../utils/audio';
 import { SettingsModal } from './SettingsModal';
 import { assetUrl } from '../utils/assets';
+import { useOptionalAuth } from '../auth/authContext';
+import { GoogleLogoIcon } from './AccountSyncCard';
 
 interface EntranceScreenProps {
   onPlay: () => void;
@@ -21,6 +23,26 @@ export const EntranceScreen: React.FC<EntranceScreenProps> = ({
   onOpenSettings,
 }) => {
   const [localSettingsOpen, setLocalSettingsOpen] = useState(false);
+  const auth = useOptionalAuth();
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    if (!auth) return;
+    setGoogleBusy(true);
+    setGoogleError(null);
+    try {
+      sound.playClick();
+    } catch {
+      // Ignore audio errors
+    }
+    try {
+      await auth.signInWithGoogle();
+    } catch (err) {
+      setGoogleError(err instanceof Error ? err.message : 'Không thể mở đăng nhập Google.');
+      setGoogleBusy(false);
+    }
+  };
 
   const handlePlayClick = () => {
     try {
@@ -263,6 +285,98 @@ export const EntranceScreen: React.FC<EntranceScreenProps> = ({
             }}
           />
         </button>
+
+        {auth && auth.configured && (
+          auth.user ? (
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '6px 14px 6px 8px',
+                borderRadius: '999px',
+                border: '1.5px solid rgba(255, 255, 255, 0.72)',
+                background: 'rgba(15, 23, 42, 0.76)',
+                backdropFilter: 'blur(8px)',
+                color: '#F8FAFC',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.35)',
+                maxWidth: '290px',
+              }}
+            >
+              {auth.user.avatarUrl ? (
+                <img
+                  src={auth.user.avatarUrl}
+                  alt={auth.user.displayName}
+                  referrerPolicy="no-referrer"
+                  style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                />
+              ) : (
+                <GoogleLogoIcon size={16} />
+              )}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {auth.user.displayName}
+              </span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  padding: '2px 7px',
+                  borderRadius: '999px',
+                  background: auth.syncStatus === 'error' ? '#DC2626' : '#059669',
+                  color: '#FFFFFF',
+                  flexShrink: 0,
+                }}
+              >
+                {auth.syncStatus === 'syncing' ? 'Đang lưu' : 'Cloud'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={googleBusy || auth.loading}
+              onClick={() => void handleGoogleSignIn()}
+              aria-label="Đăng nhập với Google"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '9px 18px',
+                borderRadius: '999px',
+                border: '1.5px solid rgba(255, 255, 255, 0.9)',
+                background: 'rgba(255, 255, 255, 0.94)',
+                color: '#1E293B',
+                fontSize: '12.5px',
+                fontWeight: 800,
+                cursor: googleBusy ? 'wait' : 'pointer',
+                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.35)',
+              }}
+            >
+              <GoogleLogoIcon size={17} />
+              <span>{googleBusy ? 'Đang chuyển sang Google...' : 'Đăng nhập với Google'}</span>
+            </button>
+          )
+        )}
+
+        {googleError && (
+          <div
+            style={{
+              background: 'rgba(185, 28, 28, 0.9)',
+              color: '#FFFFFF',
+              padding: '5px 12px',
+              borderRadius: '999px',
+              fontSize: '11px',
+              fontWeight: 700,
+            }}
+          >
+            {googleError}
+          </div>
+        )}
       </div>
 
       {/* Animation Styles */}

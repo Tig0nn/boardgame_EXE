@@ -238,6 +238,17 @@ export class MasterSessionManager {
     this.persist()
   }
 
+  replaceSnapshot(nextSnapshot: MasterSessionSnapshot): void {
+    this.snapshot = {
+      ...nextSnapshot,
+      chapters: { ...nextSnapshot.chapters },
+      learnedConcepts: [...nextSnapshot.learnedConcepts],
+      ...(nextSnapshot.wallet ? { wallet: { ...nextSnapshot.wallet } } : {}),
+      ...(nextSnapshot.proLicense ? { proLicense: { ...nextSnapshot.proLicense } } : {}),
+    }
+    this.persist()
+  }
+
   enforceProductionProGuard(isProduction: boolean, now = Date.now()): SubscriptionTier {
     if (!isProduction) return this.snapshot.tier
     const valid = Entitlements.isLicenseLocallyValid(this.snapshot.proLicense, now)

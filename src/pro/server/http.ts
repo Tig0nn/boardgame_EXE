@@ -15,6 +15,17 @@ export interface ProServerResponse {
   end(data?: string): unknown
 }
 
+export function extractBearerToken(req: ProIncomingMessage): string | null {
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (key.toLowerCase() !== 'authorization' || value === undefined) continue
+    const raw = Array.isArray(value) ? value[0] : value
+    if (typeof raw !== 'string') continue
+    const match = /^Bearer\s+(.+)$/i.exec(raw.trim())
+    if (match && match[1]) return match[1].trim()
+  }
+  return null
+}
+
 export function extractClientIp(req: ProIncomingMessage): string {
   const forwarded = req.headers['x-forwarded-for']
   if (typeof forwarded === 'string' && forwarded.trim().length > 0) {

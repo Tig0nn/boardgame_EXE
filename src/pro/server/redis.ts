@@ -1,14 +1,16 @@
 import {
   PAID_ORDER_TTL_SECONDS,
   PENDING_ORDER_TTL_SECONDS,
-  isPersistentStoreConfigured,
+  isSupabaseServerConfigured,
   type ProServerConfig,
 } from './config.ts'
+import { SupabaseProOrderStore, type ProUserEntitlement } from './supabase.ts'
 
 export type ProOrderStatus = 'pending' | 'paid' | 'expired' | 'underpaid'
 
 export interface ProOrderRecord {
   orderCode: string
+  userId?: string | null
   planId: 'playboard-pro'
   amountVnd: number
   paidAmountVnd?: number
@@ -33,6 +35,8 @@ export interface ProOrderStore {
   hasProcessedTransaction(txKey: string): Promise<boolean>
   markTransactionProcessed(txKey: string, orderCode: string, ttlSeconds?: number): Promise<void>
   checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitDecision>
+  getUserEntitlement?(userId: string): Promise<ProUserEntitlement | null>
+  saveUserEntitlement?(entitlement: ProUserEntitlement): Promise<void>
 }
 
 interface MemoryEntry<T> {
@@ -43,6 +47,7 @@ interface MemoryEntry<T> {
 export class MemoryProOrderStore implements ProOrderStore {
   private readonly orders = new Map<string, MemoryEntry<ProOrderRecord>>()
   private readonly processedTxs = new Map<string, MemoryEntry<string>>()
+  private readonly userEntitlements = new Map<string, ProUserEntitlement>()
   private readonly rates = new Map<string, { count: number; resetAt: number }>()
   private readonly nowFn: () => number
 
@@ -107,6 +112,17 @@ export class MemoryProOrderStore implements ProOrderStore {
     }
     current.count += 1
     return { allowed: true, retryAfterSeconds: 0 }
+  }
+
+  async getUserEntitlement(userId: string): Promise<ProUserEntitlement | null> {
+    const existing = this.userEntitlements.get(userId)
+    return existing ? { ...existing } : null
+  }
+
+  async saveUserEntitlement(entitlement: ProUserEntitlement): Promise<void> {
+    const existing = this.userEntitlements.get(entitlement.userId)
+    if (existing && existing.expiresAt > entitlement.expiresAt) return
+    this.userEntitlements.set(entitlement.userId, { ...entitlement })
   }
 }
 
@@ -219,7 +235,13 @@ export function createOrderStore(config: ProServerConfig): {
   store: ProOrderStore | null
   persistent: boolean
 } {
-  if (isPersistentStoreConfigured(config)) {
+  if (isSupabaseServerConfigured(config)) {
+    return {
+      store: new SupabaseProOrderStore(config.supabaseUrl, config.supabaseServiceRoleKey),
+      persistent: true,
+    }
+  }
+  if (config.upstashUrl && config.upstashToken) {
     return {
       store: new UpstashRedisStore(config.upstashUrl, config.upstashToken),
       persistent: true,

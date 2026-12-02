@@ -1,6 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleCreateOrder } from '../../src/pro/server/handlers.ts'
-import { extractClientIp, rejectMethod, sendProJson } from '../../src/pro/server/http.ts'
+import {
+  extractBearerToken,
+  extractClientIp,
+  rejectMethod,
+  sendProJson,
+} from '../../src/pro/server/http.ts'
 
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
@@ -12,7 +17,10 @@ export default async function handler(
   }
 
   try {
-    const result = await handleCreateOrder({ clientIp: extractClientIp(req) })
+    const result = await handleCreateOrder({
+      clientIp: extractClientIp(req),
+      accessToken: extractBearerToken(req),
+    })
     sendProJson(res, result)
   } catch (err) {
     console.error('[pro/create-order]', err)

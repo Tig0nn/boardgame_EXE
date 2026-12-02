@@ -4,6 +4,7 @@ import type { ProLicenseRecord } from '../../../src/game/entitlements.ts';
 import { webAnalytics } from '../analytics/runtime';
 import { sound } from '../utils/audio';
 import { GamifiedModal } from './GamifiedModal';
+import { AccountSyncCard } from './AccountSyncCard';
 import { ProCheckoutCard } from './ProCheckoutCard';
 import { isAutoShowRulesEnabled, setAutoShowRulesEnabled } from '../game/rules-settings';
 import { assetUrl } from '../utils/assets';
@@ -362,6 +363,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </div>
         </div>
+
+        {/* 2A. THẺ TÀI KHOẢN GOOGLE & ĐỒNG BỘ CLOUD */}
+        <AccountSyncCard />
 
         {/* 2B. THẺ NÂNG CẤP GÓI PLAYBOARD PRO (VIETQR + KHÔI PHỤC MÃ ĐƠN) */}
         {(onVerifiedProLicense || onActivatePro || onDeactivatePro) && (

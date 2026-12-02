@@ -16,6 +16,8 @@ export interface ProServerConfig {
   cassoSecureToken: string
   upstashUrl: string
   upstashToken: string
+  supabaseUrl: string
+  supabaseServiceRoleKey: string
   isProduction: boolean
 }
 
@@ -41,6 +43,8 @@ export function getProServerConfig(
         ? ''
         : 'dev-local-playboard-pro-secret'
 
+  const rawSupabaseUrl = (env.SUPABASE_URL ?? env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
+
   return {
     bankCode: (env.PRO_BANK_CODE ?? '').trim(),
     bankAccount: (env.PRO_BANK_ACCOUNT ?? '').trim(),
@@ -52,14 +56,23 @@ export function getProServerConfig(
     cassoSecureToken: (env.CASSO_SECURE_TOKEN ?? '').trim(),
     upstashUrl: (env.UPSTASH_REDIS_REST_URL ?? '').trim().replace(/\/+$/, ''),
     upstashToken: (env.UPSTASH_REDIS_REST_TOKEN ?? '').trim(),
+    supabaseUrl: rawSupabaseUrl,
+    supabaseServiceRoleKey: (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim(),
     isProduction,
   }
 }
 
-export function isBankConfigured(config: ProServerConfig): boolean {
-  return config.bankCode.length > 0 && config.bankAccount.length > 0
+export function isBankConfigured(config: Partial<ProServerConfig>): boolean {
+  return (config.bankCode ?? '').length > 0 && (config.bankAccount ?? '').length > 0
 }
 
-export function isPersistentStoreConfigured(config: ProServerConfig): boolean {
-  return config.upstashUrl.length > 0 && config.upstashToken.length > 0
+export function isSupabaseServerConfigured(config: Partial<ProServerConfig>): boolean {
+  return (config.supabaseUrl ?? '').length > 0 && (config.supabaseServiceRoleKey ?? '').length > 0
+}
+
+export function isPersistentStoreConfigured(config: Partial<ProServerConfig>): boolean {
+  return (
+    isSupabaseServerConfigured(config) ||
+    ((config.upstashUrl ?? '').length > 0 && (config.upstashToken ?? '').length > 0)
+  )
 }

@@ -20,6 +20,7 @@ export default defineConfig({
           const normalized = id.replaceAll('\\', '/')
           if (normalized.includes('/node_modules/three/')) return 'vendor-three'
           if (normalized.includes('/node_modules/@google/model-viewer/')) return 'vendor-model-viewer'
+          if (normalized.includes('/node_modules/@supabase/')) return 'vendor-supabase'
           if (
             normalized.includes('/node_modules/react/')
             || normalized.includes('/node_modules/react-dom/')

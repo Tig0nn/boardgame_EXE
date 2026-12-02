@@ -38,8 +38,12 @@ import { CHAPTERS } from '../../src/data/chapters.ts'
 import type { ChapterId } from '../../src/data/chapters.ts'
 import { extractChapterOneCarryover, MasterSessionManager, migrateLegacyChapterOneSave } from '../../src/game/master-session.ts'
 import { TrialEntitlementAdapter, type ProLicenseRecord } from '../../src/game/entitlements.ts'
+import { applyMergedLicenseToSnapshot, type CloudSaveBundle } from '../../src/game/cloud-sync.ts'
 import type { SubscriptionTier } from '../../src/data/chapters.ts'
 import { verifyProLicenseApi } from './utils/proApi'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/authContext'
+import { SaveConflictModal } from './components/SaveConflictModal'
 import { liquidatableFunds, victory } from '../../src/game/selectors.ts'
 import type { ChapterRunState } from '../../src/game/chapter-runtime.ts'
 import {
@@ -542,6 +546,37 @@ function createInitialAppBootstrap(): {
   }
 }
 
+function CloudSyncAutoPusher({
+  revision,
+  skipNextPushRef,
+}: {
+  revision: number
+  skipNextPushRef: { current: boolean }
+}) {
+  const { user, pendingConflict, scheduleCloudPush } = useAuth()
+  const prevRevisionRef = useRef(revision)
+
+  useEffect(() => {
+    if (revision === prevRevisionRef.current) return
+    prevRevisionRef.current = revision
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false
+      return
+    }
+    if (user && !pendingConflict) {
+      scheduleCloudPush()
+    }
+  }, [revision, skipNextPushRef, user, pendingConflict, scheduleCloudPush])
+
+  return null
+}
+
+function CloudConflictOverlay() {
+  const { pendingConflict, resolveConflict } = useAuth()
+  if (!pendingConflict) return null
+  return <SaveConflictModal conflict={pendingConflict} onChoose={resolveConflict} />
+}
+
 export default function App() {
   const [bootstrap] = useState(createInitialAppBootstrap)
   const masterSession = bootstrap.masterSession
@@ -554,7 +589,7 @@ export default function App() {
   const [stocksRun, setStocksRun] = useState<StocksRunState | null>(bootstrap.initialStocksRun)
   const [crisisRun, setCrisisRun] = useState<CrisisRunState | null>(bootstrap.initialCrisisRun)
   const [growthRun, setGrowthRun] = useState<GrowthRunState | null>(bootstrap.initialGrowthRun)
-  const [, setCampaignRevision] = useState(0)
+  const [campaignRevision, setCampaignRevision] = useState(0)
   const [saveNotice, setSaveNotice] = useState('')
   const [muted, setMuted] = useState(() => sound.isMuted)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -562,6 +597,7 @@ export default function App() {
   const [pendingRulebookChapterId, setPendingRulebookChapterId] = useState<ChapterId | null>(null)
   const [runRulesOpen, setRunRulesOpen] = useState(false)
   const [runInventoryOpen, setRunInventoryOpen] = useState(false)
+  const skipNextAutoPushRef = useRef(false)
 
   useEffect(() => { preloadGameAssets() }, [])
   useEffect(() => {
@@ -580,6 +616,61 @@ export default function App() {
   }, [bootstrap.initialCoffeeRun, bootstrap.initialCrisisRun, bootstrap.initialGrowthRun, bootstrap.initialStocksRun, bootstrap.usedDevShortcut, masterSession])
 
   const refreshCampaign = () => setCampaignRevision(revision => revision + 1)
+
+  const readLocalBundle = useCallback((): CloudSaveBundle => {
+    let chapter1Save: string | null
+    try {
+      chapter1Save = window.localStorage.getItem(GAME_SAVE_KEY)
+    } catch {
+      chapter1Save = null
+    }
+    return {
+      masterSnapshot: masterSession.getSnapshot(),
+      chapter1Save,
+    }
+  }, [masterSession])
+
+  const applySyncedBundle = useCallback(
+    (bundle: CloudSaveBundle, mergedLicense: ProLicenseRecord | null) => {
+      const nextSnap = applyMergedLicenseToSnapshot(
+        bundle.masterSnapshot,
+        mergedLicense,
+        !import.meta.env.DEV,
+      )
+      masterSession.replaceSnapshot(nextSnap)
+      try {
+        if (typeof bundle.chapter1Save === 'string' && bundle.chapter1Save.trim().length > 0) {
+          window.localStorage.setItem(GAME_SAVE_KEY, bundle.chapter1Save)
+        } else {
+          window.localStorage.removeItem(GAME_SAVE_KEY)
+        }
+      } catch {
+        /* Bỏ qua nếu trình duyệt chặn localStorage */
+      }
+      setSaved(loadGameLocally())
+      const cp2 = nextSnap.chapters['chapter-2']?.checkpoint
+      const cp3 = nextSnap.chapters['chapter-3']?.checkpoint
+      const cp4 = nextSnap.chapters['chapter-4']?.checkpoint
+      const cp5 = nextSnap.chapters['chapter-5']?.checkpoint
+      setCoffeeRun(isCoffeeRunState(cp2) ? cp2 : null)
+      setStocksRun(isStocksRunState(cp3) ? cp3 : null)
+      setCrisisRun(isCrisisRunState(cp4) ? cp4 : null)
+      setGrowthRun(isGrowthRunState(cp5) ? cp5 : null)
+      skipNextAutoPushRef.current = true
+      setCampaignRevision(revision => revision + 1)
+    },
+    [masterSession],
+  )
+
+  const handleCloudLicenseUpdated = useCallback(
+    (license: ProLicenseRecord | null) => {
+      if (!license) return
+      masterSession.applyVerifiedProLicense(license)
+      skipNextAutoPushRef.current = true
+      setCampaignRevision(revision => revision + 1)
+    },
+    [masterSession],
+  )
 
   useEffect(() => {
     const stored = masterSession.getProLicense()
@@ -899,6 +990,7 @@ export default function App() {
         setSaveNotice(persisted ? '' : 'Ván mới nhất chỉ còn trong phiên này vì trình duyệt không lưu được.')
       }
     }
+    refreshCampaign()
     setScreen('map')
   }
 
@@ -1114,7 +1206,12 @@ export default function App() {
   const activeProLicense = masterSession.getProLicense()
 
   return (
-    <>
+    <AuthProvider
+      readLocalBundle={readLocalBundle}
+      applySyncedBundle={applySyncedBundle}
+      onLicenseUpdated={handleCloudLicenseUpdated}
+    >
+      <CloudSyncAutoPusher revision={campaignRevision} skipNextPushRef={skipNextAutoPushRef} />
       {screen === 'entrance' ? (
         <MobileContainer>
           <EntranceScreen
@@ -1391,6 +1488,7 @@ export default function App() {
         onRestart={handleStartFreshGame}
         onHelp={openHelp}
       />
-    </>
+      <CloudConflictOverlay />
+    </AuthProvider>
   )
 }

@@ -11,6 +11,7 @@ import {
   type ProOrderRecord,
   type ProOrderStore,
 } from './redis.ts'
+import { verifySupabaseUserToken } from './supabase.ts'
 import {
   buildVietQrUrl,
   extractOrderCodeFromTransfer,
@@ -38,6 +39,18 @@ function resolveDeps(ctx: ProHandlerContext): {
   const store = ctx.store !== undefined ? ctx.store : createOrderStore(config).store
   const now = ctx.now ?? Date.now()
   return { config, store, now }
+}
+
+async function resolveRequesterUserId(
+  accessToken: string | null | undefined,
+  explicitUserId: string | null | undefined,
+  config: ProServerConfig,
+): Promise<string | null> {
+  if (typeof explicitUserId === 'string' && explicitUserId.trim().length > 0) {
+    return explicitUserId.trim()
+  }
+  const verified = await verifySupabaseUserToken(accessToken, config)
+  return verified?.id ?? null
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -81,7 +94,11 @@ function parseJsonBody(rawBody: unknown): unknown {
 }
 
 export async function handleCreateOrder(
-  params: ProHandlerContext & { clientIp?: string },
+  params: ProHandlerContext & {
+    clientIp?: string
+    accessToken?: string | null
+    userId?: string | null
+  },
 ): Promise<ProApiResult> {
   const { config, store, now } = resolveDeps(params)
   const clientIp = params.clientIp ?? '127.0.0.1'
@@ -89,7 +106,10 @@ export async function handleCreateOrder(
   if (!store) {
     return {
       status: 503,
-      body: { ok: false, error: 'Chưa cấu hình Upstash Redis trên Vercel để lưu đơn thanh toán.' },
+      body: {
+        ok: false,
+        error: 'Chưa cấu hình Supabase hoặc Upstash Redis trên Vercel để lưu đơn thanh toán.',
+      },
     }
   }
 
@@ -128,8 +148,15 @@ export async function handleCreateOrder(
     }
   }
 
+  const requesterUserId = await resolveRequesterUserId(
+    params.accessToken,
+    params.userId,
+    config,
+  )
+
   const record: ProOrderRecord = {
     orderCode,
+    ...(requesterUserId ? { userId: requesterUserId } : {}),
     planId: 'playboard-pro',
     amountVnd: config.priceVnd,
     status: 'pending',
@@ -160,6 +187,7 @@ export async function handleCreateOrder(
       transferContent: orderCode,
       qrUrl,
       expiresAt: record.expiresAt,
+      linkedAccount: Boolean(requesterUserId),
     },
   }
 }
@@ -171,7 +199,7 @@ export async function handleOrderStatus(
   if (!store) {
     return {
       status: 503,
-      body: { ok: false, error: 'Chưa cấu hình Upstash Redis trên máy chủ.' },
+      body: { ok: false, error: 'Chưa cấu hình cơ sở dữ liệu thanh toán trên máy chủ.' },
     }
   }
 
@@ -315,7 +343,7 @@ export async function handleBankWebhook(
   if (!store) {
     return {
       status: 503,
-      body: { ok: false, error: 'Chưa cấu hình Upstash Redis trên máy chủ.' },
+      body: { ok: false, error: 'Chưa cấu hình cơ sở dữ liệu thanh toán trên máy chủ.' },
     }
   }
 
@@ -432,6 +460,16 @@ export async function handleBankWebhook(
       PAID_ORDER_TTL_SECONDS,
     )
     await store.markTransactionProcessed(txKey, orderCode, PAID_ORDER_TTL_SECONDS)
+
+    if (order.userId && store.saveUserEntitlement) {
+      await store.saveUserEntitlement({
+        userId: order.userId,
+        orderCode,
+        token: issued.token,
+        expiresAt: issued.expiresAt,
+      })
+    }
+
     activated.push({ orderCode, expiresAt: issued.expiresAt })
   }
 
@@ -449,15 +487,20 @@ export async function handleBankWebhook(
 }
 
 export async function handleRestoreOrder(
-  params: ProHandlerContext & { orderCodeRaw: unknown; clientIp?: string },
+  params: ProHandlerContext & {
+    orderCodeRaw: unknown
+    clientIp?: string
+    accessToken?: string | null
+    userId?: string | null
+  },
 ): Promise<ProApiResult> {
-  const { store, now } = resolveDeps(params)
+  const { config, store, now } = resolveDeps(params)
   const clientIp = params.clientIp ?? '127.0.0.1'
 
   if (!store) {
     return {
       status: 503,
-      body: { ok: false, error: 'Chưa cấu hình Upstash Redis trên máy chủ.' },
+      body: { ok: false, error: 'Chưa cấu hình cơ sở dữ liệu thanh toán trên máy chủ.' },
     }
   }
 
@@ -519,16 +562,97 @@ export async function handleRestoreOrder(
     }
   }
 
+  const requesterUserId = await resolveRequesterUserId(
+    params.accessToken,
+    params.userId,
+    config,
+  )
+  let claimedToAccount = false
+  if (requesterUserId && (!order.userId || order.userId === requesterUserId)) {
+    if (!order.userId) {
+      await store.saveOrder({ ...order, userId: requesterUserId }, PAID_ORDER_TTL_SECONDS)
+    }
+    if (store.saveUserEntitlement) {
+      await store.saveUserEntitlement({
+        userId: requesterUserId,
+        orderCode,
+        token: order.licenseToken,
+        expiresAt: order.licenseExpiresAt,
+      })
+      claimedToAccount = true
+    }
+  }
+
   return {
     status: 200,
     body: {
       ok: true,
       orderCode,
       tier: 'pro',
+      claimedToAccount,
       license: {
         token: order.licenseToken,
         orderCode,
         expiresAt: order.licenseExpiresAt,
+      },
+    },
+  }
+}
+
+export async function handleMyProEntitlement(
+  params: ProHandlerContext & {
+    accessToken?: string | null
+    userId?: string | null
+  },
+): Promise<ProApiResult> {
+  const { config, store, now } = resolveDeps(params)
+
+  if (!store || !store.getUserEntitlement) {
+    return {
+      status: 503,
+      body: { ok: false, error: 'Chưa cấu hình lưu trữ gói Pro theo tài khoản trên máy chủ.' },
+    }
+  }
+
+  const requesterUserId = await resolveRequesterUserId(
+    params.accessToken,
+    params.userId,
+    config,
+  )
+  if (!requesterUserId) {
+    return {
+      status: 401,
+      body: { ok: false, error: 'Phiên đăng nhập Google chưa hợp lệ.' },
+    }
+  }
+
+  const entitlement = await store.getUserEntitlement(requesterUserId)
+  if (!entitlement || entitlement.expiresAt <= now) {
+    return {
+      status: 200,
+      body: { ok: true, tier: 'free', license: null },
+    }
+  }
+
+  if (config.licenseSecret) {
+    const verified = await verifyProLicense(entitlement.token, config.licenseSecret, now)
+    if (!verified.valid) {
+      return {
+        status: 200,
+        body: { ok: true, tier: 'free', license: null },
+      }
+    }
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      tier: 'pro',
+      license: {
+        token: entitlement.token,
+        orderCode: entitlement.orderCode,
+        expiresAt: entitlement.expiresAt,
       },
     },
   }
