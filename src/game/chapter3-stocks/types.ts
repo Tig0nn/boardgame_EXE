@@ -12,10 +12,18 @@ export type StockTicker =
 export type StockSector = 'etf' | 'bank' | 'consumer' | 'energy' | 'tech' | 'realestate' | 'safe'
 export type AssetUnitKind = 'share' | 'etf' | 'chi'
 export type StockTileKind = 'start' | 'stock' | 'news' | 'report' | 'bank' | 'gold' | 'ipo' | 'exchange' | 'event'
-export type StocksPhase = 'rolling' | 'encounter' | 'round_report' | 'finished'
+export type StocksPhase = 'setup' | 'rolling' | 'encounter' | 'round_report' | 'finished'
+export type StocksStrategyId = 'cash_only' | 'defensive' | 'balanced'
 export type MarketStance = 'offensive' | 'balanced' | 'defensive'
 export type StopLossPct = 8 | 12 | 18
 export type TakeProfitPct = 15 | 25 | 35
+
+export interface StocksStrategySpec {
+  id: StocksStrategyId
+  name: string
+  tagline: string
+  allocationSummary: string
+}
 
 export interface TickerFundamentals {
   pe: number | null
@@ -111,7 +119,7 @@ export interface StocksLedgerEntry {
   seq: number
   round: number
   tileName: string
-  kind: 'encounter' | 'trade' | 'order' | 'bank' | 'round_close'
+  kind: 'setup' | 'encounter' | 'trade' | 'order' | 'bank' | 'round_close'
   title: string
   decision: string
   cashBefore: number
@@ -185,6 +193,7 @@ export interface StocksRunState {
 }
 
 export type StocksAction =
+  | { type: 'select_strategy'; strategyId: StocksStrategyId }
   | { type: 'roll_dice' }
   | { type: 'resolve_encounter'; choiceId: string }
   | { type: 'buy_lots'; ticker: StockTicker; lots: number; feeFree?: boolean }

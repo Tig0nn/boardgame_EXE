@@ -13,9 +13,7 @@ import {
   computeInventoryValue,
   computeProjectedMonthPnl,
   computeRoasteryDepositValue,
-  computeSmartRestockQuote,
   DRINK_GROUPS,
-  getCoffeeDiscountFactor,
   getIngredientUnitPrice,
   hasEspressoMachine,
   INGREDIENT_CATALOG,
@@ -106,7 +104,8 @@ export function Chapter2CoffeeScreen({
   const [diceSealValue, setDiceSealValue] = useState<number | null>(null)
   const [particles, setParticles] = useState<MoneyParticle[]>([])
   const [inspectedTileId, setInspectedTileId] = useState<number | null>(null)
-  const [drawerTab, setDrawerTab] = useState<'inventory' | 'invest' | 'finance' | 'pnl' | null>(null)
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'pnl' | null>(null)
+  const [selectedPriceTier, setSelectedPriceTier] = useState<PriceTier>('standard')
 
   const latestStateRef = useRef(state)
   const busyRef = useRef(false)
@@ -204,6 +203,7 @@ export function Chapter2CoffeeScreen({
     setParticles([])
     setInspectedTileId(null)
     setDrawerTab(null)
+    setSelectedPriceTier('standard')
     onReplay()
   }
 
@@ -228,11 +228,9 @@ export function Chapter2CoffeeScreen({
   const equipmentVal = computeEquipmentBookValue(state)
   const roasteryDepositVal = computeRoasteryDepositValue(state)
   const projected = computeProjectedMonthPnl(state)
-  const restockQuote = computeSmartRestockQuote(state)
   const espressoUnlocked = hasEspressoMachine(state)
-  const beanDiscountPct = Math.round((1 - getCoffeeDiscountFactor(state)) * 100)
-  const lowStock = projected.missedCups > 0
   const liquidReserve = state.cash + state.savings
+  const ownedInvestments = COFFEE_INVESTMENTS.filter(item => state.investments[item.id])
   const season = COFFEE_SEASONS[state.month - 1] ?? COFFEE_SEASONS[0]
   const displayTileIndex = animation ? animatedTile : state.position
   const inspectedTile = inspectedTileId !== null ? COFFEE_TILES[inspectedTileId] ?? null : null
@@ -252,42 +250,6 @@ export function Chapter2CoffeeScreen({
         onOpenSettings={onOpenSettings}
       />
 
-      {/* DẢI CHỈ SỐ QUÁN ĐƠN SẮC NGAY DƯỚI TOP HUD */}
-      {state.modelId && (
-        <button
-          type="button"
-          className={`cf-status-ribbon ${lowStock || projected.projectedProfit < 0 ? 'is-warning' : ''}`}
-          onClick={() => {
-            sound.playClick()
-            setDrawerTab('inventory')
-          }}
-          title="Chạm để mở Kho Nguyên Liệu & Đầu Tư Quán"
-        >
-          <span className="cf-ribbon-chips">
-            <span className="cf-chip cf-chip--amber">
-              <MonoIcon name="coffee" size={13} />
-              <span>{projected.demandCups} ly</span>
-            </span>
-            <span className="cf-chip cf-chip--cyan">
-              <MonoIcon name="star" size={13} />
-              <span>{state.rating.toFixed(1)}</span>
-            </span>
-            <span className={`cf-chip ${lowStock ? 'cf-chip--rose' : 'cf-chip--mint'}`}>
-              <MonoIcon name="box" size={13} />
-              <span>Pha ~{state.stockCups}</span>
-            </span>
-            <span className={`cf-chip ${projected.projectedProfit < 0 ? 'cf-chip--rose' : 'cf-chip--mint'}`}>
-              <MonoIcon name="growth" size={13} />
-              <span>{projected.projectedProfit >= 0 ? '+' : ''}{fmtCompactM(projected.projectedProfit)}</span>
-            </span>
-          </span>
-          <span className="cf-ribbon-cta">
-            <span>Kho &amp; Menu</span>
-            <MonoIcon name="arrow" size={12} />
-          </span>
-        </button>
-      )}
-
       <BottomControls
         onRollDice={handleRollClick}
         canRoll={!rollDisabled}
@@ -295,12 +257,12 @@ export function Chapter2CoffeeScreen({
         lastDiceValue={state.lastDice ?? undefined}
         onOpenBag={() => {
           sound.playClick()
-          setDrawerTab('inventory')
+          setDrawerTab('overview')
         }}
         onOpenGuide={onOpenRules}
       />
 
-      {/* MODAL SETUP MÔ HÌNH QUÁN ĐẦU THÁNG 1 */}
+      {/* MODAL SETUP MÔ HÌNH QUÁN & GIÁ BÁN ĐẦU THÁNG 1 */}
       {state.phase === 'setup' && (
         <div className="cf-modal-backdrop">
           <section className="cf-modal-card" role="dialog" aria-modal="true" aria-label="Chọn mô hình quán cà phê">
@@ -308,10 +270,33 @@ export function Chapter2CoffeeScreen({
               <MonoIcon name="coffee" size={13} />
               <span>KHỞI NGHIỆP THÁNG 1/6 · VỐN MANG SANG: {vnd(state.cash)}</span>
             </p>
-            <h2>Chọn Mô Hình Quán Cà Phê</h2>
+            <h2>Chọn Mô Hình &amp; Giá Bán Khởi Điểm</h2>
             <p className="cf-modal-quote">
-              Khách ghé gọi món quán mới pha &amp; trừ đúng <strong>6 loại nguyên liệu vật lý</strong> (kg bột/hạt, lít sữa, hộp sữa đặc, matcha, ly-nắp). Chốt Tháng 6 đạt <strong>Tài sản ròng ≥ 120M</strong>, <strong>Tiền mặt + Tiết kiệm ≥ 15M</strong> và <strong>Lãi ròng dương</strong>!
+              Chọn định vị giá bán rồi chọn mô hình quán. Khi tung xúc xắc dừng ở ô nào, bạn xử lý nhập nguyên liệu, nâng cấp thiết bị hay tài chính trực tiếp ngay tại ô đó.
             </p>
+            <div className="cf-setup-pricing" aria-label="Chọn mức giá bán khởi điểm">
+              <span className="cf-section-label">Mức giá bán khởi điểm (Phin / Máy / Matcha)</span>
+              <div className="cf-tier-group">
+                {(['budget', 'standard', 'premium'] as PriceTier[]).map(tier => {
+                  const tierSub = tier === 'budget' ? '+18% khách' : tier === 'premium' ? 'Biên lãi cao' : 'Cân bằng'
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      className={`cf-tier-btn ${selectedPriceTier === tier ? 'is-active' : ''}`}
+                      onClick={() => {
+                        sound.playClick()
+                        setSelectedPriceTier(tier)
+                      }}
+                    >
+                      <small>{PRICE_TIER_LABELS[tier]}</small>
+                      <strong>{(DRINK_GROUPS.phin.prices[tier] / 1000).toFixed(0)}k–{(DRINK_GROUPS.trend.prices[tier] / 1000).toFixed(0)}k</strong>
+                      <small>{tierSub}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <div className="cf-modal-choices">
               {COFFEE_MODELS.map(model => {
                 const blocked = state.cash < model.setupCost && model.id !== 'cart'
@@ -322,7 +307,7 @@ export function Chapter2CoffeeScreen({
                     type="button"
                     className="cf-choice-btn"
                     disabled={blocked}
-                    onClick={() => dispatchWithFx({ type: 'select_model', modelId: model.id })}
+                    onClick={() => dispatchWithFx({ type: 'select_model', modelId: model.id, priceTier: selectedPriceTier })}
                   >
                     <strong>{model.name} · Mở {shortM(model.setupCost)}</strong>
                     <small>{model.tagline}</small>
@@ -415,35 +400,27 @@ export function Chapter2CoffeeScreen({
         </div>
       )}
 
-      {/* SHEET QUẢN LÝ 4 TAB ĐƠN SẮC */}
+      {/* TÚI ĐỒ QUÁN CÀ PHÊ (100% CHỈ XEM GIỐNG CHƯƠNG 1) */}
       {drawerTab && (
         <div className="cf-sheet-backdrop">
-          <section className="cf-sheet-card" role="dialog" aria-modal="true" aria-label={`Quản lý ${chapter.title}`}>
+          <section className="cf-sheet-card" role="dialog" aria-modal="true" aria-label={`Túi đồ ${chapter.title}`}>
             <div className="cf-sheet-header">
               <div>
                 <p className="cf-eyebrow">
                   <MonoIcon name="coffee" size={12} />
                   <span>{state.modelName || chapter.title} · TS RÒNG {fmtCompactM(netWorth)}</span>
                 </p>
-                <h2>Điều Hành Quán Cà Phê</h2>
+                <h2>Túi Đồ Quán Cà Phê</h2>
               </div>
               <div className="cf-sheet-header__actions">
-                <button type="button" className="cf-close-btn" aria-label="Đóng bảng điều hành" onClick={() => setDrawerTab(null)}>✕</button>
+                <button type="button" className="cf-close-btn" aria-label="Đóng túi đồ quán cà phê" onClick={() => setDrawerTab(null)}>✕</button>
               </div>
             </div>
 
-            <nav className="cf-tabs" aria-label="Tab Hub Quán Cà Phê">
-              <button type="button" className={drawerTab === 'inventory' ? 'is-active' : ''} onClick={() => setDrawerTab('inventory')}>
+            <nav className="cf-tabs" aria-label="Tab Túi đồ Quán Cà Phê">
+              <button type="button" className={drawerTab === 'overview' ? 'is-active' : ''} onClick={() => setDrawerTab('overview')}>
                 <MonoIcon name="box" size={13} />
-                <span>Kho &amp; Menu</span>
-              </button>
-              <button type="button" className={drawerTab === 'invest' ? 'is-active' : ''} onClick={() => setDrawerTab('invest')}>
-                <MonoIcon name="startup" size={13} />
-                <span>Đầu tư</span>
-              </button>
-              <button type="button" className={drawerTab === 'finance' ? 'is-active' : ''} onClick={() => setDrawerTab('finance')}>
-                <MonoIcon name="bank" size={13} />
-                <span>Tài chính</span>
+                <span>Tài sản &amp; Kho</span>
               </button>
               <button type="button" className={drawerTab === 'pnl' ? 'is-active' : ''} onClick={() => setDrawerTab('pnl')}>
                 <MonoIcon name="report" size={13} />
@@ -451,49 +428,75 @@ export function Chapter2CoffeeScreen({
               </button>
             </nav>
 
-            {/* TAB 1: KHO NGUYÊN LIỆU VẬT LÝ & MENU ĐỊNH GIÁ */}
-            {drawerTab === 'inventory' && (
+            {/* TAB 1: TÀI SẢN & KHO NGUYÊN LIỆU (CHỈ XEM) */}
+            {drawerTab === 'overview' && (
               <div className="cf-list-stack">
                 <article className="cf-card">
                   <header>
-                    <strong>Cân Đối Pha Chế Tháng {state.month}</strong>
-                    <span className={`cf-tag ${projected.missedCups > 0 ? 'cf-tag--warn' : 'cf-tag--ok'}`}>
-                      <span>{projected.missedCups > 0 ? `Thiếu ${projected.missedCups} ly` : 'Đủ nguyên liệu'}</span>
-                    </span>
+                    <strong>Tổng Quan Tài Chính &amp; Công Suất</strong>
+                    <span className="cf-tag">{state.rating.toFixed(1)}★ · {state.maxCapacityCups} ly/th</span>
                   </header>
                   <div className="cf-stats-grid">
-                    <span>Khách gọi dự kiến<strong>{projected.demandCups.toLocaleString('vi-VN')} ly</strong></span>
-                    <span>Pha tối đa hiện có<strong>~{state.stockCups.toLocaleString('vi-VN')} ly</strong></span>
+                    <span>Tiền mặt<strong>{vnd(state.cash)}</strong></span>
+                    <span>Quỹ Tiết Kiệm (0,45%/th)<strong>{vnd(state.savings)}</strong></span>
+                    <span>CCQ + Góp Vốn Xưởng Rang<strong>{vnd(state.bondFund + state.roasteryEquity)}</strong></span>
+                    <span>Nợ vay SME (1%/th)<strong className={state.debt > 0 ? 'cf-red' : ''}>{vnd(state.debt)}</strong></span>
+                    <span>Thiết bị (sau khấu hao)<strong>{vnd(equipmentVal)}</strong></span>
+                    <span>Cọc Xưởng Rang (hoàn 100%)<strong>{vnd(roasteryDepositVal)}</strong></span>
                     <span>Giá trị tồn kho<strong>{vnd(inventoryVal)}</strong></span>
-                    <span>Sữa tươi hỏng cuối T{state.month}<strong className={projected.milkSpoiledLiters >= 5 ? 'cf-red' : ''}>~{projected.milkSpoiledLiters.toFixed(1)}L (−{fmtCompactM(projected.milkSpoilageLoss)})</strong></span>
+                    <span>Tổng Tài Sản Ròng<strong>{vnd(netWorth)}</strong></span>
                   </div>
-                  {restockQuote.totalUnits > 0 ? (
-                    <button
-                      type="button"
-                      className="cf-btn-gold"
-                      disabled={state.phase !== 'rolling' || state.cash < restockQuote.totalCost}
-                      onClick={() => dispatchWithFx({ type: 'restock_smart' })}
-                    >
-                      {state.cash >= restockQuote.totalCost
-                        ? `Nhập nhanh đủ bán Tháng ${state.month} (−${vnd(restockQuote.totalCost)})`
-                        : `Cần ${vnd(restockQuote.totalCost)} để nhập đủ`}
-                    </button>
-                  ) : (
-                    <p>Nguyên liệu hiện tại đã đủ pha cho toàn bộ lượng khách dự kiến Tháng {state.month}.</p>
+                </article>
+
+                <article className="cf-card">
+                  <header>
+                    <strong>Menu Đang Bán &amp; Thiết Bị</strong>
+                    <span className="cf-tag">TB {Math.round(state.avgTicket / 1000)}k/ly</span>
+                  </header>
+                  <div className="cf-stats-grid">
+                    {(['phin', 'espresso', 'trend'] as DrinkGroupId[]).map(g => {
+                      const spec = DRINK_GROUPS[g]
+                      const locked = Boolean(spec.requiresEspressoMachine && !espressoUnlocked)
+                      const off = g === 'trend' && !state.menu.trendEnabled
+                      const tier = state.menu.pricing[g]
+                      const price = spec.prices[tier]
+                      const line = projected.drinkBreakdown[g]
+                      return (
+                        <span key={g}>
+                          {spec.name}
+                          <strong>
+                            {locked ? 'Cần Máy Pha' : off ? 'Đang tắt' : `${PRICE_TIER_LABELS[tier]} (${(price / 1000).toFixed(0)}k · ${line.sold} ly)`}
+                          </strong>
+                        </span>
+                      )
+                    })}
+                    <span>
+                      Đầu tư đã mở ({ownedInvestments.length})
+                      <strong>{ownedInvestments.length > 0 ? `${ownedInvestments.length} hạng mục` : 'Chưa mua thêm'}</strong>
+                    </span>
+                  </div>
+                  {ownedInvestments.length > 0 && (
+                    <div className="cf-impact-chips">
+                      {ownedInvestments.map(item => (
+                        <span key={item.id} className="cf-impact-chip">{item.name}</span>
+                      ))}
+                    </div>
                   )}
                 </article>
 
                 <article className="cf-card">
                   <header>
                     <strong>Kho 6 Nhóm Nguyên Liệu Vật Lý</strong>
-                    {beanDiscountPct > 0 && <span className="cf-tag cf-tag--ok">−{beanDiscountPct}% Bột &amp; Hạt</span>}
+                    <span className={`cf-tag ${projected.missedCups > 0 ? 'cf-tag--warn' : 'cf-tag--ok'}`}>
+                      <span>{projected.missedCups > 0 ? `Thiếu ~${projected.missedCups} ly` : `Đủ pha ~${state.stockCups} ly`}</span>
+                    </span>
                   </header>
+                  <p>Mọi giao dịch nhập hàng, nâng cấp thiết bị hay gửi tiết kiệm được thực hiện trực tiếp khi dừng tại ô tương ứng trên bàn cờ.</p>
                   <div className="cf-sku-list">
                     {INGREDIENT_KEYS.map(key => {
                       const spec = INGREDIENT_CATALOG[key]
                       const qty = state.inventory[key] ?? 0
                       const unitPrice = getIngredientUnitPrice(state, key)
-                      const stepCost = spec.packStep * unitPrice
                       const spoilPct = state.investments.industrialFridge
                         ? Math.round(COFFEE_RATES.milkSpoilageFridge * 100)
                         : Math.round(COFFEE_RATES.milkSpoilageBase * 100)
@@ -501,88 +504,14 @@ export function Chapter2CoffeeScreen({
                         <div key={key} className="cf-sku-row">
                           <div className="cf-sku-row__info">
                             <div className="cf-sku-row__head">
-                              <strong>{spec.name}: {qty} {spec.unit}</strong>
+                              <strong>{spec.name}</strong>
                               {spec.perishable && (
                                 <span className="cf-tag cf-tag--warn">Hỏng {spoilPct}%/th</span>
                               )}
                             </div>
                             <small>{spec.usageNote} · {(unitPrice / 1000).toFixed(1).replace(/\.0$/, '')}k/{spec.unit}</small>
                           </div>
-                          <button
-                            type="button"
-                            className="cf-sku-row__buy"
-                            disabled={state.phase !== 'rolling' || state.cash < stepCost}
-                            onClick={() => dispatchWithFx({ type: 'buy_ingredient', key, quantity: spec.packStep })}
-                          >
-                            <strong>{spec.packLabel}</strong>
-                            <small>−{fmtCompactM(stepCost)}</small>
-                          </button>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </article>
-
-                <article className="cf-card">
-                  <header>
-                    <strong>Menu &amp; Thiết Lập Giá Bán</strong>
-                    <span className="cf-tag">TB {Math.round(state.avgTicket / 1000)}k/ly</span>
-                  </header>
-                  <div className="cf-sku-list">
-                    {(['phin', 'espresso', 'trend'] as DrinkGroupId[]).map(g => {
-                      const spec = DRINK_GROUPS[g]
-                      const lockedByMachine = Boolean(spec.requiresEspressoMachine && !espressoUnlocked)
-                      const disabledGroup = lockedByMachine || (g === 'trend' && !state.menu.trendEnabled)
-                      const line = projected.drinkBreakdown[g]
-                      const grinderMult = state.investments.proGrinder ? 0.92 : 1.0
-                      const estCogs = INGREDIENT_KEYS.reduce((sum, k) => {
-                        const qty = spec.bom[k] ?? 0
-                        if (!qty) return sum
-                        const adj = (k === 'phinPowderKg' || k === 'espressoBeansKg') ? qty * grinderMult : qty
-                        return sum + adj * getIngredientUnitPrice(state, k)
-                      }, 0)
-
-                      return (
-                        <div key={g} className={`cf-menu-card ${disabledGroup ? 'is-locked' : ''}`}>
-                          <header>
-                            <div>
-                              <strong>{spec.name}</strong>
-                              <p>{spec.subtitle}</p>
-                            </div>
-                            {lockedByMachine ? (
-                              <span className="cf-tag cf-tag--warn">Cần Máy Pha</span>
-                            ) : g === 'trend' ? (
-                              <button
-                                type="button"
-                                className="cf-mini-link-btn"
-                                disabled={state.phase !== 'rolling'}
-                                onClick={() => dispatchWithFx({ type: 'toggle_trend_menu' })}
-                              >
-                                <span>{state.menu.trendEnabled ? 'Đang BẬT' : 'Đang TẮT'}</span>
-                              </button>
-                            ) : (
-                              <span className="cf-tag cf-tag--ok">Bán {line.sold}/{line.demand} ly</span>
-                            )}
-                          </header>
-                          <div className="cf-tier-group">
-                            {(['budget', 'standard', 'premium'] as PriceTier[]).map(tier => {
-                              const price = spec.prices[tier]
-                              const marginPct = Math.round(((price - estCogs) / price) * 100)
-                              return (
-                                <button
-                                  key={tier}
-                                  type="button"
-                                  className={`cf-tier-btn ${state.menu.pricing[g] === tier && !disabledGroup ? 'is-active' : ''}`}
-                                  disabled={state.phase !== 'rolling' || disabledGroup}
-                                  onClick={() => dispatchWithFx({ type: 'set_price_tier', group: g, tier })}
-                                >
-                                  <small>{PRICE_TIER_LABELS[tier]}</small>
-                                  <strong>{(price / 1000).toFixed(0)}k</strong>
-                                  <small>Lãi gộp {marginPct}%</small>
-                                </button>
-                              )
-                            })}
-                          </div>
+                          <span className="cf-sku-row__qty">{qty} {spec.unit}</span>
                         </div>
                       )
                     })}
@@ -591,198 +520,7 @@ export function Chapter2CoffeeScreen({
               </div>
             )}
 
-            {/* TAB 2: ĐẦU TƯ THIẾT BỊ, ĐA KÊNH & CHUỖI CUNG ỨNG */}
-            {drawerTab === 'invest' && (
-              <div className="cf-list-stack">
-                <article className="cf-card">
-                  <header>
-                    <strong>Tài Sản Cố Định &amp; Cọc Cung Ứng</strong>
-                    <span className="cf-tag">Công suất {state.maxCapacityCups} ly/th</span>
-                  </header>
-                  <div className="cf-stats-grid">
-                    <span>Thiết bị (sau khấu hao 10%/th)<strong>{vnd(equipmentVal)}</strong></span>
-                    <span>Cọc Xưởng Rang (hoàn 100%)<strong>{vnd(roasteryDepositVal)}</strong></span>
-                  </div>
-                </article>
-
-                {([
-                  { cat: 'equipment', title: '1. Thiết Bị Quán (Khấu hao 10%/th · tối thiểu 40%)' },
-                  { cat: 'channel', title: '2. Đa Kênh Doanh Thu F&B' },
-                  { cat: 'supply', title: '3. Chuỗi Cung Ứng & Bảo Quản' },
-                ] as const).map(sec => (
-                  <div key={sec.cat} className="cf-sku-list">
-                    <p className="cf-section-label">{sec.title}</p>
-                    {COFFEE_INVESTMENTS.filter(item => item.category === sec.cat).map(item => {
-                      const owned = state.investments[item.id]
-                      const upgradeDiscount = item.id === 'espresso2Group' && state.investments.espresso1Group ? 18_000_000 : 0
-                      const effectiveCost = item.cost - upgradeDiscount
-                      return (
-                        <article key={item.id} className="cf-card">
-                          <header>
-                            <strong>{item.name}</strong>
-                            {owned ? (
-                              <span className="cf-tag cf-tag--ok">Đã sở hữu</span>
-                            ) : (
-                              <span className="cf-tag">{shortM(effectiveCost)}</span>
-                            )}
-                          </header>
-                          <p>{item.summary}</p>
-                          <span className="cf-impact-chips">
-                            {item.effectChips.map(chip => (
-                              <span key={chip} className="cf-impact-chip">{chip}</span>
-                            ))}
-                            {upgradeDiscount > 0 && !owned && (
-                              <span className="cf-impact-chip">Giảm −18M nâng từ 1G</span>
-                            )}
-                          </span>
-                          {!owned ? (
-                            <button
-                              type="button"
-                              className="cf-btn-emerald"
-                              disabled={state.phase !== 'rolling' || state.cash < effectiveCost}
-                              onClick={() => dispatchWithFx({ type: 'buy_investment', id: item.id })}
-                            >
-                              Đầu tư ngay (−{vnd(effectiveCost)})
-                            </button>
-                          ) : item.id === 'deliveryApp' ? (
-                            <button
-                              type="button"
-                              className={state.deliveryAppActive ? 'cf-btn-warn' : 'cf-btn-secondary'}
-                              disabled={state.phase !== 'rolling'}
-                              onClick={() => dispatchWithFx({ type: 'toggle_delivery_app' })}
-                            >
-                              {state.deliveryAppActive ? 'Tạm TẮT App (giảm phí 22%)' : 'BẬT lại App (+24% đơn)'}
-                            </button>
-                          ) : null}
-                        </article>
-                      )
-                    })}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* TAB 3: TÀI CHÍNH DỰ PHÒNG & VAY VỐN */}
-            {drawerTab === 'finance' && (
-              <div className="cf-list-stack">
-                <article className="cf-card">
-                  <header>
-                    <strong>Quỹ Tiết Kiệm Linh Hoạt (0,45%/tháng)</strong>
-                    <span>{vnd(state.savings)}</span>
-                  </header>
-                  <p>Lãi suất sát ngân hàng 2026 (~5,4%/năm), rút tức thì bất kỳ lúc nào và tính vào đệm thanh khoản ≥ 15M.</p>
-                  <div className="cf-card-actions">
-                    <button
-                      type="button"
-                      className="cf-btn-emerald"
-                      disabled={state.phase !== 'rolling' || state.cash < 10_000_000}
-                      onClick={() => dispatchWithFx({ type: 'deposit_savings', amount: 10_000_000 })}
-                    >
-                      Gửi +10M
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-btn-gold"
-                      disabled={state.phase !== 'rolling' || state.cash < 20_000_000}
-                      onClick={() => dispatchWithFx({ type: 'deposit_savings', amount: 20_000_000 })}
-                    >
-                      Gửi +20M
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-btn-secondary"
-                      disabled={state.phase !== 'rolling' || state.savings <= 0}
-                      onClick={() => dispatchWithFx({ type: 'withdraw_savings', amount: state.savings })}
-                    >
-                      Rút hết
-                    </button>
-                  </div>
-                </article>
-
-                <article className="cf-card">
-                  <header>
-                    <strong>Chứng Chỉ Quỹ Trái Phiếu (0,7%/tháng)</strong>
-                    <span>{vnd(state.bondFund)}</span>
-                  </header>
-                  <p>Phù hợp cho phần vốn nhàn rỗi trung hạn (~8,4%/năm), tăng lợi nhuận đầu tư hàng tháng.</p>
-                  <div className="cf-card-actions">
-                    <button
-                      type="button"
-                      className="cf-btn-emerald"
-                      disabled={state.phase !== 'rolling' || state.cash < 15_000_000}
-                      onClick={() => dispatchWithFx({ type: 'deposit_bond_fund', amount: 15_000_000 })}
-                    >
-                      Mua +15M
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-btn-secondary"
-                      disabled={state.phase !== 'rolling' || state.bondFund <= 0}
-                      onClick={() => dispatchWithFx({ type: 'withdraw_bond_fund', amount: state.bondFund })}
-                    >
-                      Bán hết
-                    </button>
-                  </div>
-                </article>
-
-                <article className="cf-card">
-                  <header>
-                    <strong>Góp Vốn Xưởng Rang Đối Tác (20M)</strong>
-                    <span>{state.roasteryEquity > 0 ? vnd(state.roasteryEquity) : 'Chưa góp'}</span>
-                  </header>
-                  <p>Nhận cổ tức thực tế 1,2%–1,8%/tháng (240k–360k/th) và được giảm thêm 5% giá nhập Bột &amp; Hạt.</p>
-                  <div className="cf-card-actions">
-                    {state.roasteryEquity <= 0 ? (
-                      <button
-                        type="button"
-                        className="cf-btn-gold"
-                        disabled={state.phase !== 'rolling' || state.cash < COFFEE_RATES.roasteryEquityStake}
-                        onClick={() => dispatchWithFx({ type: 'invest_roastery_equity' })}
-                      >
-                        Góp vốn 20M
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cf-btn-secondary"
-                        disabled={state.phase !== 'rolling'}
-                        onClick={() => dispatchWithFx({ type: 'exit_roastery_equity' })}
-                      >
-                        Thoái vốn (+20M mặt)
-                      </button>
-                    )}
-                  </div>
-                </article>
-
-                <article className="cf-card">
-                  <header>
-                    <strong>Vốn Vay Lưu Động SME (1%/tháng)</strong>
-                    <span className={state.debt > 0 ? 'cf-red' : ''}>{vnd(state.debt)}</span>
-                  </header>
-                  <p>Lãi suất vay kinh doanh thực tế 12%/năm. Dùng khi cần nhập nguyên liệu hoặc thiết bị gấp, tránh trễ đơn khách.</p>
-                  <div className="cf-card-actions">
-                    <button
-                      type="button"
-                      className="cf-btn-azure"
-                      disabled={state.phase !== 'rolling' || state.debt + 20_000_000 > 120_000_000}
-                      onClick={() => dispatchWithFx({ type: 'take_loan', amount: 20_000_000 })}
-                    >
-                      Vay +20M
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-btn-gold"
-                      disabled={state.phase !== 'rolling' || state.debt <= 0 || state.cash < Math.min(state.debt, 15_000_000)}
-                      onClick={() => dispatchWithFx({ type: 'repay_loan', amount: Math.min(state.debt, 15_000_000) })}
-                    >
-                      Trả {shortM(Math.min(state.debt, 15_000_000))}
-                    </button>
-                  </div>
-                </article>
-              </div>
-            )}
-
-            {/* TAB 4: SỔ THU-CHI & KẾ TOÁN */}
+            {/* TAB 2: SỔ THU-CHI & KẾ TOÁN (CHỈ XEM) */}
             {drawerTab === 'pnl' && (
               <div className="cf-list-stack">
                 <article className="cf-card">

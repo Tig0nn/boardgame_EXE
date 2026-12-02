@@ -1,4 +1,4 @@
-import type { StockAssetDef, StockRoundScript, StockTicker, StockTile } from './types.ts'
+import type { StockAssetDef, StockRoundScript, StocksStrategySpec, StockTicker, StockTile } from './types.ts'
 
 export const STOCKS_WIN_GOALS = {
   minNetWorth: 165_000_000,
@@ -6,6 +6,27 @@ export const STOCKS_WIN_GOALS = {
   totalRounds: 6,
   maxConditionalOrders: 3,
 } as const
+
+export const STOCKS_STRATEGIES: readonly StocksStrategySpec[] = [
+  {
+    id: 'cash_only',
+    name: '100% Tiền Mặt (Tự Đi Từng Ô)',
+    tagline: 'Giữ nguyên toàn bộ vốn tiền mặt, dừng đến ô nào tính toán & giao dịch ngay tại ô đó.',
+    allocationSummary: '100% Tiền mặt · Tự chọn mọi mã trên bàn cờ',
+  },
+  {
+    id: 'defensive',
+    name: 'An Toàn (Đa Dạng Sẵn 3 Nhóm)',
+    tagline: 'Phân bổ sớm 0% phí vào rổ VN30ETF (~24M), Điện PowerGrid (~19M) và 2 chỉ Vàng SJC (~18,4M).',
+    allocationSummary: 'VN30ETF + PowerGrid + 2 chỉ Vàng · Đủ 3 nhóm ngay Quý 1',
+  },
+  {
+    id: 'balanced',
+    name: 'Cân Bằng (Tăng Trưởng + Đệm Trái Phiếu)',
+    tagline: 'Phân bổ sớm 0% phí vào VN30ETF (~24M), Ngân hàng VNB (~19,6M) và Quỹ Trái Phiếu (+15M).',
+    allocationSummary: 'VN30ETF + VNB + Quỹ Trái Phiếu 15M · Còn lại tiền mặt',
+  },
+] as const
 
 export const STOCKS_RATES = {
   brokerageFeePct: 0.0015,

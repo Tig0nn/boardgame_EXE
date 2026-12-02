@@ -64,13 +64,22 @@ test('board has 18 tiles, schema v2, 9 VN2026 assets (VN30ETF & GOLD chi), repla
   assert.notEqual(autoA.seed, autoB.seed)
 
   const carry = createStocksRun('carry-seed', { startingCash: 15_000_000, initialDebt: 6_500_000 })
+  assert.equal(autoA.phase, 'setup')
+  assert.equal(carry.phase, 'setup')
+  assert.equal(reduceStocksRun(carry, { type: 'roll_dice' }), carry, 'Must choose initial strategy before rolling')
   assert.equal(carry.startingCash, 15_000_000)
   assert.equal(carry.cash, 15_000_000)
   assert.equal(carry.debt, 6_500_000)
   assert.equal(isStocksRunState(carry), true)
 
-  let repA = createStocksRun('deterministic-replay', { startingCash: 120_000_000, initialDebt: 0 })
-  let repB = createStocksRun('deterministic-replay', { startingCash: 120_000_000, initialDebt: 0 })
+  let repA = reduceStocksRun(
+    createStocksRun('deterministic-replay', { startingCash: 120_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
+  let repB = reduceStocksRun(
+    createStocksRun('deterministic-replay', { startingCash: 120_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
   for (let i = 0; i < 4; i++) {
     repA = reduceStocksRun(repA, { type: 'roll_dice' })
     repB = reduceStocksRun(repB, { type: 'roll_dice' })
@@ -90,7 +99,10 @@ test('spoiler-free guarantee: data, tiles, round scripts & coach expose fundamen
     assert.equal(corpus.includes(term), false, `Found spoiler phrase "${term}" in static catalog`)
   }
 
-  let s = createStocksRun('no-spoil', { startingCash: 120_000_000 })
+  let s = reduceStocksRun(
+    createStocksRun('no-spoil', { startingCash: 120_000_000 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
   s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'BYTEVN', lots: 10, feeFree: true })
   s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'LANDCO', lots: 10, feeFree: true })
 
@@ -110,7 +122,10 @@ test('spoiler-free guarantee: data, tiles, round scripts & coach expose fundamen
 })
 
 test('HOSE 100-lot sizing, 0.15% fee, 0.1% sell tax, 5% dividend PIT, Gold spread 1.5%, savings 1.25% & bondFund 1.8%', () => {
-  const s0 = createStocksRun('trade-rules', { startingCash: 150_000_000, initialDebt: 0 })
+  const s0 = reduceStocksRun(
+    createStocksRun('trade-rules', { startingCash: 150_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
 
   // Lẻ < 1 lô 100 cp vẫn quy tròn lô 100 cp
   const vnbPaidFee = reduceStocksRun(s0, { type: 'buy_lots', ticker: 'VNB', lots: 10, feeFree: false })
@@ -159,7 +174,10 @@ test('HOSE 100-lot sizing, 0.15% fee, 0.1% sell tax, 5% dividend PIT, Gold sprea
 })
 
 test('Margin lending (40% LTV, 3%/qtr), Call Margin liquidation (< 35%) on BYTEVN plunge, custom SL/TP & Quarterly Journal', () => {
-  let s = createStocksRun('margin-journal', { startingCash: 100_000_000, initialDebt: 0 })
+  let s = reduceStocksRun(
+    createStocksRun('margin-journal', { startingCash: 100_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
   // Mua 90M BYTEVN (60 lô) và vay tối đa 40% Margin (~36M)
   s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'BYTEVN', lots: 60, feeFree: true })
   const maxMargin = computeMarginLimit(s)
@@ -219,7 +237,10 @@ test('100-seed 6-quarter simulation verifies invariants and disciplined diversif
   const act = (state: StocksRunState, action: StocksAction) => reduceStocksRun(state, action)
 
   const runStrategy = (seed: string, mode: 'disciplined' | 'trap'): StocksRunState => {
-    let s = createStocksRun(seed, { startingCash: 120_000_000, initialDebt: 0 })
+    let s = reduceStocksRun(
+      createStocksRun(seed, { startingCash: 120_000_000, initialDebt: 0 }),
+      { type: 'select_strategy', strategyId: 'cash_only' },
+    )
 
     if (mode === 'disciplined') {
       s = act(s, { type: 'buy_asset', ticker: 'POWERGRID', amountVnd: 30_000_000, feeFree: true })
@@ -296,7 +317,10 @@ test('all Chapter 3 encounter kinds provide pre-decision facts, >=2 choices with
   const seenKinds = new Set<string>()
 
   for (let i = 0; i < 32; i++) {
-    let s = createStocksRun(`ch3-cov-${i}`, { startingCash: 120_000_000, initialDebt: 0 })
+    let s = reduceStocksRun(
+      createStocksRun(`ch3-cov-${i}`, { startingCash: 120_000_000, initialDebt: 0 }),
+      { type: 'select_strategy', strategyId: 'cash_only' },
+    )
     if (i % 2 === 0) {
       s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'VNB', lots: 7, feeFree: true })
     }
@@ -341,7 +365,10 @@ test('all Chapter 3 encounter kinds provide pre-decision facts, >=2 choices with
 test('Ch3 deferred START obligations (ev_fee_defer) accumulate, deduct on round_report, reset to 0, and log ledger', () => {
   let foundState: StocksRunState | null = null
   for (let i = 0; i < 80 && !foundState; i++) {
-    let s = createStocksRun(`ch3-obl-${i}`, { startingCash: 100_000_000, initialDebt: 0 })
+    let s = reduceStocksRun(
+      createStocksRun(`ch3-obl-${i}`, { startingCash: 100_000_000, initialDebt: 0 }),
+      { type: 'select_strategy', strategyId: 'cash_only' },
+    )
     for (let r = 1; r <= 2 && !foundState; r++) {
       let guard = 0
       while (s.phase !== 'round_report' && s.phase !== 'finished' && guard < 40) {
@@ -397,4 +424,111 @@ test('Ch3 deferred START obligations (ev_fee_defer) accumulate, deduct on round_
     assert.equal(entry.seq, s.ledger.length - idx)
     assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter)
   }
+})
+
+test('Ch3 setup strategies (cash_only, defensive, balanced) initialize portfolio presets & ledger cleanly', () => {
+  const cashOnly = reduceStocksRun(
+    createStocksRun('strat-cash', { startingCash: 120_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'cash_only' },
+  )
+  assert.equal(cashOnly.phase, 'rolling')
+  assert.equal(cashOnly.cash, 120_000_000)
+  assert.equal(cashOnly.holdings.length, 0)
+  assert.equal(cashOnly.ledger[0]?.kind, 'setup')
+
+  const defensive = reduceStocksRun(
+    createStocksRun('strat-def', { startingCash: 120_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'defensive' },
+  )
+  assert.equal(defensive.phase, 'rolling')
+  assert.equal(defensive.holdings.filter(h => h.shares > 0).length, 3)
+  assert.ok(defensive.holdings.some(h => h.ticker === 'VN30ETF' && h.shares > 0))
+  assert.ok(defensive.holdings.some(h => h.ticker === 'POWERGRID' && h.shares > 0))
+  assert.ok(defensive.holdings.some(h => h.ticker === 'GOLD' && h.shares === 2))
+  assert.equal(computeStocksNetWorth(defensive), 120_000_000, '0%-fee setup preserves net worth')
+  assert.equal(defensive.ledger[0]?.kind, 'setup')
+
+  const balanced = reduceStocksRun(
+    createStocksRun('strat-bal', { startingCash: 120_000_000, initialDebt: 0 }),
+    { type: 'select_strategy', strategyId: 'balanced' },
+  )
+  assert.equal(balanced.phase, 'rolling')
+  assert.ok(balanced.holdings.some(h => h.ticker === 'VN30ETF' && h.shares > 0))
+  assert.ok(balanced.holdings.some(h => h.ticker === 'VNB' && h.shares > 0))
+  assert.equal(balanced.bondFund, 15_000_000)
+  assert.equal(computeStocksNetWorth(balanced), 120_000_000)
+  assert.equal(balanced.ledger[0]?.kind, 'setup')
+})
+
+test('Ch3 Board-First: enable_sl_12 on held stock tile, savings withdraw & margin borrow on bank tile, and 1-tap continue_round', () => {
+  // Find encounter where player holds stock at its own tile to test enable_sl_12
+  let stockTileState: StocksRunState | null = null
+  for (let i = 0; i < 60 && !stockTileState; i++) {
+    let s = reduceStocksRun(
+      createStocksRun(`ch3-bf-sl-${i}`, { startingCash: 120_000_000, initialDebt: 0 }),
+      { type: 'select_strategy', strategyId: 'defensive' },
+    )
+    // Also hold VNB & FOODMART so any held stock tile triggers enable_sl_12
+    s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'VNB', lots: 5, feeFree: true })
+    s = reduceStocksRun(s, { type: 'buy_lots', ticker: 'FOODMART', lots: 3, feeFree: true })
+    for (let step = 0; step < 10 && s.phase !== 'round_report'; step++) {
+      if (s.phase === 'rolling') {
+        s = reduceStocksRun(s, { type: 'roll_dice' })
+      } else if (s.phase === 'encounter' && s.pendingEncounter) {
+        if (s.pendingEncounter.choices.some(c => c.id === 'enable_sl_12')) {
+          stockTileState = s
+          break
+        }
+        s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: 'skip' })
+      }
+    }
+  }
+  assert.ok(stockTileState && stockTileState.pendingEncounter?.ticker)
+  const targetTicker = stockTileState.pendingEncounter.ticker
+  const afterSl = reduceStocksRun(stockTileState, { type: 'resolve_encounter', choiceId: 'enable_sl_12' })
+  assert.equal(afterSl.cash, stockTileState.cash)
+  const slHolding = afterSl.holdings.find(h => h.ticker === targetTicker)
+  assert.equal(slHolding?.stopLossPct, 12)
+  assert.equal(slHolding?.stopLossActive, true)
+
+  // Find bank tile with savings > 0 and eligible stocks for Margin
+  const findBankTile = (seedPrefix: string) => {
+    for (let i = 0; i < 60; i++) {
+      let s = reduceStocksRun(
+        createStocksRun(`${seedPrefix}-${i}`, { startingCash: 120_000_000, initialDebt: 0 }),
+        { type: 'select_strategy', strategyId: 'defensive' },
+      )
+      s = reduceStocksRun(s, { type: 'deposit_savings', amount: 15_000_000 })
+      for (let step = 0; step < 12 && s.phase !== 'round_report'; step++) {
+        if (s.phase === 'rolling') {
+          s = reduceStocksRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          if (s.pendingEncounter.kind === 'bank') return s
+          s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: 'skip' })
+        }
+      }
+    }
+    return null
+  }
+
+  const bankWithdrawState = findBankTile('ch3-bf-wd')
+  assert.ok(bankWithdrawState && bankWithdrawState.pendingEncounter)
+  assert.ok(bankWithdrawState.pendingEncounter.choices.some(c => c.id === 'bank_withdraw_savings'))
+  assert.ok(bankWithdrawState.pendingEncounter.choices.some(c => c.id === 'bank_borrow_margin'))
+  const afterWd = reduceStocksRun(bankWithdrawState, { type: 'resolve_encounter', choiceId: 'bank_withdraw_savings' })
+  assert.equal(afterWd.savings, 0)
+  assert.equal(afterWd.cash, bankWithdrawState.cash + bankWithdrawState.savings)
+
+  const bankMarginState = findBankTile('ch3-bf-mg')
+  assert.ok(bankMarginState)
+  const afterMg = reduceStocksRun(bankMarginState, { type: 'resolve_encounter', choiceId: 'bank_borrow_margin' })
+  assert.equal(afterMg.marginDebt, 10_000_000)
+  assert.equal(afterMg.cash, bankMarginState.cash + 10_000_000)
+
+  // 1-tap continue_round advances round cleanly without requiring stance/note
+  const settledQ1 = advanceOneFullLap(afterMg)
+  assert.equal(settledQ1.phase, 'round_report')
+  const q2 = reduceStocksRun(settledQ1, { type: 'continue_round' })
+  assert.equal(q2.round, 2)
+  assert.equal(q2.phase, 'rolling')
 })

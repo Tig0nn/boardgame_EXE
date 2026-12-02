@@ -9,7 +9,9 @@ import './campaign-overlays.css'
 function rulebookPageIcon(pageId: string): MonoIconName {
   switch (pageId) {
     case 'ch2-carryover': return 'coffee'
+    case 'ch2-inventory-bom':
     case 'ch2-board-stock': return 'box'
+    case 'ch2-invest-finance':
     case 'ch2-seasons': return 'growth'
     case 'ch2-finish': return 'star'
     case 'ch3-board': return 'chapter'

@@ -16,14 +16,11 @@ import {
   STOCK_ASSETS,
   STOCK_ROUND_SCRIPTS,
   STOCK_TILES,
-  STOCKS_RATES,
+  STOCKS_STRATEGIES,
   STOCKS_WIN_GOALS,
-  type MarketStance,
   type StocksAction,
   type StocksRunState,
   type StockTileKind,
-  type StopLossPct,
-  type TakeProfitPct,
 } from '../../../src/game/chapter3-stocks/index.ts'
 import tilesB18Data from '../data/tiles-b18.json'
 import { sound } from '../utils/audio'
@@ -55,11 +52,6 @@ const fmtAssetPrice = (ticker: string, price: number) =>
   ticker === 'GOLD'
     ? `${(price / 1_000_000).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1').replace('.', ',')}M/chỉ`
     : `${(price / 1000).toFixed(1).replace(/\.0$/, '')}k`
-const STANCE_LABELS: Record<MarketStance, string> = {
-  offensive: 'Tấn công',
-  balanced: 'Cân bằng',
-  defensive: 'Phòng thủ',
-}
 const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms))
 
 function tileIconName(kind: StockTileKind): MonoIconName {
@@ -107,9 +99,7 @@ export function Chapter3StocksScreen({
   const [diceSealValue, setDiceSealValue] = useState<number | null>(null)
   const [particles, setParticles] = useState<MoneyParticle[]>([])
   const [inspectedTileId, setInspectedTileId] = useState<number | null>(null)
-  const [drawerTab, setDrawerTab] = useState<'board' | 'portfolio' | 'finance' | 'journal' | null>(null)
-  const [nextStance, setNextStance] = useState<MarketStance | null>(null)
-  const [journalNote, setJournalNote] = useState('')
+  const [drawerTab, setDrawerTab] = useState<'portfolio' | 'journal' | null>(null)
 
   const latestStateRef = useRef(state)
   const busyRef = useRef(false)
@@ -207,8 +197,6 @@ export function Chapter3StocksScreen({
     setParticles([])
     setInspectedTileId(null)
     setDrawerTab(null)
-    setNextStance(null)
-    setJournalNote('')
     onReplay()
   }
 
@@ -240,7 +228,6 @@ export function Chapter3StocksScreen({
   const script = STOCK_ROUND_SCRIPTS[state.round - 1] ?? STOCK_ROUND_SCRIPTS[0]
   const displayTileIndex = animation ? animatedTile : state.position
   const inspectedTile = inspectedTileId !== null ? STOCK_TILES[inspectedTileId] ?? null : null
-  const canSubscribeIpo = state.ipoAvailable && !state.ipoSubscribed && state.phase === 'rolling'
   const marginWarning = state.marginDebt > 0 && marginRatio < 0.45
 
   const overlay = (
@@ -258,40 +245,6 @@ export function Chapter3StocksScreen({
         onOpenSettings={onOpenSettings}
       />
 
-      {/* DẢI CHỈ SỐ THỊ TRƯỜNG ĐƠN SẮC NGAY DƯỚI TOP HUD */}
-      <button
-        type="button"
-        className={`st-status-ribbon ${marginWarning ? 'is-warning' : ''}`}
-        onClick={() => {
-          sound.playClick()
-          setDrawerTab('board')
-        }}
-        title="Chạm để mở Bảng Điện, Danh Mục & Nhật Ký"
-      >
-        <span className="st-ribbon-chips">
-          <span className="st-chip st-chip--cyan">
-            <MonoIcon name="growth" size={13} />
-            <span>VNX {state.vnxIndex}</span>
-          </span>
-          <span className={`st-chip ${state.fearGreed >= 75 || state.fearGreed <= 20 ? 'st-chip--rose' : 'st-chip--amber'}`}>
-            <MonoIcon name="market-shock" size={13} />
-            <span>F&amp;G {state.fearGreed}</span>
-          </span>
-          <span className={`st-chip ${distinctAssets >= STOCKS_WIN_GOALS.minDistinctAssets ? 'st-chip--mint' : ''}`}>
-            <MonoIcon name="operations" size={13} />
-            <span>{distinctAssets}/3 mã</span>
-          </span>
-          <span className={`st-chip ${marginWarning ? 'st-chip--rose' : ''}`}>
-            <MonoIcon name="lock" size={13} />
-            <span>{state.marginDebt > 0 ? `MG ${Math.round(marginRatio * 100)}%` : `${activeOrders}/3 lệnh`}</span>
-          </span>
-        </span>
-        <span className="st-ribbon-cta">
-          <span>Sàn</span>
-          <MonoIcon name="arrow" size={12} />
-        </span>
-      </button>
-
       <BottomControls
         onRollDice={handleRollClick}
         canRoll={!rollDisabled}
@@ -299,10 +252,42 @@ export function Chapter3StocksScreen({
         lastDiceValue={state.lastDice ?? undefined}
         onOpenBag={() => {
           sound.playClick()
-          setDrawerTab('board')
+          setDrawerTab('portfolio')
         }}
         onOpenGuide={onOpenRules}
       />
+
+      {/* MODAL SETUP CHIẾN LƯỢC VỐN KHỞI ĐẦU QUÝ 1 */}
+      {state.phase === 'setup' && (
+        <div className="st-modal-backdrop">
+          <section className="st-modal-card" role="dialog" aria-modal="true" aria-label="Chọn chiến lược khởi đầu Chương 3">
+            <p className="st-eyebrow">
+              <MonoIcon name="growth" size={13} />
+              <span>KHAI PHIÊN QUÝ 1/6 · VỐN MANG SANG: {vnd(state.cash)}</span>
+            </p>
+            <h2>Chọn Chiến Lược Vốn Khởi Đầu</h2>
+            <p className="st-modal-quote">
+              Mỗi lượt tung xúc xắc và dừng ô nào, bạn tính toán &amp; giao dịch trực tiếp ngay tại ô đó. Chốt Quý 6 đạt <strong>Tài sản ròng ≥ 165M</strong> và <strong>≥ 3 nhóm tài sản</strong>!
+            </p>
+            <div className="st-modal-choices">
+              {STOCKS_STRATEGIES.map(strat => (
+                <button
+                  key={strat.id}
+                  type="button"
+                  className="st-choice-btn"
+                  onClick={() => dispatchWithFx({ type: 'select_strategy', strategyId: strat.id })}
+                >
+                  <strong>{strat.name}</strong>
+                  <small>{strat.tagline}</small>
+                  <span className="st-impact-chips">
+                    <span className="st-impact-chip">{strat.allocationSummary}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* MODAL TÌNH HUỐNG KHI DỪNG Ô TRÊN SÀN */}
       {state.phase === 'encounter' && state.pendingEncounter && !animation && (
@@ -389,297 +374,61 @@ export function Chapter3StocksScreen({
         </div>
       )}
 
-      {/* SHEET 4 TAB ĐƠN SẮC */}
+      {/* TÚI ĐỒ ĐẦU TƯ 2026 (100% CHỈ XEM GIỐNG CHƯƠNG 1) */}
       {drawerTab && (
         <div className="st-sheet-backdrop">
-          <section className="st-sheet-card" role="dialog" aria-modal="true" aria-label={`Quản lý ${chapter.title}`}>
+          <section className="st-sheet-card" role="dialog" aria-modal="true" aria-label={`Túi đồ ${chapter.title}`}>
             <div className="st-sheet-header">
               <div>
                 <p className="st-eyebrow">
                   <MonoIcon name="growth" size={12} />
                   <span>{script.label} · TS RÒNG {fmtCompactM(netWorth)}</span>
                 </p>
-                <h2>Sàn Chứng Khoán 2026</h2>
+                <h2>Túi Đồ Đầu Tư 2026</h2>
               </div>
               <div className="st-sheet-header__actions">
-                <button type="button" className="st-close-btn" aria-label="Đóng bảng điện" onClick={() => setDrawerTab(null)}>✕</button>
+                <button type="button" className="st-close-btn" aria-label="Đóng túi đồ đầu tư" onClick={() => setDrawerTab(null)}>✕</button>
               </div>
             </div>
 
-            <nav className="st-tabs" aria-label="Tab Hub Sàn Chứng Khoán">
-              <button type="button" className={drawerTab === 'board' ? 'is-active' : ''} onClick={() => setDrawerTab('board')}>
-                <MonoIcon name="growth" size={13} />
-                <span>Bảng Điện</span>
-              </button>
+            <nav className="st-tabs" aria-label="Tab Túi đồ Đầu tư">
               <button type="button" className={drawerTab === 'portfolio' ? 'is-active' : ''} onClick={() => setDrawerTab('portfolio')}>
                 <MonoIcon name="operations" size={13} />
-                <span>Danh Mục ({distinctAssets})</span>
-              </button>
-              <button type="button" className={drawerTab === 'finance' ? 'is-active' : ''} onClick={() => setDrawerTab('finance')}>
-                <MonoIcon name="bank" size={13} />
-                <span>Quỹ &amp; MG</span>
+                <span>Danh Mục &amp; Giá</span>
               </button>
               <button type="button" className={drawerTab === 'journal' ? 'is-active' : ''} onClick={() => setDrawerTab('journal')}>
                 <MonoIcon name="report" size={13} />
-                <span>Nhật Ký</span>
+                <span>Sổ Giao Dịch</span>
               </button>
             </nav>
 
-            {/* TAB 1: BẢNG ĐIỆN 9 MÃ (LÔ 100 CP / CHỈ VÀNG + 4 CHỈ SỐ P/E ROE D/E OCF) */}
-            {drawerTab === 'board' && (
-              <div className="st-list-stack">
-                {canSubscribeIpo && (
-                  <article className="st-card st-card--ipo">
-                    <header>
-                      <strong>IPO SolarX (Quý 2 · Giá 20k · Lô 100 cp)</strong>
-                      <span className="st-tag st-tag--cheap">0% phí MG</span>
-                    </header>
-                    <p>Năng lượng tái tạo có hợp đồng dài hạn, P/E 11,2x, dòng tiền OCF dương. Chỉ mở trong Quý 2.</p>
-                    <div className="st-card-actions">
-                      <button
-                        type="button"
-                        className="st-btn-emerald"
-                        disabled={state.cash < 20_000_000}
-                        onClick={() => dispatchWithFx({ type: 'subscribe_ipo', amountVnd: 20_000_000 })}
-                      >
-                        Đăng ký 10 lô (20M)
-                      </button>
-                      <button
-                        type="button"
-                        className="st-btn-gold"
-                        disabled={state.cash < 30_000_000}
-                        onClick={() => dispatchWithFx({ type: 'subscribe_ipo', amountVnd: 30_000_000 })}
-                      >
-                        Đăng ký 15 lô (30M)
-                      </button>
-                    </div>
-                  </article>
-                )}
-
-                {STOCK_ASSETS.filter(a => !a.isIpo || state.round >= 2).map(asset => {
-                  const livePrice = state.prices[asset.ticker]
-                  const prevPrice = state.prevPrices[asset.ticker] || livePrice
-                  const pct = prevPrice > 0 ? ((livePrice - prevPrice) / prevPrice) * 100 : 0
-                  const valLabel = getAssetValuationLabel(state, asset.ticker)
-                  const valClass = valLabel === 'Rẻ' ? 'st-tag--cheap' : valLabel === 'Đắt' ? 'st-tag--expensive' : 'st-tag--fair'
-                  const held = state.holdings.find(h => h.ticker === asset.ticker && h.shares > 0)
-                  const f = getTickerFundamentals(state, asset.ticker)
-                  const feeRate = asset.ticker === 'GOLD' ? 0 : STOCKS_RATES.brokerageFeePct
-                  const lotOptions = asset.ticker === 'GOLD' ? [1, 2] : [1, 3, 5]
-
-                  return (
-                    <article key={asset.ticker} className="st-card">
-                      <header>
-                        <strong>{asset.ticker} · {asset.sectorLabel}</strong>
-                        <span className={`st-tag ${valClass}`}>{valLabel}</span>
-                      </header>
-                      <div className="st-stats-grid">
-                        <span>Giá ({asset.ticker === 'GOLD' ? 'chỉ' : 'lô 100'})<strong>{fmtAssetPrice(asset.ticker, livePrice)}</strong></span>
-                        <span>Biến động<strong className={pct < 0 ? 'st-red' : 'st-green'}>{pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</strong></span>
-                        <span>Cổ tức/năm<strong>{(asset.dividendBps / 100).toFixed(1)}%</strong></span>
-                        <span>Đang giữ<strong>{held ? `${held.shares.toLocaleString('vi-VN')} ${asset.unitLabel}` : `0 ${asset.unitLabel}`}</strong></span>
-                      </div>
-                      {f.pe !== null ? (
-                        <div className="st-fundamentals">
-                          <span>P/E<strong className={f.pe >= 32 ? 'st-red' : ''}>{f.pe}x</strong></span>
-                          <span>ROE<strong>{f.roePct}%</strong></span>
-                          <span>Nợ D/E<strong className={(f.debtToEquity ?? 0) >= 2.2 ? 'st-red' : ''}>{f.debtToEquity}x</strong></span>
-                          <span>Dòng tiền<strong className={f.ocfStatus === 'positive' ? 'st-green' : 'st-red'}>{f.ocfStatus === 'positive' ? 'Dương' : f.ocfStatus === 'negative' ? 'Âm' : 'Yếu'}</strong></span>
-                        </div>
-                      ) : (
-                        <p className="st-hint-line">{f.genZHint}</p>
-                      )}
-                      {f.pe !== null && <p className="st-hint-line">{f.genZHint}</p>}
-                      <div className="st-lot-actions">
-                        {lotOptions.map(lots => {
-                          const gross = lots * asset.lotSize * livePrice
-                          const costWithFee = gross + Math.round(gross * feeRate)
-                          const disabled = state.phase !== 'rolling' || state.cash < costWithFee
-                          return (
-                            <button
-                              key={lots}
-                              type="button"
-                              className="st-lot-btn"
-                              disabled={disabled}
-                              onClick={() => dispatchWithFx({ type: 'buy_lots', ticker: asset.ticker, lots })}
-                            >
-                              <strong>+{lots} {asset.ticker === 'GOLD' ? 'chỉ' : `lô (${lots * 100})`}</strong>
-                              <small>−{fmtCompactM(costWithFee)}{feeRate > 0 ? ' · MG' : ''}</small>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* TAB 2: DANH MỤC & LỆNH ĐIỀU KIỆN TÙY CHỈNH MỐC */}
+            {/* TAB 1: DANH MỤC, QUỸ, MARGIN & BẢNG GIÁ THAM KHẢO (CHỈ XEM) */}
             {drawerTab === 'portfolio' && (
               <div className="st-list-stack">
                 <article className="st-card">
                   <header>
-                    <strong>Tổng Danh Mục Đầu Tư</strong>
-                    <span className="st-tag">{activeOrders}/{STOCKS_WIN_GOALS.maxConditionalOrders} lệnh chờ</span>
+                    <strong>Tổng Quan Tài Khoản &amp; Thị Trường</strong>
+                    <span className="st-tag">VNX {state.vnxIndex} · F&amp;G {state.fearGreed}</span>
                   </header>
                   <div className="st-stats-grid">
+                    <span>Tổng Tài Sản Ròng<strong>{vnd(netWorth)}</strong></span>
+                    <span>Tiền mặt giao dịch<strong>{vnd(state.cash)}</strong></span>
+                    <span>Tiết kiệm (1,25%/quý)<strong>{vnd(state.savings)}</strong></span>
+                    <span>Quỹ Trái Phiếu (1,8%/quý)<strong>{vnd(state.bondFund)}</strong></span>
                     <span>Giá trị cổ phiếu / vàng<strong>{vnd(portfolioVal)}</strong></span>
-                    <span>Đa dạng tài sản<strong>{distinctAssets}/3 mã tối thiểu</strong></span>
-                  </div>
-                </article>
-
-                {state.holdings.filter(h => h.shares > 0).length === 0 && (
-                  <article className="st-card">
-                    <p>Chưa nắm giữ cổ phiếu, VN30ETF hay chỉ Vàng nào. Mở Tab Bảng Điện để đặt lệnh lô chẵn 100 cp hoặc chỉ vàng.</p>
-                  </article>
-                )}
-
-                {state.holdings.filter(h => h.shares > 0).map(h => {
-                  const def = STOCK_ASSET_BY_TICKER[h.ticker]
-                  const livePrice = state.prices[h.ticker]
-                  const pnlPct = h.avgCost > 0 ? ((livePrice - h.avgCost) / h.avgCost) * 100 : 0
-                  const breakEven = computeBreakEvenPrice(h.avgCost, h.ticker)
-                  const slFull = activeOrders >= STOCKS_WIN_GOALS.maxConditionalOrders && h.stopLossPct === null
-                  const tpFull = activeOrders >= STOCKS_WIN_GOALS.maxConditionalOrders && h.takeProfitPct === null
-
-                  return (
-                    <article key={h.ticker} className="st-card">
-                      <header>
-                        <strong>{h.ticker} · {h.shares.toLocaleString('vi-VN')} {def.unitLabel}</strong>
-                        <span className={pnlPct >= 0 ? 'st-green' : 'st-red'}>
-                          {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(1)}%
-                        </span>
-                      </header>
-                      <div className="st-stats-grid">
-                        <span>Giá vốn TB<strong>{fmtAssetPrice(h.ticker, h.avgCost)}</strong></span>
-                        <span>Giá hiện tại<strong>{fmtAssetPrice(h.ticker, livePrice)}</strong></span>
-                        <span>Hòa vốn sau phí/thuế<strong>{fmtAssetPrice(h.ticker, breakEven)}</strong></span>
-                        <span>Giá trị vị thế<strong>{vnd(h.shares * livePrice)}</strong></span>
-                      </div>
-
-                      <div className="st-threshold-block">
-                        <small>Cắt lỗ tự động ({def.ticker === 'GOLD' ? 'spread 1,5%' : 'thuế 0,1% + phí 0,15%'}):</small>
-                        <div className="st-threshold-pills">
-                          {([null, 8, 12, 18] as Array<StopLossPct | null>).map(pct => (
-                            <button
-                              key={pct ?? 'off'}
-                              type="button"
-                              className={`st-pill-btn ${h.stopLossPct === pct ? 'is-active' : ''}`}
-                              disabled={state.phase !== 'rolling' || (pct !== null && slFull)}
-                              onClick={() => dispatchWithFx({ type: 'set_order_threshold', ticker: h.ticker, orderType: 'stop_loss', pct })}
-                            >
-                              {pct === null ? 'Tắt' : `−${pct}%`}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="st-threshold-block">
-                        <small>Chốt lời tự động:</small>
-                        <div className="st-threshold-pills">
-                          {([null, 15, 25, 35] as Array<TakeProfitPct | null>).map(pct => (
-                            <button
-                              key={pct ?? 'off'}
-                              type="button"
-                              className={`st-pill-btn ${h.takeProfitPct === pct ? 'is-active' : ''}`}
-                              disabled={state.phase !== 'rolling' || (pct !== null && tpFull)}
-                              onClick={() => dispatchWithFx({ type: 'set_order_threshold', ticker: h.ticker, orderType: 'take_profit', pct })}
-                            >
-                              {pct === null ? 'Tắt' : `+${pct}%`}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="st-card-actions">
-                        <button
-                          type="button"
-                          className="st-btn-azure"
-                          disabled={state.phase !== 'rolling'}
-                          onClick={() => dispatchWithFx({ type: 'sell_asset', ticker: h.ticker, shareRatio: 0.5 })}
-                        >
-                          Bán 50%
-                        </button>
-                        <button
-                          type="button"
-                          className="st-btn-warn"
-                          disabled={state.phase !== 'rolling'}
-                          onClick={() => dispatchWithFx({ type: 'sell_asset', ticker: h.ticker, shareRatio: 1 })}
-                        >
-                          Bán hết ({def.ticker === 'GOLD' ? 'spread 1,5%' : 'phí+thuế 0,25%'})
-                        </button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* TAB 3: QUỸ DỰ PHÒNG, TRÁI PHIẾU & MARGIN */}
-            {drawerTab === 'finance' && (
-              <div className="st-list-stack">
-                <article className="st-card">
-                  <header>
-                    <strong>Tiết Kiệm Linh Hoạt (1,25%/quý)</strong>
-                    <span>{vnd(state.savings)}</span>
-                  </header>
-                  <p>Lãi suất ~5%/năm, rút tức thì về tiền mặt giao dịch khi cần bắt đáy hoặc giảm đòn bẩy.</p>
-                  <div className="st-card-actions">
-                    <button
-                      type="button"
-                      className="st-btn-emerald"
-                      disabled={state.phase !== 'rolling' || state.cash < 15_000_000}
-                      onClick={() => dispatchWithFx({ type: 'deposit_savings', amount: 15_000_000 })}
-                    >
-                      Gửi +15M
-                    </button>
-                    <button
-                      type="button"
-                      className="st-btn-secondary"
-                      disabled={state.phase !== 'rolling' || state.savings <= 0}
-                      onClick={() => dispatchWithFx({ type: 'withdraw_savings', amount: state.savings })}
-                    >
-                      Rút hết
-                    </button>
+                    <span>Đa dạng · Lệnh chờ<strong>{distinctAssets}/3 mã · {activeOrders}/3 lệnh</strong></span>
                   </div>
                 </article>
 
                 <article className="st-card">
                   <header>
-                    <strong>Quỹ Trái Phiếu Doanh Nghiệp (1,8%/quý)</strong>
-                    <span>{vnd(state.bondFund)}</span>
-                  </header>
-                  <p>Sinh lời ~7,2%/năm ít biến động giá hơn cổ phiếu, giúp ổn định phần phòng thủ của tài khoản.</p>
-                  <div className="st-card-actions">
-                    <button
-                      type="button"
-                      className="st-btn-emerald"
-                      disabled={state.phase !== 'rolling' || state.cash < 15_000_000}
-                      onClick={() => dispatchWithFx({ type: 'deposit_bond_fund', amount: 15_000_000 })}
-                    >
-                      Mua +15M
-                    </button>
-                    <button
-                      type="button"
-                      className="st-btn-secondary"
-                      disabled={state.phase !== 'rolling' || state.bondFund <= 0}
-                      onClick={() => dispatchWithFx({ type: 'withdraw_bond_fund', amount: state.bondFund })}
-                    >
-                      Rút hết
-                    </button>
-                  </div>
-                </article>
-
-                <article className="st-card">
-                  <header>
-                    <strong>Vay Ký Quỹ Margin (3%/quý · Call &lt; 35%)</strong>
+                    <strong>Ký Quỹ Margin &amp; Nợ (3%/quý · Call &lt; 35%)</strong>
                     <span className={marginWarning ? 'st-red' : ''}>{vnd(state.marginDebt)}</span>
                   </header>
                   <div className="st-stats-grid">
                     <span>Cổ phiếu làm TSĐB<strong>{vnd(eligibleStockVal)}</strong></span>
-                    <span>Hạn mức tối đa (40%)<strong>{vnd(marginLimit)}</strong></span>
-                    <span>Còn được vay<strong>{vnd(marginRoom)}</strong></span>
+                    <span>Hạn mức Margin (40%)<strong>{vnd(marginLimit)}</strong></span>
+                    <span>Còn được vay thêm<strong>{vnd(marginRoom)}</strong></span>
                     <span>Tỷ lệ ký quỹ<strong className={marginWarning ? 'st-red' : 'st-green'}>{Math.round(marginRatio * 100)}% (Call &lt; 35%)</strong></span>
                   </div>
                   {state.marginDebt > 0 && (
@@ -690,48 +439,84 @@ export function Chapter3StocksScreen({
                       />
                     </div>
                   )}
-                  <div className="st-card-actions">
-                    <button
-                      type="button"
-                      className="st-btn-azure"
-                      disabled={state.phase !== 'rolling' || marginRoom < 10_000_000}
-                      onClick={() => dispatchWithFx({ type: 'borrow_margin', amount: 10_000_000 })}
-                    >
-                      Vay Margin +10M
-                    </button>
-                    <button
-                      type="button"
-                      className="st-btn-gold"
-                      disabled={state.phase !== 'rolling' || state.marginDebt <= 0 || state.cash <= 0}
-                      onClick={() => dispatchWithFx({ type: 'repay_margin', amount: Math.min(state.cash, state.marginDebt) })}
-                    >
-                      Trả Margin
-                    </button>
-                  </div>
+                  {state.debt > 0 && (
+                    <p className="st-red">Nợ mang từ Chương 2 (1,5%/quý): {vnd(state.debt)}</p>
+                  )}
                 </article>
 
-                {state.debt > 0 && (
+                {state.holdings.filter(h => h.shares > 0).length === 0 ? (
                   <article className="st-card">
-                    <header>
-                      <strong>Nợ Mang Từ Chương 2 (1,5%/quý)</strong>
-                      <span className="st-red">{vnd(state.debt)}</span>
-                    </header>
-                    <div className="st-card-actions">
-                      <button
-                        type="button"
-                        className="st-btn-gold"
-                        disabled={state.phase !== 'rolling' || state.cash < Math.min(state.debt, 15_000_000)}
-                        onClick={() => dispatchWithFx({ type: 'repay_debt', amount: Math.min(state.debt, 15_000_000) })}
-                      >
-                        Trả nợ {shortM(Math.min(state.debt, 15_000_000))}
-                      </button>
-                    </div>
+                    <p>Chưa nắm giữ mã nào. Toàn bộ lệnh mua/bán lô 100 cp, chỉ Vàng hay bật Cắt lỗ đều thực hiện trực tiếp khi dừng ô trên bàn cờ.</p>
                   </article>
+                ) : (
+                  state.holdings.filter(h => h.shares > 0).map(h => {
+                    const def = STOCK_ASSET_BY_TICKER[h.ticker]
+                    const livePrice = state.prices[h.ticker]
+                    const pnlPct = h.avgCost > 0 ? ((livePrice - h.avgCost) / h.avgCost) * 100 : 0
+                    const breakEven = computeBreakEvenPrice(h.avgCost, h.ticker)
+                    return (
+                      <article key={h.ticker} className="st-card">
+                        <header>
+                          <strong>{h.ticker} · {h.shares.toLocaleString('vi-VN')} {def.unitLabel}</strong>
+                          <span className={pnlPct >= 0 ? 'st-green' : 'st-red'}>
+                            {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(1)}%
+                          </span>
+                        </header>
+                        <div className="st-stats-grid">
+                          <span>Giá vốn TB<strong>{fmtAssetPrice(h.ticker, h.avgCost)}</strong></span>
+                          <span>Giá hiện tại<strong>{fmtAssetPrice(h.ticker, livePrice)}</strong></span>
+                          <span>Hòa vốn sau phí/thuế<strong>{fmtAssetPrice(h.ticker, breakEven)}</strong></span>
+                          <span>Giá trị vị thế<strong>{vnd(h.shares * livePrice)}</strong></span>
+                        </div>
+                        {(h.stopLossPct !== null || h.takeProfitPct !== null) && (
+                          <div className="st-impact-chips">
+                            {h.stopLossPct !== null && (
+                              <span className="st-impact-chip">Cắt lỗ tự động −{h.stopLossPct}%</span>
+                            )}
+                            {h.takeProfitPct !== null && (
+                              <span className="st-impact-chip">Chốt lời +{h.takeProfitPct}%</span>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })
                 )}
+
+                <p className="st-section-label">Tham Khảo Định Giá 9 Tài Sản (Chỉ xem)</p>
+                {STOCK_ASSETS.filter(a => !a.isIpo || state.round >= 2).map(asset => {
+                  const livePrice = state.prices[asset.ticker]
+                  const prevPrice = state.prevPrices[asset.ticker] || livePrice
+                  const pct = prevPrice > 0 ? ((livePrice - prevPrice) / prevPrice) * 100 : 0
+                  const valLabel = getAssetValuationLabel(state, asset.ticker)
+                  const valClass = valLabel === 'Rẻ' ? 'st-tag--cheap' : valLabel === 'Đắt' ? 'st-tag--expensive' : 'st-tag--fair'
+                  const f = getTickerFundamentals(state, asset.ticker)
+                  return (
+                    <article key={asset.ticker} className="st-card">
+                      <header>
+                        <strong>{asset.ticker} · {asset.sectorLabel}</strong>
+                        <span className={`st-tag ${valClass}`}>{valLabel}</span>
+                      </header>
+                      <div className="st-stats-grid">
+                        <span>Giá ({asset.ticker === 'GOLD' ? 'chỉ' : 'lô 100'})<strong>{fmtAssetPrice(asset.ticker, livePrice)}</strong></span>
+                        <span>Biến động<strong className={pct < 0 ? 'st-red' : 'st-green'}>{pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</strong></span>
+                      </div>
+                      {f.pe !== null && (
+                        <div className="st-fundamentals">
+                          <span>P/E<strong className={f.pe >= 32 ? 'st-red' : ''}>{f.pe}x</strong></span>
+                          <span>ROE<strong>{f.roePct}%</strong></span>
+                          <span>Nợ D/E<strong className={(f.debtToEquity ?? 0) >= 2.2 ? 'st-red' : ''}>{f.debtToEquity}x</strong></span>
+                          <span>Dòng tiền<strong className={f.ocfStatus === 'positive' ? 'st-green' : 'st-red'}>{f.ocfStatus === 'positive' ? 'Dương' : f.ocfStatus === 'negative' ? 'Âm' : 'Yếu'}</strong></span>
+                        </div>
+                      )}
+                      <p className="st-hint-line">{f.genZHint}</p>
+                    </article>
+                  )
+                })}
               </div>
             )}
 
-            {/* TAB 4: NHẬT KÝ CHỐT QUÝ, BẢNG TỔNG HỢP & SỔ KẾ TOÁN */}
+            {/* TAB 2: SỔ GIAO DỊCH, PHÂN TÍCH & KẾ TOÁN (CHỈ XEM) */}
             {drawerTab === 'journal' && (
               <div className="st-list-stack">
                 <article className="st-card">
@@ -751,35 +536,6 @@ export function Chapter3StocksScreen({
                     </div>
                   </div>
                 )}
-
-                <article className="st-card">
-                  <header>
-                    <strong>Nhật Ký Chiến Lược Từng Quý</strong>
-                    <span className="st-tag">{state.journal.length} ghi chép</span>
-                  </header>
-                  {state.journal.length > 0 ? (
-                    <div className="st-journal-list">
-                      {state.journal.map(entry => (
-                        <div key={entry.targetRound} className="st-journal-item">
-                          <header>
-                            <strong>Quý {entry.targetRound} · {STANCE_LABELS[entry.stance]}</strong>
-                            {entry.verdict ? (
-                              <span className={`st-tag ${entry.verdict === 'aligned' ? 'st-tag--cheap' : entry.verdict === 'missed' ? 'st-tag--expensive' : 'st-tag--fair'}`}>
-                                {entry.verdict === 'aligned' ? 'Đúng nhịp' : entry.verdict === 'missed' ? 'Lệch nhịp' : 'Trung tính'}
-                                {typeof entry.nextRoundVnxDeltaPct === 'number' ? ` (${entry.nextRoundVnxDeltaPct >= 0 ? '+' : ''}${entry.nextRoundVnxDeltaPct}%)` : ''}
-                              </span>
-                            ) : (
-                              <span className="st-tag">Đang theo dõi</span>
-                            )}
-                          </header>
-                          <p>{entry.note}</p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>Cuối Quý 1 khi đi qua ô Xuất Phát, bạn sẽ chọn chiến lược &amp; ghi lại luận điểm đầu tư tại đây.</p>
-                  )}
-                </article>
 
                 {state.clues.length > 0 && (
                   <article className="st-card">
@@ -880,7 +636,7 @@ export function Chapter3StocksScreen({
         </div>
       )}
 
-      {/* BÁO CÁO QUÝ GIAO DỊCH + NHẬT KÝ CHỐT QUÝ BẮT BUỘC */}
+      {/* BÁO CÁO QUÝ GIAO DỊCH (1 CHẠM GIỐNG CHƯƠNG 1 & 2) */}
       {state.phase === 'round_report' && state.lastRoundReport && !animation && (
         <div className="st-modal-backdrop">
           <section className={`st-modal-card ${state.lastRoundReport.round === 6 ? 'st-modal-card--crash' : ''}`} role="dialog" aria-modal="true" aria-label="Báo cáo quý giao dịch">
@@ -889,23 +645,6 @@ export function Chapter3StocksScreen({
               <span>QUA Ô XUẤT PHÁT · {state.lastRoundReport.phaseLabel}</span>
             </p>
             <h2>Chốt Sổ Quý {state.lastRoundReport.round}/{state.totalRounds}</h2>
-
-            {state.lastRoundReport.journalReview && (
-              <div className="st-journal-review">
-                <strong>
-                  Đối chiếu Nhật ký Q{state.lastRoundReport.journalReview.targetRound} ({STANCE_LABELS[state.lastRoundReport.journalReview.stance]}):{' '}
-                  {state.lastRoundReport.journalReview.verdict === 'aligned'
-                    ? 'Đúng nhịp thị trường'
-                    : state.lastRoundReport.journalReview.verdict === 'missed'
-                      ? 'Lệch nhịp thị trường'
-                      : 'Trung tính'}
-                  {typeof state.lastRoundReport.journalReview.nextRoundVnxDeltaPct === 'number'
-                    ? ` (VNX ${state.lastRoundReport.journalReview.nextRoundVnxDeltaPct >= 0 ? '+' : ''}${state.lastRoundReport.journalReview.nextRoundVnxDeltaPct}%)`
-                    : ''}
-                </strong>
-                <small>{state.lastRoundReport.journalReview.note}</small>
-              </div>
-            )}
 
             <dl className="st-report-dl">
               <div><dt>Chỉ số VNX / Tâm lý F&amp;G</dt><dd>{state.lastRoundReport.vnxIndex} · F&amp;G {state.lastRoundReport.fearGreed}</dd></div>
@@ -953,53 +692,14 @@ export function Chapter3StocksScreen({
 
             <p className="st-advisor-note">{state.lastRoundReport.advisorNote}</p>
 
-            {state.round < state.totalRounds && state.outcome !== 'bankrupt' && (
-              <div className="st-journal-box">
-                <strong className="st-journal-box__title">
-                  Nhật Ký Chốt Quý: Chọn chiến lược cho Quý {state.round + 1}/6
-                </strong>
-                <div className="st-stance-row">
-                  {(['offensive', 'balanced', 'defensive'] as MarketStance[]).map(st => (
-                    <button
-                      key={st}
-                      type="button"
-                      className={`st-pill-btn ${nextStance === st ? 'is-active' : ''}`}
-                      onClick={() => setNextStance(st)}
-                    >
-                      {STANCE_LABELS[st]}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  className="st-journal-input"
-                  maxLength={120}
-                  value={journalNote}
-                  onChange={e => setJournalNote(e.target.value)}
-                  placeholder="Ghi chú ngắn (VD: Giữ VN30ETF + Vàng, bật Cắt lỗ...)"
-                />
-              </div>
-            )}
-
             <button
               type="button"
               className="st-btn-gold"
-              disabled={state.round < state.totalRounds && state.outcome !== 'bankrupt' && nextStance === null}
-              onClick={() => {
-                dispatchWithFx({
-                  type: 'continue_round',
-                  nextStance: nextStance ?? undefined,
-                  journalNote: journalNote.trim() || undefined,
-                })
-                setNextStance(null)
-                setJournalNote('')
-              }}
+              onClick={() => dispatchWithFx({ type: 'continue_round' })}
             >
               {state.round >= state.totalRounds || state.outcome === 'bankrupt'
                 ? 'Xem Tổng Kết Chương 3 →'
-                : nextStance === null
-                  ? `Chọn chiến lược Quý ${state.round + 1} để tiếp tục`
-                  : `Ghi Nhật Ký & Sang Quý ${state.round + 1}/6 →`}
+                : `Sang Quý ${state.round + 1}/6 →`}
             </button>
           </section>
         </div>

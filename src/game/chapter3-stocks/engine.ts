@@ -7,6 +7,7 @@ import {
   STOCK_ROUND_SCRIPTS,
   STOCK_TILES,
   STOCKS_RATES,
+  STOCKS_STRATEGIES,
   STOCKS_WIN_GOALS,
 } from './data.ts'
 import type {
@@ -303,7 +304,7 @@ export function createStocksRun(
     round: 1,
     totalRounds: STOCKS_WIN_GOALS.totalRounds,
     turnsInRound: 0,
-    phase: 'rolling',
+    phase: 'setup',
     position: 0,
     lastDice: null,
     startingCash,
@@ -328,7 +329,7 @@ export function createStocksRun(
     pendingEncounter: null,
     lastRoundReport: null,
     reports: [],
-    feed: ['Khai phiên Quý 1/6 · Sàn HOSE 2026 (lô 100 cp · thuế bán 0,1%). Qua Xuất Phát để chốt quý.'],
+    feed: ['Chọn chiến lược vốn khởi đầu (Quý 1/6 · Sàn HOSE 2026) trước khi tung xúc xắc.'],
     ledger: [],
     outcome: null,
     stars: 0,
@@ -502,6 +503,14 @@ function buildTileEncounter(state: StocksRunState, tileId: number, rollRand: num
         gain: sellEst,
         impactChips: [`Bán hết ${tile.ticker}`, tile.ticker === 'GOLD' ? 'Spread 1,5%' : 'Thuế 0,1%'],
       })
+      if (held.stopLossPct === null && countActiveOrders(state) < STOCKS_WIN_GOALS.maxConditionalOrders) {
+        choices.push({
+          id: 'enable_sl_12',
+          label: `Bật Cắt Lỗ tự động −12% cho ${tile.ticker} (0đ)`,
+          detail: 'Tự động bán bảo vệ vốn nếu giá giảm chạm −12% so với giá vốn.',
+          impactChips: ['Cắt lỗ −12%', '0đ'],
+        })
+      }
     }
     choices.push({ id: 'skip', label: 'Quan sát thêm, không giao dịch', detail: 'Giữ nguyên tiền mặt.', impactChips: ['Giữ tiền mặt'] })
     return {
@@ -598,7 +607,7 @@ function buildTileEncounter(state: StocksRunState, tileId: number, rollRand: num
         { id: 'ex_etf', label: `Mua ${sEtf} ccq VN30ETF (−${shortM(costEtf)})`, detail: 'Rổ 30 mã đầu ngành giảm rủi ro chọn sai cổ phiếu.', cost: costEtf, impactChips: [`+${sEtf} VN30ETF`, '0% phí'] },
         { id: 'ex_powergrid', label: `Mua ${sPower} cp POWERGRID (−${shortM(costPower)})`, detail: 'Cổ tức tiền mặt 6%/năm, giữ giá ổn định.', cost: costPower, impactChips: [`+${sPower} POWERGRID`, '0% phí'] },
         { id: 'ex_gold', label: `Mua ${goldChi} chỉ Vàng SJC (−${shortM(costGold)})`, detail: 'Tài sản phòng thủ giúp cân bằng rủi ro cổ phiếu.', cost: costGold, impactChips: [`+${goldChi} chỉ GOLD`, '0% phí'] },
-        { id: 'skip', label: 'Chỉ xem bảng giá, đi tiếp', detail: 'Tự đặt lệnh trong Bảng Điện.', impactChips: ['Giữ tiền mặt'] },
+        { id: 'skip', label: 'Chỉ xem bảng giá, đi tiếp', detail: 'Quan sát thêm rồi đi tiếp.', impactChips: ['Giữ tiền mặt'] },
       ]),
     }
   }
@@ -646,6 +655,24 @@ function buildTileEncounter(state: StocksRunState, tileId: number, rollRand: num
       { id: 'bank_bond', label: 'Mua Quỹ Trái Phiếu +15M (1,8%/quý)', detail: 'Lãi suất ~7,2%/năm, thanh khoản linh hoạt theo quý.', cost: 15_000_000, impactChips: ['Trái phiếu +15M', '+270k/quý'] },
       { id: 'bank_save', label: 'Gửi Tiết Kiệm Dự Phòng +15M (1,25%/quý)', detail: 'Kênh an toàn tuyệt đối ~5%/năm, rút tức thì.', cost: 15_000_000, impactChips: ['Tiết kiệm +15M'] },
     ]
+    if (state.savings > 0) {
+      choices.push({
+        id: 'bank_withdraw_savings',
+        label: `Rút hết Tiết kiệm (+${shortM(state.savings)})`,
+        detail: 'Chuyển toàn bộ tiền tiết kiệm về tiền mặt giao dịch ngay lập tức.',
+        gain: state.savings,
+        impactChips: ['Rút tiết kiệm'],
+      })
+    }
+    if (computeMarginLimit(state) - state.marginDebt >= 10_000_000) {
+      choices.push({
+        id: 'bank_borrow_margin',
+        label: 'Vay Margin +10M (3%/quý · Call < 35%)',
+        detail: 'Tăng sức mua ký quỹ trên tài sản cổ phiếu (chú ý giữ tỷ lệ ký quỹ ≥ 35%).',
+        gain: 10_000_000,
+        impactChips: ['Margin +10M', 'Lãi 3%/quý'],
+      })
+    }
     if (state.marginDebt > 0) {
       const mRepay = Math.min(state.marginDebt, 15_000_000)
       choices.push({ id: 'bank_repay_margin', label: `Giảm nợ Margin −${shortM(mRepay)}`, detail: 'Tiết kiệm lãi vay ký quỹ 3%/quý và tăng khoảng cách an toàn.', cost: mRepay, impactChips: [`Margin −${shortM(mRepay)}`] })
@@ -762,7 +789,7 @@ function buildTileEncounter(state: StocksRunState, tileId: number, rollRand: num
       choices: enrichChoices(state, [
         { id: 'news_save_cash', label: 'Chuyển 20M vào Quỹ Trái Phiếu (1,8%/quý)', detail: 'Tạo lớp đệm sinh lời ổn định chống biến động.', cost: 20_000_000, impactChips: ['Trái phiếu +20M'] },
         { id: 'buy_20m_gold', label: `Mua ${gChi} chỉ Vàng SJC phòng thủ (−${shortM(gCost)})`, detail: 'Giảm rủi ro khi thị trường biến động.', cost: gCost, impactChips: [`+${gChi} chỉ GOLD`, '0% phí'] },
-        { id: 'skip', label: 'Kiểm tra lại lệnh Cắt lỗ trong Danh Mục', detail: 'Không tốn chi phí.', impactChips: ['Giữ nguyên'] },
+        { id: 'skip', label: 'Giữ tiền mặt & theo dõi Túi đồ', detail: 'Không tốn chi phí.', impactChips: ['Giữ nguyên'] },
       ]),
     }
   }
@@ -1118,7 +1145,7 @@ function settleCompletedRound(state: StocksRunState, nextPos: number, dice: numb
       ? `Lệnh điều kiện đã tự động khớp (${triggeredOrders.length} lệnh, đã trừ thuế 0,1%).`
       : holdingsCount < STOCKS_WIN_GOALS.minDistinctAssets
         ? `Hiện mới nắm ${holdingsCount}/3 tài sản cần thiết — phân bổ thêm VN30ETF, cổ tức hoặc Vàng SJC.`
-        : `Tài sản ròng đạt ${vnd(netWorthAfter)} qua ${holdingsCount} tài sản. Ghi lại nhận định Quý tới trước khi sang phiên mới!`
+        : `Tài sản ròng đạt ${vnd(netWorthAfter)} qua ${holdingsCount} tài sản. Đã sẵn sàng sang Quý mới!`
 
   const report: RoundMarketReport = {
     round: state.round,
@@ -1167,6 +1194,53 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
   if (state.phase === 'finished') return state
 
   switch (action.type) {
+    case 'select_strategy': {
+      if (state.phase !== 'setup') return state
+      const spec = STOCKS_STRATEGIES.find(s => s.id === action.strategyId)
+      if (!spec) return state
+
+      let next: StocksRunState = {
+        ...state,
+        phase: 'rolling',
+      }
+      let summaryNote = 'Giữ trọn 100% tiền mặt để mua bán trực tiếp tại từng ô trên bàn cờ.'
+
+      if (action.strategyId === 'defensive') {
+        next = applyBuyAsset(next, 'VN30ETF', 25_000_000, true)
+        next = applyBuyAsset(next, 'POWERGRID', 20_000_000, true)
+        if (next.cash >= next.prices.GOLD * 2) {
+          next = applyBuyLots(next, 'GOLD', 2, true)
+        } else if (next.cash >= next.prices.GOLD) {
+          next = applyBuyLots(next, 'GOLD', 1, true)
+        }
+        summaryNote = `Phân bổ sẵn ${next.holdings.filter(h => h.shares > 0).length} nhóm tài sản phòng thủ (0% phí), giữ ${shortM(next.cash)} tiền mặt.`
+      } else if (action.strategyId === 'balanced') {
+        next = applyBuyAsset(next, 'VN30ETF', 25_000_000, true)
+        next = applyBuyAsset(next, 'VNB', 20_000_000, true)
+        if (next.cash >= 15_000_000) {
+          next = {
+            ...next,
+            cash: next.cash - 15_000_000,
+            bondFund: next.bondFund + 15_000_000,
+          }
+        }
+        summaryNote = `Phân bổ cân bằng VN30ETF, VNB & Quỹ Trái Phiếu ${shortM(next.bondFund)}, giữ ${shortM(next.cash)} tiền mặt.`
+      }
+
+      const spent = state.cash - next.cash
+      const withFeed: StocksRunState = {
+        ...next,
+        feed: addFeed(state, `Khai phiên (${spec.name}): ${summaryNote}`),
+      }
+      return appendLedger(state, withFeed, {
+        tileName: 'Khai Phiên',
+        kind: 'setup',
+        title: spec.name,
+        decision: spent > 0 ? `Phân bổ ${shortM(spent)}` : '100% Tiền mặt',
+        note: summaryNote,
+      })
+    }
+
     case 'roll_dice': {
       if (state.phase !== 'rolling') return state
       const [r1, rng1] = random(state.rng)
@@ -1230,6 +1304,26 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
           if (!enc.ticker) return finishEncounter(base, choice.detail)
           const sold = applySellAsset(base, enc.ticker, 1, true)
           return finishEncounter(sold, `Bán toàn bộ ${enc.ticker} tại ô (đã tính thuế/spread).`)
+        }
+        case 'enable_sl_12': {
+          if (!enc.ticker) return finishEncounter(base, choice.detail)
+          const existingHolding = base.holdings.find(h => h.ticker === enc.ticker && h.shares > 0)
+          if (!existingHolding || existingHolding.stopLossPct !== null || countActiveOrders(base) >= STOCKS_WIN_GOALS.maxConditionalOrders) {
+            return state
+          }
+          const updatedHoldings = base.holdings.map(h =>
+            h.ticker === enc.ticker
+              ? { ...h, stopLossPct: 12 as StopLossPct, stopLossActive: true }
+              : h,
+          )
+          return finishEncounter(
+            {
+              ...base,
+              holdings: updatedHoldings,
+              feed: addFeed(base, `Bật Cắt lỗ tự động −12% cho ${enc.ticker} ngay tại ô.`),
+            },
+            `Đã cài đặt Cắt lỗ −12% bảo vệ vị thế ${enc.ticker}.`,
+          )
         }
         case 'ipo_30m':
         case 'ipo_15m': {
@@ -1357,6 +1451,28 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
           return finishEncounter(
             { ...base, cash: base.cash - amt, savings: base.savings + amt, feed: addFeed(base, `Gửi ${vnd(amt)} vào Tiết kiệm (1,25%/quý).`) },
             `Tiết kiệm đạt ${vnd(base.savings + amt)}.`,
+          )
+        }
+        case 'bank_withdraw_savings': {
+          const amt = base.savings
+          if (amt <= 0) return state
+          return finishEncounter(
+            { ...base, savings: 0, cash: base.cash + amt, feed: addFeed(base, `Rút toàn bộ ${vnd(amt)} từ Tiết kiệm về tiền mặt.`) },
+            `Đã rút ${vnd(amt)} về tiền mặt giao dịch.`,
+          )
+        }
+        case 'bank_borrow_margin': {
+          const room = Math.max(0, computeMarginLimit(base) - base.marginDebt)
+          const amt = Math.min(10_000_000, room)
+          if (amt < 10_000_000) return state
+          return finishEncounter(
+            {
+              ...base,
+              cash: base.cash + amt,
+              marginDebt: base.marginDebt + amt,
+              feed: addFeed(base, `Vay Margin +${vnd(amt)} tại Ngân hàng (lãi 3%/quý).`),
+            },
+            `Dư nợ Margin: ${vnd(base.marginDebt + amt)} / Trần ${vnd(computeMarginLimit(base))}.`,
           )
         }
         case 'bank_bond':

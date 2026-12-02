@@ -387,3 +387,74 @@ test('Ch2 deferred START obligations accumulate, deduct on month_report, reset t
     assert.equal(entry.cashBefore + entry.cashDelta, entry.cashAfter)
   }
 })
+
+test('Ch2 Board-First: setup priceTier, smart restock on supply tile, strategic upgrade on upgrade tile, and savings withdraw on bank tile', () => {
+  // 1. Setup priceTier
+  const budgetRun = reduceCoffeeRun(createCoffeeRun('tier-budget', { startingCash: 90_000_000 }), {
+    type: 'select_model',
+    modelId: 'alley',
+    priceTier: 'budget',
+  })
+  assert.deepEqual(budgetRun.menu.pricing, { phin: 'budget', espresso: 'budget', trend: 'budget' })
+
+  const defaultRun = reduceCoffeeRun(createCoffeeRun('tier-def', { startingCash: 90_000_000 }), {
+    type: 'select_model',
+    modelId: 'alley',
+  })
+  assert.deepEqual(defaultRun.menu.pricing, { phin: 'standard', espresso: 'standard', trend: 'standard' })
+
+  // 2. Helper to deterministically find a tile encounter kind
+  const findEncounterKind = (
+    kind: 'supply' | 'upgrade' | 'bank',
+    seedPrefix: string,
+    mutateBeforeRoll?: (s: ReturnType<typeof createCoffeeRun>) => ReturnType<typeof createCoffeeRun>,
+  ) => {
+    for (let i = 0; i < 60; i++) {
+      let s = reduceCoffeeRun(createCoffeeRun(`${seedPrefix}-${i}`, { startingCash: 100_000_000 }), {
+        type: 'select_model',
+        modelId: 'alley',
+        priceTier: 'standard',
+      })
+      if (mutateBeforeRoll) s = mutateBeforeRoll(s)
+      for (let step = 0; step < 10 && s.phase !== 'month_report'; step++) {
+        if (s.phase === 'rolling') {
+          s = reduceCoffeeRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          if (s.pendingEncounter.kind === kind) return s
+          s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: 'skip' })
+        }
+      }
+    }
+    return null
+  }
+
+  // Supply tile: offers supply_smart & resolves missing inventory accurately
+  const supplyState = findEncounterKind('supply', 'ch2-bf-sup')
+  assert.ok(supplyState && supplyState.pendingEncounter)
+  const quote = computeSmartRestockQuote(supplyState)
+  assert.ok(quote.totalUnits > 0)
+  assert.equal(supplyState.pendingEncounter.choices[0]?.id, 'supply_smart')
+  const afterSupply = reduceCoffeeRun(supplyState, { type: 'resolve_encounter', choiceId: 'supply_smart' })
+  assert.equal(afterSupply.cash, supplyState.cash - quote.totalCost)
+  assert.equal(computeProjectedMonthPnl(afterSupply).missedCups, 0)
+
+  // Upgrade tile: offers upgrade_invest_espresso1Group first, then industrialFridge on next upgrade
+  const upgState = findEncounterKind('upgrade', 'ch2-bf-upg')
+  assert.ok(upgState && upgState.pendingEncounter)
+  assert.equal(upgState.pendingEncounter.choices[0]?.id, 'upgrade_invest_espresso1Group')
+  const afterUpg = reduceCoffeeRun(upgState, { type: 'resolve_encounter', choiceId: 'upgrade_invest_espresso1Group' })
+  assert.equal(afterUpg.investments.espresso1Group, true)
+  assert.equal(afterUpg.cash, upgState.cash - 22_000_000)
+
+  const upg2State = findEncounterKind('upgrade', 'ch2-bf-upg2', s => reduceCoffeeRun(s, { type: 'buy_investment', id: 'espresso1Group' }))
+  assert.ok(upg2State && upg2State.pendingEncounter)
+  assert.equal(upg2State.pendingEncounter.choices[0]?.id, 'upgrade_invest_industrialFridge')
+
+  // Bank tile: when savings > 0, offers bank_withdraw_savings and moves all savings to cash
+  const bankState = findEncounterKind('bank', 'ch2-bf-bank', s => reduceCoffeeRun(s, { type: 'deposit_savings', amount: 15_000_000 }))
+  assert.ok(bankState && bankState.pendingEncounter)
+  assert.ok(bankState.pendingEncounter.choices.some(c => c.id === 'bank_withdraw_savings'))
+  const afterWithdraw = reduceCoffeeRun(bankState, { type: 'resolve_encounter', choiceId: 'bank_withdraw_savings' })
+  assert.equal(afterWithdraw.savings, 0)
+  assert.equal(afterWithdraw.cash, bankState.cash + bankState.savings)
+})
