@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { FinancialTerm } from '../../../src/components/FinancialTerm'
-import { AICoachPanel } from '../../../src/ai/AICoachPanel'
+import { FoxLearningCard } from './FoxLearningCard'
 import { goalProgress, totalWorth, victory } from '../../../src/game/selectors'
 import { money } from '../../../src/game/format'
 import type { GameState } from '../../../src/game/types'
@@ -591,13 +591,13 @@ export function GameResultModal({
             <FinancialReview game={game} />
           </div>
 
-          {/* ACCORDION: NHẬN XÉT TỪ AI COACH */}
+          {/* ACCORDION: CÁO EXE — HỌC TÀI CHÍNH OFFLINE */}
           <details className="result-accordion" style={{ margin: 0, padding: '7px 10px' }}>
             <summary>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800 }}>
                 <img
                   src={assetUrl('assets/ai-coach-icon.png')}
-                  alt="AI Coach"
+                  alt="Cáo EXE"
                   style={{
                     width: '20px',
                     height: '20px',
@@ -605,12 +605,12 @@ export function GameResultModal({
                     filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.25))',
                   }}
                 />
-                <span>AI Coach · Tùy chọn</span>
+                <span>🦊 Cáo EXE · Học từ ván chơi</span>
               </span>
               <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>▼</span>
             </summary>
             <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-              <AICoachPanel game={game} />
+              <FoxLearningCard game={game} />
             </div>
           </details>
 
