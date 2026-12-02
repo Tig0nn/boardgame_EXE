@@ -6,6 +6,7 @@ import { PilotBilling } from './pilot-service.ts'
 import { buildPilotApp } from './pilot-app.ts'
 import {registerPilotWeb} from './pilot-web.ts'
 import {resolve} from 'node:path'
+import {loadRecipientBindings} from './pilot-recipient.ts'
 
 export async function initializePilotConnection(client: ClientBase, role: 'api' | 'fulfillment') {
   await client.query(role === 'api' ? 'SET ROLE exe_billing_api' : 'SET ROLE exe_billing_fulfillment')
@@ -32,7 +33,8 @@ export async function startPilotServer(env: NodeJS.ProcessEnv, loadCredentials: 
   const apiUrl = pilotDbTarget(env.EXE_PILOT_API_DATABASE_URL, cfg, 'api')
   const writerUrl = pilotDbTarget(env.EXE_PILOT_FULFILLMENT_DATABASE_URL, cfg, 'fulfillment')
   const ca = readFileSync(env.EXE_PILOT_DB_CA_FILE ?? '', 'utf8')
-  const provider = PilotPayOSProvider.live(cfg, loadCredentials())
+  const credentials=loadCredentials()
+  const provider = PilotPayOSProvider.live(cfg, credentials,loadRecipientBindings(env,cfg,credentials))
   const options = { max: 2, ssl: { ca, rejectUnauthorized: true }, statement_timeout: false as const,
     connectionTimeoutMillis: 4000, idleTimeoutMillis: 10000 }
   // Session poolers need explicit initialization instead of assuming startup parameters forward.
