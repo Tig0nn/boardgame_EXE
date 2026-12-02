@@ -141,8 +141,8 @@ export const AccountSyncCard: React.FC = () => {
           )}
 
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user ? user.displayName : 'Tài khoản Khách (Lưu trên máy)'}
+            <div style={{ fontSize: '14px', fontWeight: 900, color: '#1E293B', overflow: 'hidden', textOverflow: user ? 'ellipsis' : 'clip', whiteSpace: user ? 'nowrap' : 'normal' }}>
+              {user ? user.displayName : 'Tài khoản Khách'}
             </div>
             <div style={{ fontSize: '11.5px', fontWeight: 600, color: user ? '#1D4ED8' : '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {user
@@ -252,25 +252,31 @@ export const AccountSyncCard: React.FC = () => {
           type="button"
           disabled={busy}
           onClick={handleSignIn}
+          className="account-google-login-button"
           style={{
             width: '100%',
+            minHeight: '48px',
+            boxSizing: 'border-box',
             padding: '10px 14px',
-            borderRadius: '14px',
-            border: '1.5px solid #CBD5E1',
+            borderRadius: '12px',
+            border: '1px solid #D1D5DB',
             background: '#FFFFFF',
             color: '#1E293B',
-            fontSize: '13px',
-            fontWeight: 800,
+            fontSize: '14px',
+            fontWeight: 700,
             cursor: busy ? 'wait' : 'pointer',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)',
+            justifyContent: 'flex-start',
+            textAlign: 'left',
+            gap: '12px',
+            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
           }}
         >
           <GoogleLogoIcon size={18} />
-          <span>{busy ? 'Đang chuyển sang Google...' : 'Đăng nhập với Google'}</span>
+          <span style={{ minWidth: 0, lineHeight: 1.25, overflowWrap: 'anywhere' }}>
+            {busy ? 'Đang chuyển sang Google...' : 'Đăng nhập với Google'}
+          </span>
         </button>
       )}
     </div>
