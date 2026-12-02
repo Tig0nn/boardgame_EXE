@@ -26,8 +26,8 @@ test('beginner course disclosure, factual result feedback and ended-vs-running s
     const done=JSON.parse(gunzipSync(readFileSync('docs/playtests/core-mvp-b18-multi-course/browser-390-trades.json.gz')).toString()).state
     const result=render('GameResultModal',done)
     assert.match(result,/data-financial-fact="courses"/);assert.match(result,/16\.000\.000/)
-    assert.match(result,/data-financial-fact="trading"/);assert.match(result,/AI Coach · Tùy chọn/)
-    assert.ok(result.indexOf('data-financial-fact')<result.indexOf('AI Coach'))
+    assert.match(result,/data-financial-fact="trading"/);assert.match(result,/Cáo EXE · Học từ ván chơi/);assert.doesNotMatch(result,/AI Coach · Tùy chọn/)
+    assert.ok(result.indexOf('data-financial-fact')<result.indexOf('Cáo EXE · Học từ ván chơi'))
     assert.match(render('GameSetup',done),/Xem lại ván B18 đã kết thúc/)
     assert.doesNotMatch(render('GameSetup',done),/Tiếp tục ván B18/)
     assert.match(render('GameSetup',s),/Tiếp tục ván B18 · Vòng 1\/4/)
