@@ -183,24 +183,25 @@
 .st-tabs {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .st-tabs button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 6px 4px;
-  border-radius: 11px;
+  gap: 3px;
+  min-height: 38px;
+  padding: 5px 3px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.1);
   color: #e2e8f0;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -730,4 +731,196 @@
   font-size: 11.5px;
   line-height: 1.4;
   color: #dbeafe;
+}
+
+.st-fundamentals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.st-fundamentals span {
+  display: grid;
+  gap: 1px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.st-fundamentals strong {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.st-hint-line {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  color: #bae6fd !important;
+  line-height: 1.4;
+}
+
+.st-lot-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.st-lot-btn {
+  padding: 6px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  background: rgba(16, 185, 129, 0.22);
+  color: #ecfdf5;
+  display: grid;
+  gap: 1px;
+  place-items: center;
+  font: inherit;
+  cursor: pointer;
+}
+
+.st-lot-btn strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #6ee7b7;
+}
+
+.st-lot-btn small {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #d1fae5;
+}
+
+.st-lot-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.st-threshold-block {
+  display: grid;
+  gap: 4px;
+}
+
+.st-threshold-block small {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.st-threshold-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.st-stance-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.st-pill-btn {
+  min-height: 32px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.st-pill-btn.is-active {
+  border-color: #fde047;
+  background: rgba(251, 191, 36, 0.28);
+  color: #fef08a;
+}
+
+.st-pill-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.st-margin-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.st-margin-meter__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #34d399 0%, #6ee7b7 100%);
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+.st-margin-meter__fill.is-danger {
+  background: linear-gradient(90deg, #fb7185 0%, #f59e0b 100%);
+}
+
+.st-journal-list {
+  display: grid;
+  gap: 8px;
+}
+
+.st-journal-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.32);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  display: grid;
+  gap: 4px;
+}
+
+.st-journal-review {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: #e0f2fe;
+}
+
+.st-journal-review strong {
+  color: #fef08a;
+}
+
+.st-journal-box {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  display: grid;
+  gap: 8px;
+}
+
+.st-journal-box__title {
+  font-size: 12.5px;
+  color: #fef08a;
+}
+
+.st-journal-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(15, 23, 42, 0.55);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 12px;
+}
+
+.st-journal-input::placeholder {
+  color: #94a3b8;
 }

@@ -49,7 +49,7 @@ import {
   type CoffeeRunState,
 } from '../../src/game/chapter2-coffee/index.ts'
 import {
-  computePortfolioValue,
+  computeStocksLiquidationCash,
   createStocksRun,
   isStocksRunState,
   reduceStocksRun,
@@ -606,8 +606,8 @@ export default function App() {
     masterSession.markChapterProgress('chapter-3', won ? 'completed' : 'in-progress', won ? 1 : Math.min(0.99, next.reports.length / next.totalRounds))
     if (won) masterSession.addLearnedConcepts(['chapter-3:completed'])
     if (next.phase === 'finished') {
-      const carryoverCash = next.cash + next.savings + computePortfolioValue(next)
-      masterSession.recordChapterCarryover('chapter-3', carryoverCash, next.debt, next.outcome ?? 'failed')
+      const carryoverCash = computeStocksLiquidationCash(next)
+      masterSession.recordChapterCarryover('chapter-3', carryoverCash, next.debt + next.marginDebt, next.outcome ?? 'failed')
     }
     refreshCampaign()
   }

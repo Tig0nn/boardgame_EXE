@@ -1,4 +1,4 @@
-import type { StocksRunState } from './types.ts'
+import type { StocksRunState, StockTicker, TickerFundamentals } from './types.ts'
 
 export interface StocksCoachBrief {
   severity: 'positive' | 'caution' | 'warning'
@@ -13,48 +13,70 @@ export function analyzeStocksState(
   state: StocksRunState,
   netWorth: number,
   activeOrdersCount: number,
+  marginRatio: number,
+  getFundamentals: (state: StocksRunState, ticker: StockTicker) => TickerFundamentals,
 ): StocksCoachBrief {
   const distinctAssets = state.holdings.filter(h => h.shares > 0).length
   const bullets: string[] = []
 
-  if (distinctAssets < 3) {
-    bullets.push(`Hiện mới nắm ${distinctAssets}/3 mã tối thiểu. Hãy chia vốn vào ít nhất 3 mã/nhóm tài sản để đạt điều kiện thắng và giảm rủi ro.`)
-  }
-  if (state.round >= 5 && state.holdings.some(h => h.shares > 0 && !h.stopLossActive && (h.ticker === 'TECHNOVA' || h.ticker === 'LANDCO' || h.ticker === 'BYTEVN'))) {
-    bullets.push('Sắp bước vào Kỳ 6 rủi ro sập sàn cao: nên bật Lệnh Cắt Lỗ (−12%) trên các mã biến động mạnh và tăng tỷ trọng Vàng / PowerGrid / FoodMart.')
-  }
-  if (state.round === 3 || state.holdings.some(h => h.ticker === 'BYTEVN' && h.shares > 0)) {
-    bullets.push('Cẩn trọng mã BYTEVN: định giá P/E quá đắt và có dấu hiệu đội lái bơm xả ở Kỳ 3.')
-  }
-  if (state.round === 4 || state.holdings.some(h => h.ticker === 'LANDCO' && h.shares > 0)) {
-    bullets.push('Lưu ý mã LANDCO: lợi nhuận tăng nhưng dòng tiền kinh doanh yếu, dễ giảm sâu ở Kỳ 4.')
-  }
-  if (state.ipoAvailable && !state.ipoSubscribed) {
-    bullets.push('IPO SolarX (20k) đang mở ở Kỳ 2: đây là doanh nghiệp năng lượng xanh nền tảng tốt, định giá còn rẻ.')
-  }
-  if (bullets.length === 0) {
-    bullets.push(`Danh mục đã đa dạng ${distinctAssets} mã và đang kiểm soát rủi ro tốt (${activeOrdersCount}/3 lệnh chờ). Tiếp tục giữ kỷ luật qua Kỳ 6 để cán mốc 220M.`)
+  if (state.marginDebt > 0 && marginRatio < 0.45) {
+    bullets.push(
+      `Tỷ lệ tài sản ròng trên cổ phiếu hiện còn ${(marginRatio * 100).toFixed(0)}%, sát ngưỡng Call Margin 35%. Nên trả bớt nợ Margin hoặc nộp thêm tiền phòng thủ.`,
+    )
   }
 
-  if (state.round >= 5 && activeOrdersCount === 0 && distinctAssets > 0) {
+  if (distinctAssets < 3) {
+    bullets.push(`Hiện mới nắm ${distinctAssets}/3 nhóm tài sản tối thiểu. Phân bổ thêm VN30ETF, cổ tức hoặc Vàng SJC giúp giảm rủi ro tập trung.`)
+  }
+
+  const riskyUnprotected = state.holdings.filter(h => {
+    if (h.shares <= 0 || h.stopLossPct !== null) return false
+    const f = getFundamentals(state, h.ticker)
+    return (f.pe !== null && f.pe >= 35) || f.ocfStatus === 'negative'
+  })
+  if (riskyUnprotected.length > 0) {
+    bullets.push(
+      `Mã ${riskyUnprotected.map(h => h.ticker).join(', ')} đang có P/E cao (≥35x) hoặc dòng tiền OCF âm nhưng chưa bật Lệnh Cắt Lỗ (−8% / −12% / −18%).`,
+    )
+  }
+
+  if (state.fearGreed >= 75) {
+    bullets.push(
+      `Chỉ số Fear & Greed = ${state.fearGreed} (tâm lý hưng phấn cao). Cân nhắc bật Cắt lỗ, giảm Margin và tăng tỷ trọng Vàng hoặc Quỹ Trái Phiếu.`,
+    )
+  }
+
+  if (state.ipoAvailable && !state.ipoSubscribed) {
+    bullets.push('Đợt IPO SOLARX (20.000đ/cp · OCF dương · P/E hợp lý) đang mở trong quý này với ưu đãi 0% phí môi giới.')
+  }
+
+  if (bullets.length === 0) {
+    bullets.push(
+      `Danh mục đang đa dạng ${distinctAssets} tài sản và kiểm soát rủi ro tốt (${activeOrdersCount}/3 lệnh chờ). Tiếp tục bám sát kế hoạch Nhật ký để hướng tới mốc ≥ 165M.`,
+    )
+  }
+
+  if (state.marginDebt > 0 && marginRatio < 0.45) {
     return {
       severity: 'warning',
-      headline: `Cảnh báo thiếu Lệnh Cắt Lỗ trước Kỳ 6 (Kỳ ${state.round}/6)`,
-      detail: `Tài sản ròng hiện là ${vnd(netWorth)}. Chỉ số Fear & Greed = ${state.fearGreed}, dễ đảo chiều mạnh.`,
+      headline: `Cảnh báo tỷ lệ Ký Quỹ Margin (Quý ${state.round}/${state.totalRounds})`,
+      detail: `Tài sản ròng ${vnd(netWorth)} · Nợ Margin ${vnd(state.marginDebt)}.`,
       bullets,
     }
   }
-  if (distinctAssets < 3 || state.fearGreed >= 78) {
+
+  if (distinctAssets < 3 || riskyUnprotected.length > 0 || state.fearGreed >= 75) {
     return {
       severity: 'caution',
-      headline: `Lưu ý phân bổ & tâm lý nóng ở Kỳ ${state.round}/6`,
-      detail: `Đang nắm ${distinctAssets} mã · Fear & Greed ${state.fearGreed}.`,
+      headline: `Lưu ý quản trị rủi ro Quý ${state.round}/${state.totalRounds}`,
+      detail: `Đang nắm ${distinctAssets} tài sản · Fear & Greed ${state.fearGreed}.`,
       bullets,
     }
   }
+
   return {
     severity: 'positive',
-    headline: `Danh mục cân bằng ở Kỳ ${state.round}/6`,
+    headline: `Danh mục cân bằng ở Quý ${state.round}/${state.totalRounds}`,
     detail: `Tài sản ròng ${vnd(netWorth)} · VNX-Index ${state.vnxIndex}.`,
     bullets,
   }

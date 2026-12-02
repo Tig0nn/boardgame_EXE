@@ -1,19 +1,55 @@
-export type StockTicker = 'VNB' | 'FOODMART' | 'POWERGRID' | 'TECHNOVA' | 'LANDCO' | 'BYTEVN' | 'SOLARX' | 'GOLD'
-export type StockSector = 'bank' | 'consumer' | 'energy' | 'tech' | 'realestate' | 'safe'
+export type StockTicker =
+  | 'VN30ETF'
+  | 'VNB'
+  | 'FOODMART'
+  | 'POWERGRID'
+  | 'TECHNOVA'
+  | 'LANDCO'
+  | 'BYTEVN'
+  | 'SOLARX'
+  | 'GOLD'
+
+export type StockSector = 'etf' | 'bank' | 'consumer' | 'energy' | 'tech' | 'realestate' | 'safe'
+export type AssetUnitKind = 'share' | 'etf' | 'chi'
 export type StockTileKind = 'start' | 'stock' | 'news' | 'report' | 'bank' | 'gold' | 'ipo' | 'exchange' | 'event'
 export type StocksPhase = 'rolling' | 'encounter' | 'round_report' | 'finished'
+export type MarketStance = 'offensive' | 'balanced' | 'defensive'
+export type StopLossPct = 8 | 12 | 18
+export type TakeProfitPct = 15 | 25 | 35
+
+export interface TickerFundamentals {
+  pe: number | null
+  roePct: number | null
+  debtToEquity: number | null
+  ocfStatus: 'positive' | 'weak' | 'negative' | 'n/a'
+  genZHint: string
+}
+
+export interface QuarterlyJournalEntry {
+  targetRound: number
+  committedAfterRound: number
+  stance: MarketStance
+  note: string
+  vnxAtCommit: number
+  nextRoundVnxDeltaPct?: number
+  verdict?: 'aligned' | 'neutral' | 'missed'
+}
 
 export interface StockAssetDef {
   ticker: StockTicker
   name: string
   sector: StockSector
   sectorLabel: string
+  unitKind: AssetUnitKind
+  unitLabel: string
+  lotSize: number
   initialPrice: number
   dividendBps: number
   valuationLabel: 'Rẻ' | 'Hợp lý' | 'Đắt'
   note: string
   isIpo?: boolean
   isSafeHaven?: boolean
+  buySpreadPct?: number
 }
 
 export interface StockTile {
@@ -29,6 +65,8 @@ export interface StockHolding {
   ticker: StockTicker
   shares: number
   avgCost: number
+  stopLossPct: StopLossPct | null
+  takeProfitPct: TakeProfitPct | null
   stopLossActive: boolean
   takeProfitActive: boolean
 }
@@ -90,17 +128,24 @@ export interface RoundMarketReport {
   phaseLabel: string
   vnxIndex: number
   fearGreed: number
+  dividendGross: number
+  dividendTaxPaid: number
   dividendIncome: number
   savingsInterest: number
+  bondFundIncome: number
+  marginInterestPaid: number
+  debtInterestPaid: number
   obligationsPaid: number
   triggeredOrders: string[]
+  marginCallMessages: string[]
+  journalReview?: QuarterlyJournalEntry
   netWorthAfter: number
   holdingsCount: number
   advisorNote: string
 }
 
 export interface StocksRunState {
-  schemaVersion: 1
+  schemaVersion: 2
   chapterId: 'chapter-3'
   seed: string
   rng: number
@@ -114,7 +159,10 @@ export interface StocksRunState {
   initialDebt: number
   cash: number
   savings: number
+  bondFund: number
   debt: number
+  marginDebt: number
+  marginCallsCount: number
   pendingObligations: number
   vnxIndex: number
   fearGreed: number
@@ -125,6 +173,7 @@ export interface StocksRunState {
   ipoAvailable: boolean
   ipoSubscribed: boolean
   clues: string[]
+  journal: QuarterlyJournalEntry[]
   pendingEncounter: StockEncounter | null
   lastRoundReport: RoundMarketReport | null
   reports: RoundMarketReport[]
@@ -138,11 +187,22 @@ export interface StocksRunState {
 export type StocksAction =
   | { type: 'roll_dice' }
   | { type: 'resolve_encounter'; choiceId: string }
+  | { type: 'buy_lots'; ticker: StockTicker; lots: number; feeFree?: boolean }
   | { type: 'buy_asset'; ticker: StockTicker; amountVnd: number; feeFree?: boolean }
   | { type: 'sell_asset'; ticker: StockTicker; shareRatio: 0.5 | 1; feeFree?: boolean }
+  | {
+      type: 'set_order_threshold'
+      ticker: StockTicker
+      orderType: 'stop_loss' | 'take_profit'
+      pct: StopLossPct | TakeProfitPct | null
+    }
   | { type: 'toggle_order'; ticker: StockTicker; orderType: 'stop_loss' | 'take_profit' }
   | { type: 'subscribe_ipo'; amountVnd: number }
   | { type: 'deposit_savings'; amount: number }
   | { type: 'withdraw_savings'; amount: number }
+  | { type: 'deposit_bond_fund'; amount: number }
+  | { type: 'withdraw_bond_fund'; amount: number }
+  | { type: 'borrow_margin'; amount: number }
+  | { type: 'repay_margin'; amount: number }
   | { type: 'repay_debt'; amount: number }
-  | { type: 'continue_round' }
+  | { type: 'continue_round'; nextStance?: MarketStance; journalNote?: string }
