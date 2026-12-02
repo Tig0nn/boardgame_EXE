@@ -80,6 +80,12 @@ export class MasterSessionManager {
   private readonly storage?: SessionStorageAdapter
   private readonly registry: readonly ChapterDefinition[]
 
+  private serverEntitlementsRequired = false
+  private serverLicense: import('./entitlements.ts').ProLicenseRecord | null = null
+
+  /** Web opt-in: saved/cloud JSON is progress, never proof of purchased rights. */
+  requireServerEntitlements(): void { this.serverEntitlementsRequired = true }
+
   constructor(storage?: SessionStorageAdapter, registry: readonly ChapterDefinition[] = CHAPTERS) {
     this.storage = storage
     this.registry = registry
@@ -95,11 +101,12 @@ export class MasterSessionManager {
   }
 
   getTier(): SubscriptionTier {
+    if (this.serverEntitlementsRequired) return Entitlements.isLicenseLocallyValid(this.serverLicense) ? 'pro' : 'free'
     return this.snapshot.tier
   }
 
   getEntitlements(): Entitlements {
-    return new Entitlements(this.snapshot.tier)
+    return new Entitlements(this.getTier())
   }
 
   hasMigratedLegacySave(): boolean {
@@ -210,6 +217,7 @@ export class MasterSessionManager {
   }
 
   getProLicense(): import('./entitlements.ts').ProLicenseRecord | null {
+    if(this.serverEntitlementsRequired) return this.getTier()==='pro' && this.serverLicense ? {...this.serverLicense} : null
     return this.snapshot.proLicense ? { ...this.snapshot.proLicense } : null
   }
 
@@ -218,6 +226,7 @@ export class MasterSessionManager {
     now = Date.now(),
   ): SubscriptionTier {
     if (Entitlements.isLicenseLocallyValid(license, now)) {
+      this.serverLicense = {...license}
       this.snapshot.proLicense = {
         token: license.token,
         orderCode: license.orderCode,
@@ -233,6 +242,7 @@ export class MasterSessionManager {
   }
 
   clearProLicense(): void {
+    this.serverLicense = null
     delete this.snapshot.proLicense
     this.snapshot.tier = 'free'
     this.persist()

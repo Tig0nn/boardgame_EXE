@@ -19,6 +19,7 @@ import {
 
 function createTestConfig(overrides: Partial<ProServerConfig> = {}): ProServerConfig {
   return {
+    purchasesEnabled:true,
     bankCode: 'MBBank',
     bankAccount: '0123456789',
     bankAccountName: 'PLAYBOARD OWNER',
@@ -100,15 +101,17 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   let clock = 1_760_000_000_000
   const store = new MemoryProOrderStore(() => clock)
   const config = createTestConfig()
+  const authenticate=async()=> 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
 
   const missingBank = await handleCreateOrder({
     store,
     config: createTestConfig({ bankAccount: '' }),
+    authenticate,
     now: clock,
   })
   assert.equal(missingBank.status, 503)
 
-  const created = await handleCreateOrder({ store, config, clientIp: '10.0.0.1', now: clock })
+  const created = await handleCreateOrder({ store, config, authenticate, clientIp: '10.0.0.1', now: clock })
   assert.equal(created.status, 200)
   assert.equal(created.body.ok, true)
   assert.equal(created.body.amountVnd, 29_000)
@@ -116,7 +119,7 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   assert.match(orderCode, /^PBPRO[A-Z0-9]{6}$/)
   assert.ok(String(created.body.qrUrl).includes(orderCode))
 
-  const pendingStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, now: clock })
+  const pendingStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, authenticate, now: clock })
   assert.equal(pendingStatus.status, 200)
   assert.equal(pendingStatus.body.status, 'pending')
 
@@ -125,6 +128,7 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
     clientIp: '10.0.0.2',
     store,
     config,
+    authenticate,
     now: clock,
   })
   assert.equal(unpaidRestore.status, 402)
@@ -133,6 +137,7 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   const ignoredOut = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock,
     headers: { authorization: 'Apikey sepay-secret-key' },
     rawBody: { id: 100, transferType: 'out', transferAmount: 29_000, content: orderCode },
@@ -143,9 +148,10 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   const badAuth = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock,
     headers: { authorization: 'Apikey wrong-key' },
-    rawBody: { id: 101, transferType: 'in', transferAmount: 29_000, content: orderCode },
+    rawBody: { id: 101, accountNumber:'0123456789',gateway:'MBBank', transferType: 'in', transferAmount: 29_000, content: orderCode },
   })
   assert.equal(badAuth.status, 401)
 
@@ -153,12 +159,13 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   const underpaidWebhook = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock,
     headers: { authorization: 'Apikey sepay-secret-key' },
-    rawBody: { id: 102, transferType: 'in', transferAmount: 10_000, content: `CK ${orderCode}` },
+    rawBody: { id: 102, accountNumber:'0123456789',gateway:'MBBank', transferType: 'in', transferAmount: 10_000, content: `CK ${orderCode}` },
   })
   assert.equal(underpaidWebhook.status, 200)
-  const underpaidStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, now: clock })
+  const underpaidStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, authenticate, now: clock })
   assert.equal(underpaidStatus.body.status, 'underpaid')
   assert.equal(underpaidStatus.body.paidAmountVnd, 10_000)
 
@@ -166,11 +173,12 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   const paidWebhook = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock + 5000,
     headers: { authorization: 'Apikey sepay-secret-key' },
     rawBody: {
       id: 103,
-      transferType: 'in',
+      accountNumber:'0123456789',gateway:'MBBank', transferType: 'in',
       transferAmount: 29_000,
       content: `NGUYEN VAN B chuyen tien ${orderCode}`,
     },
@@ -182,11 +190,12 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   const duplicateWebhook = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock + 6000,
     headers: { authorization: 'Apikey sepay-secret-key' },
     rawBody: {
       id: 103,
-      transferType: 'in',
+      accountNumber:'0123456789',gateway:'MBBank', transferType: 'in',
       transferAmount: 29_000,
       content: orderCode,
     },
@@ -194,7 +203,7 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
   assert.equal(duplicateWebhook.status, 200)
   assert.equal(duplicateWebhook.body.alreadyProcessed, 1)
 
-  const paidStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, now: clock + 6000 })
+  const paidStatus = await handleOrderStatus({ orderCodeRaw: orderCode, store, config, authenticate, now: clock + 6000 })
   assert.equal(paidStatus.status, 200)
   assert.equal(paidStatus.body.status, 'paid')
   const license = paidStatus.body.license as { token: string; orderCode: string; expiresAt: number }
@@ -205,19 +214,20 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
     clientIp: '10.0.0.3',
     store,
     config,
+    authenticate,
     now: clock + 10_000,
   })
   assert.equal(restored.status, 200)
   assert.equal((restored.body.license as { token: string }).token, license.token)
 
-  const verified = await handleVerifyLicense({ token: license.token, config, now: clock + 10_000 })
+  const verified = await handleVerifyLicense({ token: license.token, store, authenticate, config, now: clock + 10_000 })
   assert.equal(verified.status, 200)
   assert.equal(verified.body.valid, true)
   assert.equal(verified.body.tier, 'pro')
 
   // Advance clock past 30 days -> expired across verify, status, and restore
   clock += 31 * 86_400_000
-  const expiredVerify = await handleVerifyLicense({ token: license.token, config, now: clock })
+  const expiredVerify = await handleVerifyLicense({ token: license.token, store, authenticate, config, now: clock })
   assert.equal(expiredVerify.body.valid, false)
   assert.equal(expiredVerify.body.tier, 'free')
 
@@ -226,22 +236,25 @@ test('Pro payment flow: create order, SePay webhook activation, idempotency, res
     clientIp: '10.0.0.4',
     store,
     config,
+    authenticate,
     now: clock,
   })
   assert.equal(expiredRestore.status, 410)
 })
 
-test('Casso batch webhook activation, rate limiting, and production secret fail-closed config', async () => {
+test('Legacy Casso cannot bypass SePay-only atomic settlement; rate limits and config fail closed', async () => {
   const clock = 1_760_000_000_000
   const store = new MemoryProOrderStore(() => clock)
   const config = createTestConfig()
+  const authenticate=async()=> 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
 
-  const order = await handleCreateOrder({ store, config, clientIp: '10.0.1.1', now: clock })
+  const order = await handleCreateOrder({ store, config, authenticate, clientIp: '10.0.1.1', now: clock })
   const orderCode = String(order.body.orderCode)
 
   const cassoRes = await handleBankWebhook({
     store,
     config,
+    authenticate,
     now: clock + 2000,
     headers: { 'secure-token': 'casso-secret-token' },
     rawBody: {
@@ -253,17 +266,18 @@ test('Casso batch webhook activation, rate limiting, and production secret fail-
     },
   })
   assert.equal(cassoRes.status, 200)
-  assert.equal((cassoRes.body.activated as Array<{ orderCode: string }>).length, 1)
-  assert.equal(cassoRes.body.ignored, 1)
+  assert.equal((cassoRes.body.activated as Array<{ orderCode: string }>).length, 0)
+  assert.equal(cassoRes.body.ignored, 2)
 
   for (let i = 0; i < 10; i += 1) {
-    await handleRestoreOrder({ orderCodeRaw: orderCode, clientIp: '10.0.1.9', store, config, now: clock })
+    await handleRestoreOrder({ orderCodeRaw: orderCode, authenticate, clientIp: '10.0.1.9', store, config, now: clock })
   }
   const rateLimited = await handleRestoreOrder({
     orderCodeRaw: orderCode,
     clientIp: '10.0.1.9',
     store,
     config,
+    authenticate,
     now: clock,
   })
   assert.equal(rateLimited.status, 429)

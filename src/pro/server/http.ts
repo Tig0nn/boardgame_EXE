@@ -38,20 +38,19 @@ export function extractClientIp(req: ProIncomingMessage): string {
   return req.socket?.remoteAddress || '127.0.0.1'
 }
 
-export async function readRequestBody(req: ProIncomingMessage): Promise<unknown> {
+export async function readRequestBody(req: ProIncomingMessage, maxBytes = 65_536): Promise<unknown> {
   if (req.body !== undefined) return req.body
   if (!req.on) return {}
 
   return new Promise((resolve, reject) => {
     const chunks: string[] = []
     let bytes = 0
-    const maxBytes = 65_536
 
     req.on?.('data', chunk => {
       const piece = typeof chunk === 'string' ? chunk : String(chunk)
       bytes += piece.length
       if (bytes > maxBytes) {
-        reject(new Error('Payload vượt quá giới hạn 64KB.'))
+        reject(new Error('Payload vượt quá giới hạn.'))
         return
       }
       chunks.push(piece)

@@ -411,6 +411,7 @@ function createInitialAppBootstrap(): {
   usedDevShortcut: boolean
 } {
   const masterSession = createMasterSession()
+  if (!import.meta.env.DEV) masterSession.requireServerEntitlements()
   // Local-dev-only URL shortcut (?devChapter=2|3|4|5&cash=...&debt=0&pro=1) — stripped in production builds.
   if (import.meta.env.DEV && typeof window !== 'undefined' && typeof window.location?.search === 'string') {
     const params = new URLSearchParams(window.location.search)
@@ -664,8 +665,8 @@ export default function App() {
 
   const handleCloudLicenseUpdated = useCallback(
     (license: ProLicenseRecord | null) => {
-      if (!license) return
-      masterSession.applyVerifiedProLicense(license)
+      if (license) masterSession.applyVerifiedProLicense(license)
+      else masterSession.clearProLicense()
       skipNextAutoPushRef.current = true
       setCampaignRevision(revision => revision + 1)
     },

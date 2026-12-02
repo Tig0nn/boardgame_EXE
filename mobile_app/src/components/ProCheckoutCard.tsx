@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SubscriptionTier } from '../../../src/data/chapters.ts';
 import {
   PRO_SUBSCRIPTION_PLAN,
@@ -11,6 +11,7 @@ import {
   restoreProOrder,
   type CreateProOrderResponse,
 } from '../utils/proApi';
+import { useOptionalAuth } from '../auth/authContext';
 import { MonoIcon } from './MonoIcon';
 
 interface ProCheckoutCardProps {
@@ -33,13 +34,22 @@ function formatDateVi(timestamp: number): string {
   }
 }
 
-export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
+export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = (props) => {
+  const auth=useOptionalAuth();
+  return <AccountCheckoutCard key={auth?.user?.id??'guest'} {...props} />;
+};
+const AccountCheckoutCard: React.FC<ProCheckoutCardProps> = ({
   tier,
   proLicense,
   onVerifiedProLicense,
   onActivateProDev,
   onDeactivateProDev,
 }) => {
+  const auth = useOptionalAuth();
+  const accountId = auth?.user?.id ?? null;
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+  const stillCurrent=useCallback(()=>mounted.current,[]);
   const [pendingOrder, setPendingOrder] = useState<CreateProOrderResponse | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -60,7 +70,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
     const checkOnce = async () => {
       try {
         const res = await getProOrderStatus(pendingOrderCode);
-        if (cancelled) return;
+        if (cancelled || !stillCurrent()) return;
         if (res.status === 'paid') {
           onVerifiedProLicense(res.license);
           setPendingOrder(null);
@@ -87,7 +97,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [pendingOrderCode, tier, onVerifiedProLicense]);
+  }, [pendingOrderCode, tier, onVerifiedProLicense, accountId, stillCurrent]);
 
   const handleCopy = async (label: string, value: string) => {
     try {
@@ -107,6 +117,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
     setStatusMessage(null);
     try {
       const order = await createProOrder();
+      if(!stillCurrent()) return;
       setPendingOrder(order);
       setStatusMessage(
         `Đã tạo đơn ${order.orderCode}. Quét QR hoặc chuyển khoản đúng nội dung để tự động lên Pro.`,
@@ -128,6 +139,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
     setErrorMessage(null);
     try {
       const res = await getProOrderStatus(pendingOrder.orderCode);
+      if(!stillCurrent()) return;
       if (res.status === 'paid') {
         onVerifiedProLicense(res.license);
         setPendingOrder(null);
@@ -163,6 +175,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
     setStatusMessage(null);
     try {
       const res = await restoreProOrder(cleaned);
+      if(!stillCurrent()) return;
       onVerifiedProLicense(res.license);
       setPendingOrder(null);
       setRestoreOpen(false);
@@ -254,7 +267,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
               Mã đơn khôi phục: <strong>{proLicense.orderCode}</strong>
             </div>
             <div style={{ fontSize: '11px', color: '#92400E' }}>
-              Lưu mã này để mở lại Pro trên thiết bị hoặc trình duyệt khác.
+              Đăng nhập cùng tài khoản Google để khôi phục trên thiết bị khác.
             </div>
           </div>
           <button
@@ -495,7 +508,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
           {!pendingOrder && (
             <button
               type="button"
-              disabled={creatingOrder}
+              disabled={creatingOrder || !accountId}
               onClick={handleCreateOrder}
               style={{
                 width: '100%',
@@ -512,11 +525,12 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
             >
               {creatingOrder
                 ? 'Đang tạo mã VietQR...'
-                : `Thanh toán VietQR (${PRO_SUBSCRIPTION_PLAN.priceLabel})`}
+                : !accountId ? 'Đăng nhập Google để mua Premium' : `Thanh toán VietQR (${PRO_SUBSCRIPTION_PLAN.priceLabel})`}
             </button>
           )}
 
           <button
+            disabled={!accountId}
             type="button"
             onClick={() => setRestoreOpen((v) => !v)}
             style={{
@@ -531,7 +545,7 @@ export const ProCheckoutCard: React.FC<ProCheckoutCardProps> = ({
               cursor: 'pointer',
             }}
           >
-            {restoreOpen ? 'Ẩn khôi phục Mã đơn' : 'Đã mua trước đó? Khôi phục bằng Mã đơn'}
+            {restoreOpen ? 'Ẩn khôi phục Mã đơn' : 'Đã mua trước đó? Khôi phục đơn của tài khoản'}
           </button>
 
           {restoreOpen && (

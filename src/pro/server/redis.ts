@@ -29,7 +29,10 @@ export interface RateLimitDecision {
   retryAfterSeconds: number
 }
 
+export interface SettlementInput { orderCode:string; userId:string; txKey:string; amountVnd:number; now:number; token:string; expiresAt:number }
+export type SettlementResult = 'paid' | 'duplicate' | 'underpaid' | 'ignored'
 export interface ProOrderStore {
+  settlePayment?(input: SettlementInput): Promise<SettlementResult>
   getOrder(orderCode: string): Promise<ProOrderRecord | null>
   saveOrder(record: ProOrderRecord, ttlSeconds?: number): Promise<void>
   hasProcessedTransaction(txKey: string): Promise<boolean>
@@ -53,6 +56,22 @@ export class MemoryProOrderStore implements ProOrderStore {
 
   constructor(nowFn: () => number = () => Date.now()) {
     this.nowFn = nowFn
+  }
+
+  // No await between read/check/write: one atomic in-memory critical section for offline tests.
+  async settlePayment(i: SettlementInput): Promise<SettlementResult> {
+    const entry=this.orders.get(i.orderCode), o=entry?.value
+    if (this.processedTxs.has(i.txKey)) {
+      if(this.processedTxs.get(i.txKey)?.value !== i.orderCode) throw Error('TRANSACTION_REUSE')
+      return 'duplicate'
+    }
+    if (!o || !o.userId || o.userId!==i.userId || o.amountVnd!==29000 || o.expiresAt<=i.now || i.amountVnd>29000) return 'ignored'
+    if(o.status==='paid') return 'duplicate'
+    const paid=i.amountVnd===29000
+    this.orders.set(i.orderCode,{value:{...o,status:paid?'paid':'underpaid',paidAmountVnd:i.amountVnd,transactionId:i.txKey,provider:'sepay',...(paid?{paidAt:i.now,licenseToken:i.token,licenseExpiresAt:i.expiresAt}:{})},expiresAt:i.now+PAID_ORDER_TTL_SECONDS*1000})
+    this.processedTxs.set(i.txKey,{value:i.orderCode,expiresAt:i.now+PAID_ORDER_TTL_SECONDS*1000})
+    if(paid){const old=this.userEntitlements.get(i.userId);if(!old||old.expiresAt<=i.expiresAt)this.userEntitlements.set(i.userId,{userId:i.userId,orderCode:i.orderCode,token:i.token,expiresAt:i.expiresAt})}
+    return paid?'paid':'underpaid'
   }
 
   async getOrder(orderCode: string): Promise<ProOrderRecord | null> {

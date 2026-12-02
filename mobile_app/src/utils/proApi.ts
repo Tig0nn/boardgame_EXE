@@ -114,6 +114,7 @@ export async function getProOrderStatus(orderCode: string): Promise<OrderStatusR
   const encoded = encodeURIComponent(orderCode.trim().toUpperCase())
   return requestJson<OrderStatusResponse>(`/api/pro/order-status?orderCode=${encoded}`, {
     method: 'GET',
+    headers: await authHeaders(),
   })
 }
 
@@ -145,5 +146,14 @@ export async function verifyProLicenseApi(token: string): Promise<VerifyProLicen
   return requestJson<VerifyProLicenseResponse>('/api/pro/verify', {
     method: 'POST',
     body: JSON.stringify({ token }),
+    headers: await authHeaders(),
   })
+}
+
+export interface WhatIfQuota { premium:boolean;remaining:number|null;day:string }
+export async function getWhatIfQuota():Promise<WhatIfQuota>{
+ const res=await requestJson<{ok:true;quota:WhatIfQuota}>('/api/pro/what-if',{headers:await authHeaders()});return res.quota
+}
+export async function previewWhatIf(requestId:string,log:string,optionId:string){
+ return requestJson<{ok:true;quota:WhatIfQuota;preview:{cashDelta:number;debtDelta:number;obligationsDelta:number;pendingFunding:number}}>('/api/pro/what-if',{method:'POST',headers:await authHeaders(),body:JSON.stringify({requestId,log,optionId})})
 }
