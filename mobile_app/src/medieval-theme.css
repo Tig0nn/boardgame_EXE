@@ -863,82 +863,23 @@ dialog.modal::backdrop {
   background: rgba(69, 10, 10, 0.82) !important;
 }
 
-/* 3. Holographic Cyber-Retro 2027 Card Foil & Shimmer */
-@keyframes holoFoilShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+/* Compact Google sign-in control in the account sync card. */
+.account-google-login-button {
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-@keyframes holoShimmerSweep {
-  0% {
-    transform: translateX(-120%) rotate(25deg);
-  }
-  100% {
-    transform: translateX(120%) rotate(25deg);
-  }
+.account-google-login-button:hover:not(:disabled) {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.1) !important;
 }
 
-.holo-card-2027 {
-  position: relative;
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.94) 0%, rgba(30, 41, 59, 0.96) 50%, rgba(15, 23, 42, 0.98) 100%) !important;
-  border: 2px solid transparent !important;
-  background-clip: padding-box !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(168, 85, 247, 0.25) !important;
-  overflow: hidden;
+.account-google-login-button:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.35);
+  outline-offset: 2px;
 }
 
-.holo-card-2027::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: linear-gradient(
-    125deg,
-    #ec4899,
-    #8b5cf6,
-    #3b82f6,
-    #10b981,
-    #f59e0b,
-    #ec4899
-  );
-  background-size: 300% 300%;
-  animation: holoFoilShift 6s ease infinite;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.holo-card-2027::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    60deg,
-    transparent 42%,
-    rgba(255, 255, 255, 0.08) 48%,
-    rgba(192, 132, 252, 0.16) 50%,
-    rgba(255, 255, 255, 0.08) 52%,
-    transparent 58%
-  );
-  animation: holoShimmerSweep 5s infinite cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
-  z-index: 2;
-}
-
-/* 4. Trend 2027 Holographic Pill Badge */
+/* 3. Trend Holographic Pill Badge (used outside the modal). */
 .holo-trend-badge {
   display: inline-flex;
   align-items: center;

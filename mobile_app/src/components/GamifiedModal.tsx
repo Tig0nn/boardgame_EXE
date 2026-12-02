@@ -29,7 +29,6 @@ interface LapThemeConfig {
   ribbonBg: string
   ribbonBorder: string
   ribbonShadow: string
-  glowFilter: string
 }
 
 const getLapTheme = (lap?: number, badgeText?: string): LapThemeConfig => {
@@ -45,55 +44,50 @@ const getLapTheme = (lap?: number, badgeText?: string): LapThemeConfig => {
       return {
         cardBorder: '3px solid #86EFAC',
         cardBg: 'linear-gradient(180deg, #A7F3D0 0%, #34D399 26%, #059669 70%, #064E3B 100%)',
-        cardShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 26px rgba(16, 185, 129, 0.45)',
+        cardShadow: '0 20px 48px rgba(0, 0, 0, 0.55)',
         ribbonBg: 'linear-gradient(90deg, #064E3B 0%, #059669 25%, #10B981 50%, #059669 75%, #064E3B 100%)',
         ribbonBorder: '1.5px solid #D1FAE5',
         ribbonShadow: '0 4px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(16, 185, 129, 0.55)',
-        glowFilter: 'drop-shadow(0 0 10px rgba(16, 185, 129, 0.4))',
       }
     case 2:
       // VÒNG 2: Tăng tốc đậm đà, chiều sâu biển cả (Sapphire Ocean & Azure Glow)
       return {
         cardBorder: '3px solid #7DD3FC',
         cardBg: 'linear-gradient(180deg, #BAE6FD 0%, #38BDF8 26%, #0284C7 70%, #082F49 100%)',
-        cardShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 26px rgba(14, 165, 233, 0.45)',
+        cardShadow: '0 20px 48px rgba(0, 0, 0, 0.55)',
         ribbonBg: 'linear-gradient(90deg, #0C4A6E 0%, #0284C7 25%, #38BDF8 50%, #0284C7 75%, #0C4A6E 100%)',
         ribbonBorder: '1.5px solid #E0F2FE',
         ribbonShadow: '0 4px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(14, 165, 233, 0.55)',
-        glowFilter: 'drop-shadow(0 0 10px rgba(14, 165, 233, 0.4))',
       }
     case 3:
       // VÒNG 3: Thử thách áp lực, kịch tính thị trường (Royal Amethyst & Violet Glow)
       return {
         cardBorder: '3px solid #D8B4FE',
         cardBg: 'linear-gradient(180deg, #E9D5FF 0%, #C084FC 26%, #7E22CE 70%, #3B0764 100%)',
-        cardShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 28px rgba(168, 85, 247, 0.5)',
+        cardShadow: '0 20px 48px rgba(0, 0, 0, 0.55)',
         ribbonBg: 'linear-gradient(90deg, #4C1D95 0%, #7E22CE 25%, #A855F7 50%, #7E22CE 75%, #4C1D95 100%)',
         ribbonBorder: '1.5px solid #F3E8FF',
         ribbonShadow: '0 4px 12px rgba(0, 0, 0, 0.5), 0 0 14px rgba(168, 85, 247, 0.6)',
-        glowFilter: 'drop-shadow(0 0 10px rgba(168, 85, 247, 0.4))',
       }
     case 4:
       // VÒNG 4: Nước rút bùng nổ, rực lửa gamification (Fiery Magma & Solar Gold Flame)
       return {
         cardBorder: '3px solid #FDBA74',
         cardBg: 'linear-gradient(180deg, #FED7AA 0%, #FB923C 24%, #DC2626 68%, #7F1D1D 100%)',
-        cardShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 32px rgba(239, 68, 68, 0.65)',
+        cardShadow: '0 20px 48px rgba(0, 0, 0, 0.55)',
         ribbonBg: 'linear-gradient(90deg, #7F1D1D 0%, #DC2626 25%, #F97316 50%, #DC2626 75%, #7F1D1D 100%)',
         ribbonBorder: '1.5px solid #FEF3C7',
         ribbonShadow: '0 4px 14px rgba(0, 0, 0, 0.6), 0 0 16px rgba(239, 68, 68, 0.7)',
-        glowFilter: 'drop-shadow(0 0 12px rgba(239, 68, 68, 0.5))',
       }
     default:
       // Mặc định: Hoàng kim trung cổ (Classic Royal Amber)
       return {
         cardBorder: '3px solid #FCD34D',
         cardBg: 'linear-gradient(180deg, #FDE68A 0%, #F59E0B 28%, #D97706 70%, #92400E 100%)',
-        cardShadow: '0 25px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(245, 158, 11, 0.35)',
+        cardShadow: '0 20px 48px rgba(0, 0, 0, 0.55)',
         ribbonBg: 'linear-gradient(90deg, #9A3412 0%, #D97706 30%, #F59E0B 50%, #D97706 70%, #9A3412 100%)',
         ribbonBorder: '1.5px solid #FEF3C7',
         ribbonShadow: '0 4px 12px rgba(0, 0, 0, 0.5), 0 0 10px rgba(245, 158, 11, 0.5)',
-        glowFilter: 'drop-shadow(0 0 10px rgba(245, 158, 11, 0.35))',
       }
   }
 }
@@ -206,7 +200,7 @@ export const GamifiedModal: React.FC<GamifiedModalProps> = ({
     >
       {/* Khung Tinh Gọn Chuẩn Di Động Medieval Fantasy (w-[92%] max-w-[370px] h-[82vh] max-h-[690px]) */}
       <div
-        className={`gamified-modal-card holo-card-2027 w-[92%] max-w-[370px] h-[82vh] max-h-[690px] mx-auto rounded-[28px] shadow-2xl flex flex-col relative overflow-visible ${className}`}
+        className={`gamified-modal-card w-[92%] max-w-[370px] h-[82vh] max-h-[690px] mx-auto rounded-[28px] shadow-2xl flex flex-col relative overflow-visible ${className}`}
         style={{
           position: 'relative',
           width: '92%',
@@ -229,21 +223,6 @@ export const GamifiedModal: React.FC<GamifiedModalProps> = ({
           pointerEvents: 'auto',
         }}
       >
-        {/* Holographic Trend 2027 Pill Tag */}
-        <div
-          className="holo-trend-badge"
-          style={{
-            position: 'absolute',
-            top: '-12px',
-            right: '16px',
-            zIndex: 32,
-            fontSize: '9px',
-            letterSpacing: '0.4px',
-          }}
-        >
-          ✨ 2027
-        </div>
-
         {/* Ruy Băng Hoàng Kim Quý Phái (Royal Ribbon theo vòng) */}
         {badgeText && (
           <div
