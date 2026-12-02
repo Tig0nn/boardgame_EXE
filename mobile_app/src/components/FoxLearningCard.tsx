@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { GameState } from '../../../src/game/types'
 import {
   composeLearningAnswer,
@@ -16,6 +16,7 @@ import type { MascotInsight } from '../game/mascot-coach'
 
 /** Read-only Cáo EXE: verified game facts and on-device learning, no external AI call. */
 export function FoxLearningCard({ game, insight = null }: { game: GameState; insight?: MascotInsight | null }) {
+  const questionId = useId()
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState<LearningCard[] | null>(null)
   const [invalid, setInvalid] = useState(false)
@@ -61,9 +62,9 @@ export function FoxLearningCard({ game, insight = null }: { game: GameState; ins
       )}
 
       <form onSubmit={event => { event.preventDefault(); ask() }} style={{ display: 'grid', gap: '8px' }}>
-        <label htmlFor="exe-fox-question" style={{ fontWeight: 700 }}>Hỏi Cáo về ván chơi</label>
+        <label htmlFor={questionId} style={{ fontWeight: 700 }}>Hỏi Cáo về ván chơi</label>
         <input
-          id="exe-fox-question"
+          id={questionId}
           value={question}
           onChange={event => { setQuestion(event.target.value); setInvalid(false); setAnswer(null) }}
           maxLength={QUESTION_LIMIT}
