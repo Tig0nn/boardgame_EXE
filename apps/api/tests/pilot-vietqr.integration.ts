@@ -8,7 +8,7 @@ import {PilotBilling} from '../src/billing/pilot-service.ts'
 import {PilotPayOSProvider} from '../src/billing/pilot-provider.ts'
 import {parseRecipientBindings} from '../src/billing/pilot-recipient.ts'
 import {initializePilotConnection} from '../src/billing/pilot-runtime.ts'
-import {checkout,payment,response,synthetic,webhook} from './payos-fixtures.ts'
+import {checkout,payment,response,synthetic,webhook,signer} from './payos-fixtures.ts'
 
 test('synthetic existing VA checkout recovery: no second POST; signed webhook alone fulfills with purchases OFF',async t=>{
   assert.equal(process.env.NODE_ENV,'test');assert.equal(process.env.EXE_ENV,'local-billing-test')
@@ -73,7 +73,11 @@ test('synthetic existing VA checkout recovery: no second POST; signed webhook al
     assert.equal((await ledger()).inbox,0)
   })
   await t.test('real SDK signature with synthetic VA fixture grants atomically once; A/B remain isolated',async()=>{
-    await Promise.all([service.webhook(event()),service.webhook(event())])
+    // SDK canonicalizes empty optional strings and null identically. Both
+    // deliveries still require the exact bound account and original signature.
+    const nullOptional=event({virtualAccountNumber:null})
+    nullOptional.signature=(await signer.crypto.createSignatureFromObj(nullOptional.data,synthetic.checksumKey))!
+    await Promise.all([service.webhook(event()),service.webhook(nullOptional)])
     assert.deepEqual(await ledger(),{orders:1,inbox:1,receipts:1,entitlements:1,attempts_used:1,purchases_enabled:false})
     assert.equal((await service.order(a,id)).order.status,'paid')
     assert.equal((await service.entitlements(a)).entitlements[0].status,'active')

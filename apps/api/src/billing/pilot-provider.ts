@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { PilotConfig } from './pilot-config.ts'
 import type { Checkout, PaymentBinding, PaymentObservation, PaymentProvider, ProviderOrder, Settlement } from './provider.ts'
 import {parseRecipientBindings,orderRecipientBinding,recipientMatches,type PilotRecipientBinding} from './pilot-recipient.ts'
+import {PilotWebhookRejection,webhookSchemaRejection,webhookSdkRejection} from './pilot-webhook-diagnostics.ts'
 
 export type PilotCredentials = { clientId: string; apiKey: string; checksumKey: string; accountNumber: string; bin: string }
 export class PilotRegistrationProbe extends Error {}
@@ -16,7 +17,7 @@ const reference = z.string().min(1).max(128)
 const checkoutShape = z.object({ orderCode: code, amount: z.literal(29000), currency: z.literal('VND'),
   paymentLinkId: link, accountNumber: z.string(), virtualAccountNumber:z.string().optional(), bin: z.string(), checkoutUrl: z.string().max(512), status: z.literal('PENDING') })
 const webhookShape = z.object({ orderCode: code, amount: z.literal(29000), currency: z.literal('VND'),
-  paymentLinkId: link, accountNumber: z.string(), virtualAccountNumber:z.string().optional(),bin:z.string().optional(), reference, code: z.literal('00') })
+  paymentLinkId: link, accountNumber: z.string(), virtualAccountNumber:z.string().nullable().optional(),bin:z.string().optional(), reference, code: z.literal('00') })
 const paymentShape = z.object({ id: link, orderCode: code, amount: z.literal(29000),
   amountPaid: z.number().int().nonnegative(), amountRemaining: z.number().int().nonnegative(),
   status: z.enum(['PAID','PENDING','PROCESSING','UNDERPAID','EXPIRED','CANCELLED','FAILED']),
@@ -58,6 +59,7 @@ export class PilotPayOSProvider implements PaymentProvider {
         timer = setTimeout(() => { cancel.abort(); reject(new PilotProviderUnavailable()) }, 4500)
       })])
     } catch (e) {
+      if(e instanceof PilotWebhookRejection)throw e
       const upstream = e as { status?: number; headers?: Headers }
       const raw = upstream.status === 429 ? upstream.headers?.get?.('retry-after') : null
       const seconds = raw ? Number(raw) : NaN
@@ -81,14 +83,30 @@ export class PilotPayOSProvider implements PaymentProvider {
   }
   async verifyWebhook(body: unknown): Promise<Settlement> {
     // Verify original parsed object before normalization; only the signed inner data is trusted.
-    const envelope = z.object({ data: z.record(z.string(), z.unknown()), signature: z.string().regex(/^[a-fA-F0-9]{64}$/),
-      code: z.string(), desc: z.string(), success: z.boolean() }).parse(body)
-    const raw = await this.bounded(() => this.sdk.webhooks.verify(envelope as Parameters<PayOS['webhooks']['verify']>[0]))
+    const parsedEnvelope = z.object({ data: z.record(z.string(), z.unknown()), signature: z.string().regex(/^[a-fA-F0-9]{64}$/),
+      code: z.string(), desc: z.string(), success: z.boolean() }).safeParse(body)
+    if(!parsedEnvelope.success)throw webhookSchemaRejection(parsedEnvelope.error,'envelope')
+    let raw:Awaited<ReturnType<PayOS['webhooks']['verify']>>
+    try{
+      raw=await this.bounded(async()=>{
+        try{return await this.sdk.webhooks.verify(parsedEnvelope.data as Parameters<PayOS['webhooks']['verify']>[0])}
+        catch(e){throw webhookSdkRejection(e)}
+      })
+    }catch(e){
+      if(e instanceof PilotWebhookRejection)throw e
+      throw new PilotWebhookRejection('VERIFICATION_UNAVAILABLE','verification')
+    }
     if (z.object({ orderCode: z.literal(123), amount: z.literal(3000), currency: z.literal('VND'), code: z.literal('00') }).safeParse(raw).success) throw new PilotRegistrationProbe()
-    const p = webhookShape.parse(raw)
-    const binding=orderRecipientBinding(this.recipientBindings,p.orderCode,p.paymentLinkId)
-    if (!recipientMatches(p.accountNumber,p.virtualAccountNumber,this.recipient.accountNumber,binding)
-      ||(p.bin!==undefined&&p.bin!==this.recipient.bin)) throw new PilotProviderUnavailable()
+    const parsed=webhookShape.safeParse(raw)
+    if(!parsed.success)throw webhookSchemaRejection(parsed.error,'settlement_schema')
+    const p=parsed.data
+    let binding:ReturnType<typeof orderRecipientBinding>
+    try{binding=orderRecipientBinding(this.recipientBindings,p.orderCode,p.paymentLinkId)}
+    catch{throw new PilotWebhookRejection('BINDING_MISMATCH','binding',['orderCode','paymentLinkId'])}
+    // SDK permits null for optional VA. Normalize only after verifying the
+    // original signed object; primary-only still fails for a bound VA order.
+    if (!recipientMatches(p.accountNumber,p.virtualAccountNumber??undefined,this.recipient.accountNumber,binding))throw new PilotWebhookRejection('RECIPIENT_MISMATCH','recipient',['accountNumber','virtualAccountNumber'])
+    if(p.bin!==undefined&&p.bin!==this.recipient.bin)throw new PilotWebhookRejection('BIN_MISMATCH','bin',['bin'])
     return { channel: this.channel, linkId: p.paymentLinkId, orderCode: p.orderCode, amountVnd: 29000,
       currency: 'VND', currencyEvidence: 'signed_webhook', reference: p.reference }
   }

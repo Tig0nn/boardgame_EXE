@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 import { ApiError } from '../errors.ts'
 import { pilotProduct, type PilotConfig } from './pilot-config.ts'
 import { PilotProviderUnavailable, PilotRegistrationProbe } from './pilot-provider.ts'
+import {PilotWebhookRejection} from './pilot-webhook-diagnostics.ts'
 import type { PaymentProvider, Settlement } from './provider.ts'
 
 type Row = { id: string; user_id: string | null; order_code: string; channel: string; status: string;
@@ -153,6 +154,7 @@ export class PilotBilling {
     let proof: Settlement
     try { proof = await this.provider.verifyWebhook(body) } catch (e) {
       if (e instanceof PilotRegistrationProbe) return { accepted: true, ignored: true }
+      if(e instanceof PilotWebhookRejection)throw e
       throw new ApiError(400, 'INVALID_PROVIDER_PROOF', 'Payment proof could not be verified')
     }
     const key = await this.store(proof)

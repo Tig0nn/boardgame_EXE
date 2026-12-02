@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import Fastify, { LogController } from 'fastify'
+import type {FastifyServerOptions} from 'fastify'
 import { z } from 'zod'
 import { createAuthenticator, type JwtAuthConfig } from '../auth.ts'
 import { ApiError, sendError } from '../errors.ts'
@@ -10,14 +11,18 @@ declare module 'fastify' {
   interface FastifyRequest { billingOwner: string }
 }
 import type { PilotBilling } from './pilot-service.ts'
+import {PilotWebhookRejection} from './pilot-webhook-diagnostics.ts'
 
 /** Billing-only application; never registers gameplay, fake completion or admin grant endpoints. */
-export function buildPilotApp(service: PilotBilling, cfg: PilotConfig, mockAuth?: JwtAuthConfig, logger = false) {
+export function buildPilotApp(service: PilotBilling, cfg: PilotConfig, mockAuth?: JwtAuthConfig, logger:FastifyServerOptions['logger'] = false) {
   if (mockAuth && cfg.mode !== 'mock') throw Error('Auth override is test-only')
   const auth = mockAuth ?? { issuer: cfg.issuer, audience: 'authenticated', jwksUrl: new URL(cfg.issuer + '/.well-known/jwks.json') }
   const app = Fastify({ logger, logController: new LogController({ disableRequestLogging: true }),
     requestIdHeader: false, genReqId: () => randomUUID(), bodyLimit: 8192, requestTimeout: 10000, connectionTimeout: 15000 })
-  app.setErrorHandler((e, _req, reply) => sendError(e, reply))
+  app.setErrorHandler((e, req, reply) => {
+    if(e instanceof PilotWebhookRejection&&req.routeOptions.url==='/v1/billing/webhooks/payos')req.log.warn({event:'billing_webhook_rejected',...e.diagnostic})
+    return sendError(e,reply)
+  })
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({ 'Cache-Control': 'no-store', 'X-Request-Id': req.id, 'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Strict-Transport-Security': 'max-age=31536000' })
