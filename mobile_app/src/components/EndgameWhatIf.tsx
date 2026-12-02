@@ -42,7 +42,7 @@ function Panel({game}:{game:GameState}) {
  }
  const decision=catalog.find(d=>String(d.sequence)===selected)
  const button={minHeight:48,width:'100%',borderRadius:12,padding:10,border:'1px solid #c4b5fd',background:'#f5f3ff',color:'#4c1d95',fontWeight:800,cursor:'pointer'} as const
- return <section style={{margin:'12px 0',textAlign:'left'}}>
+ return <section style={{margin:'12px 0',textAlign:'left',color:'#1e293b',background:'#ffffff',lineHeight:1.5}}>
   <button type="button" style={button} onClick={()=>open?setOpen(false):void load()}>🔮 NẾU CHỌN KHÁC THÌ SAO?</button>
   {open&&<div style={{padding:10,border:'1px solid #ddd6fe',borderRadius:12,marginTop:8,fontSize:13}}>
    <p>Replay đến cuối vòng 4 với cùng thị trường và xúc xắc. Giữ các lựa chọn tiếp theo nếu còn hợp lệ. Ván gốc không thay đổi.</p>
@@ -54,7 +54,7 @@ function Panel({game}:{game:GameState}) {
    <button type="button" style={{...button,marginTop:8}} disabled={busy||!option||!quota||(!quota.premium&&quota.remaining===0)} onClick={()=>void run()}>{busy?'Đang kiểm chứng replay…':'Chạy mô phỏng'}</button>
    {error&&<p role="alert">{error}</p>}
    {!busy&&!catalog.length&&!error&&<p>Ván này không có lựa chọn thay thế được hỗ trợ.</p>}
-   {result&&<div role="status"><h3>So sánh cuối 4 vòng</h3><table style={{width:'100%',fontSize:12}}><thead><tr><th>Chỉ số</th><th>Ván thật</th><th>Giả lập</th></tr></thead><tbody>
+   {result&&<div role="status"><h3>So sánh cuối 4 vòng</h3><table style={{width:'100%',fontSize:12,color:'#1e293b'}}><thead><tr><th>Chỉ số</th><th>Ván thật</th><th>Giả lập</th></tr></thead><tbody>
     {([['Tiền mặt','cash'],['Tài sản ròng','totalWorth'],['Nợ','debt'],['Nghĩa vụ','obligations']] as const).map(([label,key])=><tr key={key}><th>{label}</th><td>{money(result.actual[key])}</td><td>{money(result.alternative[key])}</td></tr>)}
     <tr><th>Mục tiêu</th><td>{result.actual.won?'Đạt':'Chưa đạt'}</td><td>{result.alternative.won?'Đạt':'Chưa đạt'}</td></tr></tbody></table>
     <h3>🦊 Cáo giải thích</h3><p>{result.explanation}</p></div>}
