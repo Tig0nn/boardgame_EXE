@@ -1,4 +1,5 @@
 import type { ChapterView, PersistentWallet } from '../../../src/game/master-session.ts'
+import { MonoIcon } from './MonoIcon'
 import './campaign-overlays.css'
 
 const money = (value: number) => `${(Math.round(value) || 0).toLocaleString('vi-VN')} VND`
@@ -48,24 +49,37 @@ export function CampaignInventorySheet({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <section className="campaign-modal-card" role="dialog" aria-modal="true" aria-labelledby="campaign-inventory-title">
+      <section
+        className="campaign-modal-card campaign-modal-card--cream"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="campaign-inventory-title"
+      >
         <header className="campaign-modal-header">
           <div>
-            <p className="campaign-modal-eyebrow">TÚI ĐỒ HÀNH TRÌNH · 5 CHƯƠNG</p>
+            <p className="campaign-modal-eyebrow">
+              <MonoIcon name="box" size={12} />
+              <span>TÚI ĐỒ HÀNH TRÌNH · 5 CHƯƠNG</span>
+            </p>
             <h2 id="campaign-inventory-title">Ví &amp; Dấu Ấn Hành Trình</h2>
           </div>
-          <button type="button" className="campaign-modal-close" aria-label="Đóng túi đồ" onClick={onClose}>×</button>
+          <button type="button" className="campaign-modal-close" aria-label="Đóng túi đồ" onClick={onClose}>
+            ×
+          </button>
         </header>
 
         <div className="campaign-modal-body">
           <section className="campaign-modal-section">
-            <h3>Tài chính hiện tại</h3>
+            <h3>
+              <MonoIcon name="cash" size={15} />
+              <span>Tài chính hiện tại</span>
+            </h3>
             <div className="inventory-wallet-grid">
               <div className="inventory-wallet-box">
                 <span>Tiền mặt hiện có</span>
                 <strong>{money(activeCash)}</strong>
               </div>
-              <div className={`inventory-wallet-box ${activeDebt > 0 ? 'is-debt' : ''}`}>
+              <div className={`inventory-wallet-box ${activeDebt > 0 ? 'is-debt' : 'is-debt-zero'}`}>
                 <span>Khoản nợ hiện tại</span>
                 <strong>{money(activeDebt)}</strong>
               </div>
@@ -78,24 +92,39 @@ export function CampaignInventorySheet({
           </section>
 
           <section className="campaign-modal-section">
-            <h3>Sổ dư theo từng chương</h3>
+            <h3>
+              <MonoIcon name="chapter" size={15} />
+              <span>Sổ dư theo từng chương</span>
+            </h3>
             <ol className="campaign-overview-chapters">
               {visibleChapters.map(chapter => {
                 const savedBalance = wallet.chapterBalances[chapter.id]
+                const isDone = chapter.progress === 'completed'
+                const tagClass = isDone
+                  ? 'is-done'
+                  : chapter.progress === 'in-progress'
+                    ? 'is-active'
+                    : 'is-free'
+
                 return (
                   <li key={chapter.id}>
-                    <div>
-                      <strong>Chương {chapter.number}: {chapter.title}</strong>
-                      <small>
-                        {savedBalance
-                          ? `Chốt chương: ${money(savedBalance.cash)} · Nợ ${money(savedBalance.debt)}`
-                          : chapter.progress === 'in-progress'
-                            ? 'Đang trong hành trình'
-                            : 'Chưa hoàn thành'}
-                      </small>
+                    <div className="campaign-chapter-row-main">
+                      <span className={`campaign-chapter-num ${isDone ? 'is-done' : ''}`}>
+                        {chapter.number}
+                      </span>
+                      <div className="campaign-chapter-text">
+                        <strong>Chương {chapter.number}: {chapter.title}</strong>
+                        <small>
+                          {savedBalance
+                            ? `Chốt chương: ${money(savedBalance.cash)} · Nợ ${money(savedBalance.debt)}`
+                            : chapter.progress === 'in-progress'
+                              ? 'Đang trong hành trình'
+                              : 'Chưa hoàn thành'}
+                        </small>
+                      </div>
                     </div>
-                    <span className="campaign-overview-tag">
-                      {chapter.progress === 'completed'
+                    <span className={`campaign-overview-tag ${tagClass}`}>
+                      {isDone
                         ? 'Xong'
                         : chapter.progress === 'in-progress'
                           ? 'Đang chơi'
@@ -109,7 +138,10 @@ export function CampaignInventorySheet({
 
           {learnedConcepts.length > 0 && (
             <section className="campaign-modal-section">
-              <h3>Cột mốc &amp; Bài học đã mở</h3>
+              <h3>
+                <MonoIcon name="sparkle" size={15} />
+                <span>Cột mốc &amp; Bài học đã mở</span>
+              </h3>
               <div className="inventory-concepts">
                 {learnedConcepts.map(concept => <span key={concept}>{formatConceptLabel(concept)}</span>)}
               </div>

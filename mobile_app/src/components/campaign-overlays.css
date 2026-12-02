@@ -25,9 +25,12 @@
 }
 
 .campaign-modal-card--cream {
-  border-color: #d9a043;
-  background: #fffcf4;
-  color: #24190c;
+  border: 2.5px solid #e5a93b;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff6e3 100%);
+  color: #291807;
+  box-shadow:
+    0 24px 60px rgba(41, 24, 7, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.65) inset;
 }
 
 .campaign-modal-header {
@@ -42,9 +45,9 @@
 }
 
 .campaign-modal-card--cream .campaign-modal-header {
-  border-bottom-color: #eedbb4;
-  background: linear-gradient(135deg, #9a4913 0%, #7c3508 100%);
-  color: #fff8eb;
+  border-bottom: 2px solid #f5c36c;
+  background: linear-gradient(135deg, #e07a16 0%, #b45309 100%);
+  color: #fffdf8;
 }
 
 .campaign-modal-header h2 {
@@ -382,4 +385,267 @@
   background: rgba(216, 193, 120, 0.12);
   color: #f4e3ae;
   font-size: 11px;
+}
+
+.campaign-modal-card--cream .inventory-concepts span {
+  border-color: #f3d28e;
+  background: #fff8e6;
+  color: #78350f;
+  font-weight: 700;
+}
+
+/* Nâng cấp tone Giấy Da Kem Sáng & Gỗ Vàng Fantasy cho Tổng quan & Túi đồ */
+.campaign-modal-card--cream .campaign-modal-close {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.22);
+  font-weight: 800;
+}
+
+.campaign-modal-card--cream .campaign-modal-lead {
+  color: #5c4024;
+  font-weight: 500;
+}
+
+.campaign-modal-card--cream .campaign-modal-section {
+  border: 1.5px solid #eedbb4;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(180, 120, 30, 0.08);
+}
+
+.campaign-modal-card--cream .campaign-modal-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #78350f;
+  font-weight: 800;
+}
+
+.campaign-modal-card--cream .campaign-modal-list {
+  color: #4b341c;
+}
+
+.campaign-modal-card--cream .campaign-overview-chapters li {
+  border: 1px solid #efe0be;
+  background: #fffaf0;
+}
+
+.campaign-modal-card--cream .campaign-overview-chapters strong {
+  color: #291807;
+}
+
+.campaign-modal-card--cream .campaign-overview-chapters small {
+  color: #7a5c3a;
+}
+
+.campaign-modal-card--cream .campaign-overview-tag {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.campaign-modal-card--cream .campaign-overview-tag.is-done {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.campaign-modal-card--cream .campaign-overview-tag.is-active {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.campaign-modal-card--cream .campaign-overview-tag.is-pro {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.campaign-modal-card--cream .campaign-overview-tag.is-locked {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1.5px solid #86efac;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box span {
+  color: #065f46;
+  font-weight: 700;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box strong {
+  color: #047857;
+  font-size: 15px;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt-zero {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt-zero span {
+  color: #475569;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt-zero strong {
+  color: #334155;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border-color: #fda4af;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt span {
+  color: #9f1239;
+}
+
+.campaign-modal-card--cream .inventory-wallet-box.is-debt strong {
+  color: #be123c;
+}
+
+.campaign-modal-card--cream .campaign-modal-btn-primary {
+  box-shadow: 0 3px 0 #9f1239;
+}
+
+.campaign-overview-tabs {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #eedbb4;
+  background: #f8edd5;
+}
+
+.campaign-overview-tabs button {
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #e2c99d;
+  background: #fffdf8;
+  color: #6c491b;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.campaign-overview-tabs button.is-active {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 0 #92400e;
+}
+
+.campaign-chapter-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.campaign-chapter-text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.campaign-chapter-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 13px;
+  background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+  color: #78350f;
+  border: 1.5px solid #d97706;
+  box-shadow: 0 2px 0 rgba(146, 64, 14, 0.28);
+}
+
+.campaign-chapter-num.is-done {
+  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+  color: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 2px 0 rgba(4, 120, 87, 0.3);
+}
+
+.campaign-rule-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.campaign-rule-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid #eedbb4;
+  background: #fffaf0;
+}
+
+.campaign-rule-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.campaign-rule-card strong {
+  display: block;
+  font-size: 12.5px;
+  color: #291807;
+  margin-bottom: 2px;
+}
+
+.campaign-rule-card p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #5c4024;
+}
+
+.campaign-modal-card--cream .campaign-pro-card {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #f59e0b;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.14);
+}
+
+.campaign-pro-cta {
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 3px 0 #92400e;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
