@@ -290,29 +290,8 @@ export function GameExperience({ session, onRestart, onHome, onHelp, helpOpen = 
               lastDiceValue={game.dice || undefined}
               onBagClick={() => { if (!busy.current) setOverlay('portfolio') }}
               onGuideClick={() => { if (!busy.current) onHelp?.() }}
+              onFoxClick={() => { if (!busy.current) setFoxOpen(true) }}
             />
-            {!helpOpen && !animation && (
-              <button
-                type="button"
-                aria-label="Mở Cáo EXE"
-                onClick={() => setFoxOpen(true)}
-                style={{
-                  position: 'absolute',
-                  right: '14px',
-                  bottom: '105px',
-                  zIndex: 48,
-                  minHeight: '44px',
-                  padding: '8px 12px',
-                  borderRadius: '999px',
-                  border: '2px solid #FDBA74',
-                  background: '#FFF7ED',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.22)',
-                  color: '#9A3412',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >🦊 Cáo EXE</button>
-            )}
           </>
         }
       >
