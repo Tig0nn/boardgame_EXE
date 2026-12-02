@@ -423,17 +423,14 @@ function computeSellProceeds(ticker: StockTicker, shares: number, price: number,
   return { gross, fee, tax, netProceeds: Math.max(0, gross - fee - tax) }
 }
 
-function applySellAsset(state: StocksRunState, ticker: StockTicker, shareRatio: 0.5 | 1, feeFree = false): StocksRunState {
+function applySellShares(state: StocksRunState, ticker: StockTicker, sellSharesRaw: number, feeFree = false): StocksRunState {
   const existing = state.holdings.find(h => h.ticker === ticker && h.shares > 0)
   if (!existing) return state
   const def = STOCK_ASSET_BY_TICKER[ticker]
   const price = state.prices[ticker]
-
-  let sellShares = existing.shares
-  if (shareRatio < 1) {
-    const halfLots = Math.floor((existing.shares * shareRatio) / def.lotSize)
-    sellShares = halfLots >= 1 ? halfLots * def.lotSize : existing.shares
-  }
+  const cleanLots = Math.floor(sellSharesRaw / def.lotSize)
+  const sellShares = Math.min(existing.shares, cleanLots * def.lotSize)
+  if (sellShares <= 0) return state
 
   const { netProceeds } = computeSellProceeds(ticker, sellShares, price, feeFree)
   const remaining = existing.shares - sellShares
@@ -450,6 +447,20 @@ function applySellAsset(state: StocksRunState, ticker: StockTicker, shareRatio: 
     holdings: nextHoldings,
     feed: addFeed(state, `Bán ${sellShares.toLocaleString('vi-VN')} ${def.unitLabel} ${ticker} thu +${vnd(netProceeds)} (${detailCost}).`),
   }
+}
+
+function applySellAsset(state: StocksRunState, ticker: StockTicker, shareRatio: 0.5 | 1, feeFree = false): StocksRunState {
+  const existing = state.holdings.find(h => h.ticker === ticker && h.shares > 0)
+  if (!existing) return state
+  const def = STOCK_ASSET_BY_TICKER[ticker]
+
+  let sellShares = existing.shares
+  if (shareRatio < 1) {
+    const halfLots = Math.floor((existing.shares * shareRatio) / def.lotSize)
+    sellShares = halfLots >= 1 ? halfLots * def.lotSize : existing.shares
+  }
+
+  return applySellShares(state, ticker, sellShares, feeFree)
 }
 
 function buildTileEncounter(state: StocksRunState, tileId: number, rollRand: number): StockEncounter {
@@ -1271,9 +1282,6 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
     case 'resolve_encounter': {
       if (state.phase !== 'encounter' || !state.pendingEncounter) return state
       const enc = state.pendingEncounter
-      const choice = enc.choices.find(c => c.id === action.choiceId)
-      if (!choice) return state
-
       const tileName = STOCK_TILES[enc.tileId]?.shortName ?? 'Sàn'
       const curObl = state.pendingObligations ?? 0
       const base: StocksRunState = {
@@ -1284,29 +1292,104 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
         phase: 'rolling',
       }
 
-      const finishEncounter = (after: StocksRunState, note: string): StocksRunState =>
+      const finishEncounter = (after: StocksRunState, note: string, decisionOverride?: string): StocksRunState =>
         appendLedger(state, after, {
           tileName,
           kind: 'encounter',
           title: enc.title,
-          decision: choice.label,
+          decision: decisionOverride ?? enc.choices.find(c => c.id === action.choiceId)?.label ?? action.choiceId,
           note,
         })
 
-      switch (choice.id) {
+      if (action.choiceId === 'custom_buy' && (enc.kind === 'stock' || enc.kind === 'gold') && enc.ticker) {
+        const cleanLots = Math.floor(action.lots ?? 0)
+        if (cleanLots < 1) return state
+        const bought = applyBuyLots(base, enc.ticker, cleanLots, true)
+        if (bought === base) return state
+        const def = STOCK_ASSET_BY_TICKER[enc.ticker]
+        const shares = cleanLots * def.lotSize
+        const spent = base.cash - bought.cash
+        return finishEncounter(
+          bought,
+          `Khớp 0% phí tại ô với giá ${fmtAssetPrice(enc.ticker, state.prices[enc.ticker])}.`,
+          `Mua ${shares.toLocaleString('vi-VN')} ${def.unitLabel} ${enc.ticker} (−${shortM(spent)})`,
+        )
+      }
+
+      if (action.choiceId === 'custom_sell' && (enc.kind === 'stock' || enc.kind === 'gold') && enc.ticker) {
+        const cleanLots = Math.floor(action.lots ?? 0)
+        if (cleanLots < 1) return state
+        const def = STOCK_ASSET_BY_TICKER[enc.ticker]
+        const shares = cleanLots * def.lotSize
+        const sold = applySellShares(base, enc.ticker, shares, true)
+        if (sold === base) return state
+        const proceeds = sold.cash - base.cash
+        return finishEncounter(
+          sold,
+          `Khớp bán tại ô (${enc.ticker === 'GOLD' ? 'spread 1,5%' : '0% phí + thuế 0,1%'}).`,
+          `Bán ${shares.toLocaleString('vi-VN')} ${def.unitLabel} ${enc.ticker} (+${shortM(proceeds)})`,
+        )
+      }
+
+      if (action.choiceId === 'custom_exchange_buy' && (enc.kind === 'exchange' || enc.kind === 'ipo')) {
+        const allowed: StockTicker[] = enc.kind === 'exchange'
+          ? ['VN30ETF', 'POWERGRID', 'GOLD']
+          : state.round === 2 && state.ipoAvailable && !state.ipoSubscribed
+            ? ['SOLARX', 'VN30ETF']
+            : ['VN30ETF']
+        const targetTicker = action.ticker
+        if (!targetTicker || !allowed.includes(targetTicker)) return state
+        const cleanLots = Math.floor(action.lots ?? 0)
+        if (cleanLots < 1) return state
+        const bought = applyBuyLots(base, targetTicker, cleanLots, true)
+        if (bought === base) return state
+        const afterIpo = targetTicker === 'SOLARX' ? { ...bought, ipoSubscribed: true } : bought
+        const def = STOCK_ASSET_BY_TICKER[targetTicker]
+        const shares = cleanLots * def.lotSize
+        const spent = base.cash - afterIpo.cash
+        return finishEncounter(
+          afterIpo,
+          targetTicker === 'SOLARX'
+            ? 'Đăng ký thành công IPO SOLARX theo lô 100 cp, 0% phí.'
+            : `Khớp 0% phí tại quầy giá ${fmtAssetPrice(targetTicker, state.prices[targetTicker])}.`,
+          `Mua ${shares.toLocaleString('vi-VN')} ${def.unitLabel} ${targetTicker} (−${shortM(spent)})`,
+        )
+      }
+
+      const foundChoice = enc.choices.find(c => c.id === action.choiceId)
+      const isCustomMarginBorrow = enc.kind === 'bank' && action.choiceId === 'bank_borrow_margin'
+      if (!foundChoice && !isCustomMarginBorrow) return state
+
+      const choice: (typeof enc.choices)[number] = foundChoice ?? {
+        id: 'bank_borrow_margin',
+        label: 'Vay Margin tại Ngân hàng',
+        detail: 'Tăng sức mua ký quỹ trên tài sản cổ phiếu.',
+      }
+      const effectiveChoiceId = choice.id
+      const defaultLabel = choice.label
+      const defaultDetail = choice.detail
+      const customAmt =
+        typeof action.amountVnd === 'number' && Number.isFinite(action.amountVnd) && action.amountVnd > 0
+          ? Math.round(action.amountVnd)
+          : null
+
+      const finishChoice = (after: StocksRunState, note: string, labelOverride = defaultLabel): StocksRunState =>
+        finishEncounter(after, note, labelOverride)
+
+      switch (effectiveChoiceId) {
         case 'buy_25m':
         case 'buy_45m': {
-          if (!enc.ticker) return finishEncounter(base, choice.detail)
-          const bought = applyBuyAsset(base, enc.ticker, choice.cost ?? 25_000_000, true)
-          return finishEncounter(bought, bought.cash === base.cash ? 'Không đủ tiền mặt khớp lô.' : `Khớp 0% phí ${enc.ticker}.`)
+          if (!enc.ticker) return finishChoice(base, defaultDetail)
+          const bought = applyBuyAsset(base, enc.ticker, choice?.cost ?? 25_000_000, true)
+          return finishChoice(bought, bought.cash === base.cash ? 'Không đủ tiền mặt khớp lô.' : `Khớp 0% phí ${enc.ticker}.`)
         }
         case 'sell_all': {
-          if (!enc.ticker) return finishEncounter(base, choice.detail)
+          if (!enc.ticker) return finishChoice(base, defaultDetail)
           const sold = applySellAsset(base, enc.ticker, 1, true)
-          return finishEncounter(sold, `Bán toàn bộ ${enc.ticker} tại ô (đã tính thuế/spread).`)
+          return finishChoice(sold, `Bán toàn bộ ${enc.ticker} tại ô (đã tính thuế/spread).`)
         }
         case 'enable_sl_12': {
-          if (!enc.ticker) return finishEncounter(base, choice.detail)
+          if (!enc.ticker) return finishChoice(base, defaultDetail)
           const existingHolding = base.holdings.find(h => h.ticker === enc.ticker && h.shares > 0)
           if (!existingHolding || existingHolding.stopLossPct !== null || countActiveOrders(base) >= STOCKS_WIN_GOALS.maxConditionalOrders) {
             return state
@@ -1316,7 +1399,7 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
               ? { ...h, stopLossPct: 12 as StopLossPct, stopLossActive: true }
               : h,
           )
-          return finishEncounter(
+          return finishChoice(
             {
               ...base,
               holdings: updatedHoldings,
@@ -1327,9 +1410,9 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
         }
         case 'ipo_30m':
         case 'ipo_15m': {
-          const bought = applyBuyAsset(base, 'SOLARX', choice.cost ?? 14_000_000, true)
+          const bought = applyBuyAsset(base, 'SOLARX', choice?.cost ?? 14_000_000, true)
           if (bought.cash === base.cash) return state
-          return finishEncounter({ ...bought, ipoSubscribed: true }, 'Đăng ký thành công IPO SOLARX theo lô 100 cp, 0% phí.')
+          return finishChoice({ ...bought, ipoSubscribed: true }, 'Đăng ký thành công IPO SOLARX theo lô 100 cp, 0% phí.')
         }
         case 'opp_bonus':
           return finishEncounter(
@@ -1446,59 +1529,85 @@ export function reduceStocksRun(state: StocksRunState, action: StocksAction): St
           )
         }
         case 'bank_save': {
-          const amt = Math.min(base.cash, choice.cost ?? 15_000_000)
+          const requested = customAmt ?? choice?.cost ?? 15_000_000
+          const amt = Math.min(base.cash, requested)
           if (amt <= 0) return state
-          return finishEncounter(
+          const label = customAmt !== null ? `Gửi Tiết kiệm ${vnd(amt)}` : defaultLabel
+          return finishChoice(
             { ...base, cash: base.cash - amt, savings: base.savings + amt, feed: addFeed(base, `Gửi ${vnd(amt)} vào Tiết kiệm (1,25%/quý).`) },
             `Tiết kiệm đạt ${vnd(base.savings + amt)}.`,
+            label,
           )
         }
         case 'bank_withdraw_savings': {
-          const amt = base.savings
+          const requested = customAmt ?? base.savings
+          const amt = Math.min(base.savings, requested)
           if (amt <= 0) return state
-          return finishEncounter(
-            { ...base, savings: 0, cash: base.cash + amt, feed: addFeed(base, `Rút toàn bộ ${vnd(amt)} từ Tiết kiệm về tiền mặt.`) },
-            `Đã rút ${vnd(amt)} về tiền mặt giao dịch.`,
+          const isFull = amt >= base.savings
+          const label = customAmt !== null ? `Rút Tiết kiệm ${vnd(amt)}` : defaultLabel
+          return finishChoice(
+            {
+              ...base,
+              savings: base.savings - amt,
+              cash: base.cash + amt,
+              feed: addFeed(base, `${isFull ? 'Rút toàn bộ' : 'Rút'} ${vnd(amt)} từ Tiết kiệm về tiền mặt.`),
+            },
+            isFull
+              ? `Đã rút ${vnd(amt)} về tiền mặt giao dịch.`
+              : `Đã rút ${vnd(amt)} về tiền mặt (Tiết kiệm còn ${vnd(base.savings - amt)}).`,
+            label,
           )
         }
         case 'bank_borrow_margin': {
-          const room = Math.max(0, computeMarginLimit(base) - base.marginDebt)
-          const amt = Math.min(10_000_000, room)
-          if (amt < 10_000_000) return state
-          return finishEncounter(
+          const limit = computeMarginLimit(base)
+          const room = Math.max(0, limit - base.marginDebt)
+          const amt = customAmt !== null ? Math.min(customAmt, room) : Math.min(10_000_000, room)
+          if (amt <= 0 || (customAmt === null && amt < 10_000_000)) return state
+          const label = customAmt !== null ? `Vay Margin +${vnd(amt)}` : defaultLabel
+          return finishChoice(
             {
               ...base,
               cash: base.cash + amt,
               marginDebt: base.marginDebt + amt,
               feed: addFeed(base, `Vay Margin +${vnd(amt)} tại Ngân hàng (lãi 3%/quý).`),
             },
-            `Dư nợ Margin: ${vnd(base.marginDebt + amt)} / Trần ${vnd(computeMarginLimit(base))}.`,
+            `Dư nợ Margin: ${vnd(base.marginDebt + amt)} / Trần ${vnd(limit)}.`,
+            label,
           )
         }
         case 'bank_bond':
         case 'news_save_cash':
         case 'ev_rate_save': {
-          const amt = Math.min(base.cash, choice.cost ?? 15_000_000)
+          const requested = customAmt ?? choice?.cost ?? 15_000_000
+          const amt = Math.min(base.cash, requested)
           if (amt <= 0) return state
-          return finishEncounter(
+          const label = customAmt !== null ? `Mua Quỹ Trái Phiếu ${vnd(amt)}` : defaultLabel
+          return finishChoice(
             { ...base, cash: base.cash - amt, bondFund: base.bondFund + amt, feed: addFeed(base, `Mua ${vnd(amt)} Quỹ Trái Phiếu (1,8%/quý).`) },
             `Quỹ Trái Phiếu đạt ${vnd(base.bondFund + amt)}.`,
+            label,
           )
         }
         case 'bank_repay_margin': {
-          const amt = Math.min(base.cash, base.marginDebt, choice.cost ?? 15_000_000)
+          const requested = customAmt ?? choice?.cost ?? 15_000_000
+          const amt = Math.min(base.cash, base.marginDebt, requested)
           if (amt <= 0) return state
-          return finishEncounter(
+          const label = customAmt !== null ? `Trả nợ Margin −${vnd(amt)}` : defaultLabel
+          return finishChoice(
             { ...base, cash: base.cash - amt, marginDebt: base.marginDebt - amt, feed: addFeed(base, `Trả bớt nợ Margin −${vnd(amt)}.`) },
             `Dư nợ Margin còn ${vnd(base.marginDebt - amt)}.`,
+            label,
           )
         }
         case 'bank_repay': {
-          const amt = Math.min(base.cash, base.debt, choice.cost ?? 15_000_000)
+          const requested = customAmt ?? choice?.cost ?? 15_000_000
+          const amt = Math.min(base.cash, base.debt, requested)
           if (amt <= 0) return state
-          return finishEncounter(
+          const label = customAmt !== null ? `Trả nợ cũ −${vnd(amt)}` : defaultLabel
+          return finishChoice(
             { ...base, cash: base.cash - amt, debt: base.debt - amt, feed: addFeed(base, `Trả nợ cũ −${vnd(amt)}.`) },
             `Dư nợ cũ còn ${vnd(base.debt - amt)}.`,
+            label,
           )
         }
         case 'bank_clear_obl': {

@@ -228,7 +228,7 @@ export interface CoffeeRunState {
 export type CoffeeAction =
   | { type: 'select_model'; modelId: CoffeeModelId; priceTier?: PriceTier }
   | { type: 'roll_dice' }
-  | { type: 'resolve_encounter'; choiceId: string }
+  | { type: 'resolve_encounter'; choiceId: string; amountVnd?: number }
   | { type: 'buy_ingredient'; key: IngredientKey; quantity: number }
   | { type: 'restock_smart' }
   | { type: 'set_price_tier'; group: DrinkGroupId; tier: PriceTier }

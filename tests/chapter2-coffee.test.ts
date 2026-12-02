@@ -458,3 +458,73 @@ test('Ch2 Board-First: setup priceTier, smart restock on supply tile, strategic 
   assert.equal(afterWithdraw.savings, 0)
   assert.equal(afterWithdraw.cash, bankState.cash + bankState.savings)
 })
+
+test('Chapter 2 bank encounter supports custom amountVnd across save, withdraw, bond, loan cap, and repay', () => {
+  type State = ReturnType<typeof createCoffeeRun>
+
+  const findBank = (
+    prefix: string,
+    opts?: { initialDebt?: number; before?: (s: State) => State },
+  ): State => {
+    for (let i = 0; i < 80; i += 1) {
+      let s = createCoffeeRun(`${prefix}-${i}`, { startingCash: 90_000_000, initialDebt: opts?.initialDebt ?? 0 })
+      s = reduceCoffeeRun(s, { type: 'select_model', modelId: 'alley' })
+      if (opts?.before) s = opts.before(s)
+      for (let step = 0; step < 28; step += 1) {
+        if (s.phase === 'rolling') {
+          s = reduceCoffeeRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          if (s.pendingEncounter.kind === 'bank') return s
+          const safe = s.pendingEncounter.choices.find(c => c.id === 'skip')?.id
+            ?? s.pendingEncounter.choices[s.pendingEncounter.choices.length - 1]!.id
+          s = reduceCoffeeRun(s, { type: 'resolve_encounter', choiceId: safe })
+        } else if (s.phase === 'month_report') {
+          s = reduceCoffeeRun(s, { type: 'continue_month' })
+        } else {
+          break
+        }
+      }
+    }
+    throw new Error(`Could not find bank encounter for ${prefix}`)
+  }
+
+  // 1. Custom bank_save (12.5M)
+  const sSave = findBank('ch2-cust-save')
+  const afterSave = reduceCoffeeRun(sSave, { type: 'resolve_encounter', choiceId: 'bank_save', amountVnd: 12_500_000 })
+  assert.equal(afterSave.cash, sSave.cash - 12_500_000)
+  assert.equal(afterSave.savings, sSave.savings + 12_500_000)
+  assert.equal(afterSave.ledger.length, sSave.ledger.length + 1)
+  assert.ok(afterSave.ledger[0]?.decision.includes('Tiết Kiệm'))
+
+  // 2. Partial bank_withdraw_savings (5M out of 15M+)
+  const sWd = findBank('ch2-cust-wd', { before: s => reduceCoffeeRun(s, { type: 'deposit_savings', amount: 15_000_000 }) })
+  const afterWd = reduceCoffeeRun(sWd, { type: 'resolve_encounter', choiceId: 'bank_withdraw_savings', amountVnd: 5_000_000 })
+  assert.equal(afterWd.savings, sWd.savings - 5_000_000)
+  assert.equal(afterWd.cash, sWd.cash + 5_000_000)
+  assert.equal(afterWd.ledger.length, sWd.ledger.length + 1)
+  assert.ok(afterWd.ledger[0]?.decision.includes('Rút Tiết Kiệm'))
+
+  // 3. Custom bank_bond (7M)
+  const sBond = findBank('ch2-cust-bond')
+  const afterBond = reduceCoffeeRun(sBond, { type: 'resolve_encounter', choiceId: 'bank_bond', amountVnd: 7_000_000 })
+  assert.equal(afterBond.bondFund, sBond.bondFund + 7_000_000)
+  assert.equal(afterBond.cash, sBond.cash - 7_000_000)
+  assert.equal(afterBond.ledger.length, sBond.ledger.length + 1)
+  assert.ok(afterBond.ledger[0]?.decision.includes('Chứng Chỉ Quỹ'))
+
+  // 4. Custom bank_loan clamped to 120M SME debt cap (initialDebt 80M + request 90M => grants 40M)
+  const sLoan = findBank('ch2-cust-loan', { initialDebt: 80_000_000 })
+  const afterLoan = reduceCoffeeRun(sLoan, { type: 'resolve_encounter', choiceId: 'bank_loan', amountVnd: 90_000_000 })
+  assert.equal(afterLoan.debt, 120_000_000)
+  assert.equal(afterLoan.cash, sLoan.cash + (120_000_000 - sLoan.debt))
+  assert.equal(afterLoan.ledger.length, sLoan.ledger.length + 1)
+  assert.ok(afterLoan.ledger[0]?.decision.includes('Vay Vốn SME'))
+
+  // 5. Custom bank_repay (6M)
+  const sRepay = findBank('ch2-cust-repay', { initialDebt: 25_000_000 })
+  const afterRepay = reduceCoffeeRun(sRepay, { type: 'resolve_encounter', choiceId: 'bank_repay', amountVnd: 6_000_000 })
+  assert.equal(afterRepay.debt, sRepay.debt - 6_000_000)
+  assert.equal(afterRepay.cash, sRepay.cash - 6_000_000)
+  assert.equal(afterRepay.ledger.length, sRepay.ledger.length + 1)
+  assert.ok(afterRepay.ledger[0]?.decision.includes('nợ vay'))
+})

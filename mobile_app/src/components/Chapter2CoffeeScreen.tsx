@@ -27,6 +27,13 @@ import {
 } from '../../../src/game/chapter2-coffee/index.ts'
 import tilesB18Data from '../data/tiles-b18.json'
 import { sound } from '../utils/audio'
+import {
+  computeRatioVnd,
+  formatMillionsDraft,
+  parseMillionsVnd,
+  sanitizeMillionsInput,
+  suggestInitialMillions,
+} from '../utils/numericInput'
 import { BoardView } from './BoardView'
 import { BottomControls } from './BottomControls'
 import { Dice3D } from './Dice3D'
@@ -73,6 +80,197 @@ function tileIconName(kind: CoffeeTileKind): MonoIconName {
     default:
       return 'coffee'
   }
+}
+
+type Ch2BankOpId = 'bank_save' | 'bank_bond' | 'bank_withdraw_savings' | 'bank_loan' | 'bank_repay'
+
+function shouldHideCoffeeBankPresetChoice(kind: CoffeeTileKind, choiceId: string): boolean {
+  if (kind !== 'bank') return false
+  return (
+    choiceId === 'bank_save'
+    || choiceId === 'bank_bond'
+    || choiceId === 'bank_withdraw_savings'
+    || choiceId === 'bank_loan'
+    || choiceId === 'bank_repay'
+  )
+}
+
+function CoffeeBankEncounterForm({
+  state,
+  onSubmit,
+}: {
+  state: CoffeeRunState
+  onSubmit: (action: CoffeeAction) => void
+}) {
+  const loanRoom = Math.max(0, 120_000_000 - state.debt)
+  const ops: Array<{
+    id: Ch2BankOpId
+    shortLabel: string
+    actionVerb: string
+    maxVnd: number
+    rateNote: string
+    targetLabel: string
+    afterValue: (amt: number) => number
+    show: boolean
+  }> = [
+    {
+      id: 'bank_save',
+      shortLabel: 'Gửi TK',
+      actionVerb: 'Gửi Tiết Kiệm',
+      maxVnd: state.cash,
+      rateNote: 'Lãi +0,45%/tháng (~5,4%/năm) · Rút bất cứ lúc nào',
+      targetLabel: 'Quỹ Tiết Kiệm sau GD',
+      afterValue: amt => state.savings + amt,
+      show: true,
+    },
+    {
+      id: 'bank_bond',
+      shortLabel: 'Mua CCQ',
+      actionVerb: 'Mua CCQ Trái Phiếu',
+      maxVnd: state.cash,
+      rateNote: 'Lãi +0,7%/tháng (~8,4%/năm) cho vốn nhàn rỗi',
+      targetLabel: 'Quỹ Trái Phiếu sau GD',
+      afterValue: amt => state.bondFund + amt,
+      show: true,
+    },
+    {
+      id: 'bank_withdraw_savings',
+      shortLabel: 'Rút TK',
+      actionVerb: 'Rút Tiết Kiệm',
+      maxVnd: state.savings,
+      rateNote: `Đang có ${vnd(state.savings)} trong Quỹ Tiết Kiệm`,
+      targetLabel: 'Quỹ Tiết Kiệm còn',
+      afterValue: amt => Math.max(0, state.savings - amt),
+      show: state.savings > 0,
+    },
+    {
+      id: 'bank_loan',
+      shortLabel: 'Vay SME',
+      actionVerb: 'Vay Vốn SME',
+      maxVnd: loanRoom,
+      rateNote: `Lãi 1%/tháng (12%/năm) · Trần nợ SME 120M (còn ${vnd(loanRoom)})`,
+      targetLabel: 'Tổng dư nợ SME sau vay',
+      afterValue: amt => state.debt + amt,
+      show: loanRoom > 0,
+    },
+    {
+      id: 'bank_repay',
+      shortLabel: 'Trả Nợ',
+      actionVerb: 'Trả Nợ Vay',
+      maxVnd: Math.min(state.cash, state.debt),
+      rateNote: `Dư nợ hiện tại: ${vnd(state.debt)}`,
+      targetLabel: 'Dư nợ SME còn',
+      afterValue: amt => Math.max(0, state.debt - amt),
+      show: state.debt > 0,
+    },
+  ]
+
+  const visibleOps = ops.filter(op => op.show)
+  const initialOp = visibleOps.find(op => op.maxVnd > 0) ?? visibleOps[0]
+  const [activeOpId, setActiveOpId] = useState<Ch2BankOpId>(initialOp.id)
+  const activeOp = visibleOps.find(op => op.id === activeOpId) ?? initialOp
+  const initialDraft = suggestInitialMillions(activeOp.maxVnd)
+  const [millionsText, setMillionsText] = useState(initialDraft.text)
+  const [useExactMax, setUseExactMax] = useState(initialDraft.exactMax)
+
+  const parsedVnd = useExactMax ? activeOp.maxVnd : parseMillionsVnd(millionsText)
+  const isExceeding = parsedVnd > activeOp.maxVnd
+  const canConfirm = parsedVnd > 0 && !isExceeding
+  const isInflow = activeOp.id === 'bank_withdraw_savings' || activeOp.id === 'bank_loan'
+  const cashAfter = canConfirm ? (isInflow ? state.cash + parsedVnd : state.cash - parsedVnd) : state.cash
+
+  const handleSelectOp = (nextOpId: Ch2BankOpId) => {
+    setActiveOpId(nextOpId)
+    const nextOp = visibleOps.find(op => op.id === nextOpId)
+    const draft = suggestInitialMillions(nextOp?.maxVnd ?? 0)
+    setMillionsText(draft.text)
+    setUseExactMax(draft.exactMax)
+  }
+
+  const applyRatio = (ratio: number) => {
+    const nextAmt = computeRatioVnd(activeOp.maxVnd, ratio)
+    if (nextAmt <= 0) return
+    setUseExactMax(ratio >= 1)
+    setMillionsText(formatMillionsDraft(nextAmt))
+  }
+
+  return (
+    <div className="cf-trade-box">
+      <div className="cf-trade-box__head">
+        <span>Giao dịch Ngân hàng tự nhập</span>
+        <span>Tối đa: {vnd(activeOp.maxVnd)}</span>
+      </div>
+
+      <div className="cf-trade-tabs">
+        {visibleOps.map(op => (
+          <button
+            key={op.id}
+            type="button"
+            className={`cf-trade-tab ${activeOp.id === op.id ? 'is-active' : ''}`}
+            disabled={op.maxVnd <= 0}
+            onClick={() => handleSelectOp(op.id)}
+          >
+            {op.shortLabel}
+          </button>
+        ))}
+      </div>
+
+      <p className="cf-trade-note">{activeOp.rateNote}</p>
+
+      <div className="cf-trade-input-row">
+        <input
+          type="text"
+          inputMode="decimal"
+          className="cf-trade-input"
+          aria-label="Nhập số tiền theo Triệu VND"
+          value={millionsText}
+          onChange={e => {
+            setUseExactMax(false)
+            setMillionsText(sanitizeMillionsInput(e.target.value))
+          }}
+          placeholder="Ví dụ: 12 hoặc 12,5"
+        />
+        <span className="cf-trade-unit">Triệu VND</span>
+      </div>
+
+      <div className="cf-trade-ratios">
+        <button type="button" className="cf-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(0.25)}>
+          25%
+        </button>
+        <button type="button" className="cf-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(0.5)}>
+          50%
+        </button>
+        <button type="button" className="cf-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(1)}>
+          Tối đa
+        </button>
+      </div>
+
+      <div className="cf-trade-preview">
+        <div className={`cf-trade-preview__row ${isExceeding ? 'is-warn' : ''}`}>
+          <span>Số tiền thực hiện</span>
+          <strong>{isExceeding ? `Vượt tối đa (${vnd(parsedVnd)})` : vnd(parsedVnd)}</strong>
+        </div>
+        <div className="cf-trade-preview__row">
+          <span>Tiền mặt sau GD</span>
+          <strong>{vnd(cashAfter)}</strong>
+        </div>
+        <div className="cf-trade-preview__row">
+          <span>{activeOp.targetLabel}</span>
+          <strong>{canConfirm ? vnd(activeOp.afterValue(parsedVnd)) : vnd(activeOp.afterValue(0))}</strong>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className={activeOp.id === 'bank_loan' ? 'cf-btn-gold' : 'cf-btn-emerald'}
+        disabled={!canConfirm}
+        onClick={() => onSubmit({ type: 'resolve_encounter', choiceId: activeOp.id, amountVnd: parsedVnd })}
+      >
+        <MonoIcon name="bank" size={14} />
+        <span>Xác nhận {activeOp.actionVerb} {parsedVnd > 0 ? vnd(parsedVnd) : ''}</span>
+      </button>
+    </div>
+  )
 }
 
 export function Chapter2CoffeeScreen({
@@ -347,35 +545,50 @@ export function Chapter2CoffeeScreen({
                 ))}
               </div>
             )}
-            <div className="cf-modal-choices">
-              {state.pendingEncounter.choices.map(ch => {
-                const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'pay_tax'
-                const notEnoughStock = ch.id === 'accept_group'
-                  ? state.inventory.phinPowderKg < 3 || state.inventory.condensedMilkCans < 10 || state.inventory.cupsAndLidsPacks < 1.2
-                  : ch.id === 'small_group'
-                    ? state.inventory.phinPowderKg < 1.25 || state.inventory.condensedMilkCans < 4 || state.inventory.cupsAndLidsPacks < 0.5
-                    : false
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    className="cf-choice-btn"
-                    disabled={notEnoughCash || notEnoughStock}
-                    onClick={() => dispatchWithFx({ type: 'resolve_encounter', choiceId: ch.id })}
-                  >
-                    <strong>{ch.label}</strong>
-                    <small>{ch.detail}</small>
-                    {ch.impactChips && ch.impactChips.length > 0 && (
-                      <span className="cf-impact-chips">
-                        {ch.impactChips.map(chip => (
-                          <span key={chip} className="cf-impact-chip">{chip}</span>
-                        ))}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            {(() => {
+              const enc = state.pendingEncounter
+              const visibleChoices = enc.choices.filter(ch => !shouldHideCoffeeBankPresetChoice(enc.kind, ch.id))
+              return (
+                <>
+                  {enc.kind === 'bank' && (
+                    <CoffeeBankEncounterForm
+                      key={enc.id}
+                      state={state}
+                      onSubmit={dispatchWithFx}
+                    />
+                  )}
+                  <div className="cf-modal-choices">
+                    {visibleChoices.map(ch => {
+                      const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'pay_tax'
+                      const notEnoughStock = ch.id === 'accept_group'
+                        ? state.inventory.phinPowderKg < 3 || state.inventory.condensedMilkCans < 10 || state.inventory.cupsAndLidsPacks < 1.2
+                        : ch.id === 'small_group'
+                          ? state.inventory.phinPowderKg < 1.25 || state.inventory.condensedMilkCans < 4 || state.inventory.cupsAndLidsPacks < 0.5
+                          : false
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          className="cf-choice-btn"
+                          disabled={notEnoughCash || notEnoughStock}
+                          onClick={() => dispatchWithFx({ type: 'resolve_encounter', choiceId: ch.id })}
+                        >
+                          <strong>{ch.label}</strong>
+                          <small>{ch.detail}</small>
+                          {ch.impactChips && ch.impactChips.length > 0 && (
+                            <span className="cf-impact-chips">
+                              {ch.impactChips.map(chip => (
+                                <span key={chip} className="cf-impact-chip">{chip}</span>
+                              ))}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )
+            })()}
           </section>
         </div>
       )}

@@ -17,13 +17,23 @@ import {
   STOCK_ROUND_SCRIPTS,
   STOCK_TILES,
   STOCKS_STRATEGIES,
+  STOCKS_RATES,
   STOCKS_WIN_GOALS,
   type StocksAction,
+  type StockEncounter,
   type StocksRunState,
+  type StockTicker,
   type StockTileKind,
 } from '../../../src/game/chapter3-stocks/index.ts'
 import tilesB18Data from '../data/tiles-b18.json'
 import { sound } from '../utils/audio'
+import {
+  computeRatioVnd,
+  formatMillionsDraft,
+  parseMillionsVnd,
+  sanitizeMillionsInput,
+  suggestInitialMillions,
+} from '../utils/numericInput'
 import { BoardView } from './BoardView'
 import { BottomControls } from './BottomControls'
 import { Dice3D } from './Dice3D'
@@ -68,6 +78,451 @@ function tileIconName(kind: StockTileKind): MonoIconName {
     default:
       return 'chapter'
   }
+}
+
+function suggestInitialLots(maxLots: number, lotCost: number): string {
+  if (maxLots < 1 || lotCost <= 0) return ''
+  return String(Math.min(maxLots, Math.max(1, Math.round(15_000_000 / lotCost))))
+}
+
+function shouldHideStocksPresetChoice(enc: StockEncounter, choiceId: string): boolean {
+  if ((enc.kind === 'stock' || enc.kind === 'gold') && enc.ticker) {
+    return choiceId.startsWith('buy_') || choiceId.startsWith('sell_')
+  }
+  if (enc.kind === 'exchange') {
+    return choiceId === 'ex_etf' || choiceId === 'ex_powergrid' || choiceId === 'ex_gold'
+  }
+  if (enc.kind === 'ipo' && enc.choices.some(c => c.id === 'ipo_30m')) {
+    return choiceId === 'ipo_30m' || choiceId === 'ipo_15m'
+  }
+  if (enc.kind === 'bank') {
+    return (
+      choiceId === 'bank_save'
+      || choiceId === 'bank_bond'
+      || choiceId === 'bank_withdraw_savings'
+      || choiceId === 'bank_borrow_margin'
+      || choiceId === 'bank_repay_margin'
+      || choiceId === 'bank_repay'
+    )
+  }
+  return false
+}
+
+function LotTradePanel({
+  enc,
+  state,
+  onSubmit,
+}: {
+  enc: StockEncounter
+  state: StocksRunState
+  onSubmit: (action: StocksAction) => void
+}) {
+  const isTileAsset = (enc.kind === 'stock' || enc.kind === 'gold') && Boolean(enc.ticker)
+  const isQ2Ipo = enc.kind === 'ipo' && enc.choices.some(c => c.id === 'ipo_30m')
+  const allowedTickers: StockTicker[] = isTileAsset && enc.ticker
+    ? [enc.ticker]
+    : enc.kind === 'exchange'
+      ? ['VN30ETF', 'POWERGRID', 'GOLD']
+      : isQ2Ipo
+        ? ['SOLARX', 'VN30ETF']
+        : ['VN30ETF']
+
+  const [selectedTicker, setSelectedTicker] = useState<StockTicker>(allowedTickers[0])
+  const [mode, setMode] = useState<'buy' | 'sell'>('buy')
+
+  const def = STOCK_ASSET_BY_TICKER[selectedTicker]
+  const unitPrice = state.prices[selectedTicker]
+  const lotCost = def.lotSize * unitPrice
+  const heldShares = state.holdings.find(h => h.ticker === selectedTicker)?.shares ?? 0
+  const heldLots = Math.floor(heldShares / def.lotSize)
+  const maxBuyLots = lotCost > 0 ? Math.floor(state.cash / lotCost) : 0
+  const maxLots = isTileAsset && mode === 'sell' ? heldLots : maxBuyLots
+
+  const [lotsText, setLotsText] = useState<string>(() => suggestInitialLots(maxBuyLots, lotCost))
+
+  const parsedLots = Math.max(0, Math.floor(Number(lotsText || '0')))
+  const totalShares = parsedLots * def.lotSize
+  const grossVnd = totalShares * unitPrice
+  const sellRate = selectedTicker === 'GOLD' ? STOCKS_RATES.goldSpreadPct : STOCKS_RATES.sellTaxPct
+  const sellDeduction = Math.round(grossVnd * sellRate)
+  const netProceeds = Math.max(0, grossVnd - sellDeduction)
+  const unitLabelShort = selectedTicker === 'GOLD' ? 'chỉ' : 'lô (100)'
+  const isExceeding = parsedLots > maxLots
+  const canConfirm = parsedLots >= 1 && !isExceeding
+
+  const handleSelectTicker = (nextTicker: StockTicker) => {
+    setSelectedTicker(nextTicker)
+    const nextDef = STOCK_ASSET_BY_TICKER[nextTicker]
+    const nextLotCost = nextDef.lotSize * state.prices[nextTicker]
+    const nextMaxBuy = nextLotCost > 0 ? Math.floor(state.cash / nextLotCost) : 0
+    setLotsText(suggestInitialLots(nextMaxBuy, nextLotCost))
+  }
+
+  const handleSelectMode = (nextMode: 'buy' | 'sell') => {
+    setMode(nextMode)
+    const nextMax = nextMode === 'buy' ? maxBuyLots : heldLots
+    setLotsText(suggestInitialLots(nextMax, lotCost))
+  }
+
+  const applyRatio = (ratio: number) => {
+    if (maxLots < 1) return
+    const nextLots = ratio >= 1 ? maxLots : Math.min(maxLots, Math.max(1, Math.floor(maxLots * ratio)))
+    setLotsText(String(nextLots))
+  }
+
+  const handleConfirm = () => {
+    if (!canConfirm) return
+    if (isTileAsset) {
+      onSubmit({
+        type: 'resolve_encounter',
+        choiceId: mode === 'buy' ? 'custom_buy' : 'custom_sell',
+        lots: parsedLots,
+      })
+      return
+    }
+    onSubmit({
+      type: 'resolve_encounter',
+      choiceId: 'custom_exchange_buy',
+      ticker: selectedTicker,
+      lots: parsedLots,
+    })
+  }
+
+  return (
+    <div className="st-trade-box">
+      <div className="st-trade-box__head">
+        <span>
+          {enc.kind === 'ipo' && !isQ2Ipo
+            ? 'Mua thêm VN30ETF (0% phí)'
+            : `Đặt lệnh ${selectedTicker} · ${fmtAssetPrice(selectedTicker, unitPrice)}`}
+        </span>
+        <span>Tối đa: {maxLots} {selectedTicker === 'GOLD' ? 'chỉ' : 'lô'}</span>
+      </div>
+
+      {isTileAsset ? (
+        <div className="st-trade-tabs">
+          <button
+            type="button"
+            className={`st-trade-tab ${mode === 'buy' ? 'is-active' : ''}`}
+            onClick={() => handleSelectMode('buy')}
+          >
+            Mua thêm
+          </button>
+          <button
+            type="button"
+            className={`st-trade-tab ${mode === 'sell' ? 'is-active' : ''}`}
+            disabled={heldLots < 1}
+            onClick={() => handleSelectMode('sell')}
+          >
+            Bán bớt ({heldLots})
+          </button>
+        </div>
+      ) : allowedTickers.length > 1 ? (
+        <div className="st-trade-tabs">
+          {allowedTickers.map(ticker => (
+            <button
+              key={ticker}
+              type="button"
+              className={`st-trade-tab ${selectedTicker === ticker ? 'is-active' : ''}`}
+              onClick={() => handleSelectTicker(ticker)}
+            >
+              {ticker} ({fmtAssetPrice(ticker, state.prices[ticker])})
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="st-trade-input-row">
+        <input
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          className="st-trade-input"
+          aria-label={selectedTicker === 'GOLD' ? 'Số chỉ vàng muốn giao dịch' : 'Số lô muốn giao dịch'}
+          value={lotsText}
+          onChange={e => setLotsText(e.target.value.replace(/\D/g, ''))}
+          placeholder="Nhập số..."
+        />
+        <span className="st-trade-unit">{unitLabelShort}</span>
+      </div>
+
+      <div className="st-trade-ratios">
+        <button type="button" className="st-trade-ratio-btn" disabled={maxLots < 1} onClick={() => applyRatio(0.25)}>
+          25%
+        </button>
+        <button type="button" className="st-trade-ratio-btn" disabled={maxLots < 1} onClick={() => applyRatio(0.5)}>
+          50%
+        </button>
+        <button type="button" className="st-trade-ratio-btn" disabled={maxLots < 1} onClick={() => applyRatio(1)}>
+          Tối đa ({maxLots})
+        </button>
+      </div>
+
+      <div className="st-trade-preview">
+        <div className="st-trade-preview__row">
+          <span>Khối lượng khớp</span>
+          <strong>{totalShares.toLocaleString('vi-VN')} {def.unitLabel}</strong>
+        </div>
+        {mode === 'buy' || !isTileAsset ? (
+          <>
+            <div className="st-trade-preview__row">
+              <span>Phí giao dịch</span>
+              <strong>0 VND (Miễn phí tại ô)</strong>
+            </div>
+            <div className={`st-trade-preview__row ${isExceeding ? 'is-warn' : ''}`}>
+              <span>Tổng tiền chi</span>
+              <strong>{isExceeding ? `Vượt tiền mặt (${vnd(grossVnd)})` : vnd(grossVnd)}</strong>
+            </div>
+            <div className="st-trade-preview__row">
+              <span>Tiền mặt còn lại</span>
+              <strong>{state.cash >= grossVnd ? vnd(state.cash - grossVnd) : 'Không đủ tiền'}</strong>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="st-trade-preview__row">
+              <span>{selectedTicker === 'GOLD' ? 'Spread thu mua (1,5%)' : '0% phí · Thuế bán 0,1%'}</span>
+              <strong>−{vnd(sellDeduction)}</strong>
+            </div>
+            <div className={`st-trade-preview__row ${isExceeding ? 'is-warn' : 'is-ok'}`}>
+              <span>Thực nhận về ví</span>
+              <strong>{isExceeding ? 'Vượt lượng đang giữ' : `+${vnd(netProceeds)}`}</strong>
+            </div>
+            <div className="st-trade-preview__row">
+              <span>Tiền mặt sau bán</span>
+              <strong>{!isExceeding ? vnd(state.cash + netProceeds) : vnd(state.cash)}</strong>
+            </div>
+          </>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className={isTileAsset && mode === 'sell' ? 'st-btn-warn' : 'st-btn-emerald'}
+        disabled={!canConfirm}
+        onClick={handleConfirm}
+      >
+        <MonoIcon name={isTileAsset && mode === 'sell' ? 'cash' : 'check'} size={14} />
+        <span>
+          {isTileAsset && mode === 'sell'
+            ? `Xác nhận Bán ${totalShares.toLocaleString('vi-VN')} ${def.unitLabel}`
+            : `Xác nhận Mua ${totalShares.toLocaleString('vi-VN')} ${def.unitLabel}`}
+        </span>
+      </button>
+    </div>
+  )
+}
+
+type Ch3BankOpId =
+  | 'bank_save'
+  | 'bank_bond'
+  | 'bank_withdraw_savings'
+  | 'bank_borrow_margin'
+  | 'bank_repay_margin'
+  | 'bank_repay'
+
+function Ch3BankAmountPanel({
+  state,
+  onSubmit,
+}: {
+  state: StocksRunState
+  onSubmit: (action: StocksAction) => void
+}) {
+  const marginLimit = computeMarginLimit(state)
+  const marginRoom = Math.max(0, marginLimit - state.marginDebt)
+  const ops: Array<{
+    id: Ch3BankOpId
+    shortLabel: string
+    actionVerb: string
+    maxVnd: number
+    rateNote: string
+    targetLabel: string
+    afterValue: (amt: number) => number
+    show: boolean
+  }> = [
+    {
+      id: 'bank_save',
+      shortLabel: 'Gửi TK',
+      actionVerb: 'Gửi Tiết kiệm',
+      maxVnd: state.cash,
+      rateNote: 'Lãi +1,25%/quý · Rút tức thì',
+      targetLabel: 'Tiết kiệm sau GD',
+      afterValue: amt => state.savings + amt,
+      show: true,
+    },
+    {
+      id: 'bank_bond',
+      shortLabel: 'Trái Phiếu',
+      actionVerb: 'Mua Quỹ Trái Phiếu',
+      maxVnd: state.cash,
+      rateNote: 'Lãi +1,8%/quý (~7,2%/năm)',
+      targetLabel: 'Trái Phiếu sau GD',
+      afterValue: amt => state.bondFund + amt,
+      show: true,
+    },
+    {
+      id: 'bank_withdraw_savings',
+      shortLabel: 'Rút TK',
+      actionVerb: 'Rút Tiết kiệm',
+      maxVnd: state.savings,
+      rateNote: `Đang có ${vnd(state.savings)} trong Tiết kiệm`,
+      targetLabel: 'Tiết kiệm còn lại',
+      afterValue: amt => Math.max(0, state.savings - amt),
+      show: state.savings > 0,
+    },
+    {
+      id: 'bank_borrow_margin',
+      shortLabel: 'Vay Margin',
+      actionVerb: 'Vay Margin',
+      maxVnd: marginRoom,
+      rateNote: `Lãi vay 3%/quý · Trần 40% (${vnd(marginLimit)})`,
+      targetLabel: 'Nợ Margin sau vay',
+      afterValue: amt => state.marginDebt + amt,
+      show: marginRoom > 0,
+    },
+    {
+      id: 'bank_repay_margin',
+      shortLabel: 'Trả Margin',
+      actionVerb: 'Trả nợ Margin',
+      maxVnd: Math.min(state.cash, state.marginDebt),
+      rateNote: `Dư nợ Margin hiện tại: ${vnd(state.marginDebt)}`,
+      targetLabel: 'Nợ Margin còn lại',
+      afterValue: amt => Math.max(0, state.marginDebt - amt),
+      show: state.marginDebt > 0,
+    },
+    {
+      id: 'bank_repay',
+      shortLabel: 'Trả Nợ Ch.2',
+      actionVerb: 'Trả nợ cũ Ch.2',
+      maxVnd: Math.min(state.cash, state.debt),
+      rateNote: `Dư nợ cũ hiện tại: ${vnd(state.debt)} (1,5%/quý)`,
+      targetLabel: 'Nợ cũ còn lại',
+      afterValue: amt => Math.max(0, state.debt - amt),
+      show: state.debt > 0,
+    },
+  ]
+
+  const visibleOps = ops.filter(op => op.show)
+  const initialOp = visibleOps.find(op => op.maxVnd > 0) ?? visibleOps[0]
+  const [activeOpId, setActiveOpId] = useState<Ch3BankOpId>(initialOp.id)
+  const activeOp = visibleOps.find(op => op.id === activeOpId) ?? initialOp
+  const initialDraft = suggestInitialMillions(activeOp.maxVnd)
+  const [millionsText, setMillionsText] = useState(initialDraft.text)
+  const [useExactMax, setUseExactMax] = useState(initialDraft.exactMax)
+
+  const parsedVnd = useExactMax ? activeOp.maxVnd : parseMillionsVnd(millionsText)
+  const isExceeding = parsedVnd > activeOp.maxVnd
+  const canConfirm = parsedVnd > 0 && !isExceeding
+  const isInflow = activeOp.id === 'bank_withdraw_savings' || activeOp.id === 'bank_borrow_margin'
+  const cashAfter = canConfirm ? (isInflow ? state.cash + parsedVnd : state.cash - parsedVnd) : state.cash
+
+  const handleSelectOp = (nextOpId: Ch3BankOpId) => {
+    setActiveOpId(nextOpId)
+    const nextOp = visibleOps.find(op => op.id === nextOpId)
+    const draft = suggestInitialMillions(nextOp?.maxVnd ?? 0)
+    setMillionsText(draft.text)
+    setUseExactMax(draft.exactMax)
+  }
+
+  const applyRatio = (ratio: number) => {
+    const nextAmt = computeRatioVnd(activeOp.maxVnd, ratio)
+    if (nextAmt <= 0) return
+    setUseExactMax(ratio >= 1)
+    setMillionsText(formatMillionsDraft(nextAmt))
+  }
+
+  return (
+    <div className="st-trade-box">
+      <div className="st-trade-box__head">
+        <span>Giao dịch Ngân hàng tự nhập</span>
+        <span>Tối đa: {vnd(activeOp.maxVnd)}</span>
+      </div>
+
+      <div className="st-trade-tabs">
+        {visibleOps.map(op => (
+          <button
+            key={op.id}
+            type="button"
+            className={`st-trade-tab ${activeOp.id === op.id ? 'is-active' : ''}`}
+            disabled={op.maxVnd <= 0}
+            onClick={() => handleSelectOp(op.id)}
+          >
+            {op.shortLabel}
+          </button>
+        ))}
+      </div>
+
+      <p className="st-trade-note">{activeOp.rateNote}</p>
+
+      <div className="st-trade-input-row">
+        <input
+          type="text"
+          inputMode="decimal"
+          className="st-trade-input"
+          aria-label="Nhập số tiền theo Triệu VND"
+          value={millionsText}
+          onChange={e => {
+            setUseExactMax(false)
+            setMillionsText(sanitizeMillionsInput(e.target.value))
+          }}
+          placeholder="Ví dụ: 12 hoặc 12,5"
+        />
+        <span className="st-trade-unit">Triệu VND</span>
+      </div>
+
+      <div className="st-trade-ratios">
+        <button type="button" className="st-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(0.25)}>
+          25%
+        </button>
+        <button type="button" className="st-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(0.5)}>
+          50%
+        </button>
+        <button type="button" className="st-trade-ratio-btn" disabled={activeOp.maxVnd <= 0} onClick={() => applyRatio(1)}>
+          Tối đa
+        </button>
+      </div>
+
+      <div className="st-trade-preview">
+        <div className={`st-trade-preview__row ${isExceeding ? 'is-warn' : ''}`}>
+          <span>Số tiền thực hiện</span>
+          <strong>{isExceeding ? `Vượt tối đa (${vnd(parsedVnd)})` : vnd(parsedVnd)}</strong>
+        </div>
+        <div className="st-trade-preview__row">
+          <span>Tiền mặt sau GD</span>
+          <strong>{vnd(cashAfter)}</strong>
+        </div>
+        <div className="st-trade-preview__row">
+          <span>{activeOp.targetLabel}</span>
+          <strong>{canConfirm ? vnd(activeOp.afterValue(parsedVnd)) : vnd(activeOp.afterValue(0))}</strong>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className={activeOp.id === 'bank_borrow_margin' ? 'st-btn-gold' : 'st-btn-emerald'}
+        disabled={!canConfirm}
+        onClick={() => onSubmit({ type: 'resolve_encounter', choiceId: activeOp.id, amountVnd: parsedVnd })}
+      >
+        <MonoIcon name="bank" size={14} />
+        <span>Xác nhận {activeOp.actionVerb} {parsedVnd > 0 ? vnd(parsedVnd) : ''}</span>
+      </button>
+    </div>
+  )
+}
+
+function StocksEncounterTradeForm({
+  enc,
+  state,
+  onSubmit,
+}: {
+  enc: StockEncounter
+  state: StocksRunState
+  onSubmit: (action: StocksAction) => void
+}) {
+  if (enc.kind === 'bank') {
+    return <Ch3BankAmountPanel state={state} onSubmit={onSubmit} />
+  }
+  return <LotTradePanel enc={enc} state={state} onSubmit={onSubmit} />
 }
 
 export function Chapter3StocksScreen({
@@ -312,30 +767,51 @@ export function Chapter3StocksScreen({
                 ))}
               </div>
             )}
-            <div className="st-modal-choices">
-              {state.pendingEncounter.choices.map(ch => {
-                const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'ev_fee'
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    className="st-choice-btn"
-                    disabled={notEnoughCash}
-                    onClick={() => dispatchWithFx({ type: 'resolve_encounter', choiceId: ch.id })}
-                  >
-                    <strong>{ch.label}</strong>
-                    <small>{ch.detail}</small>
-                    {ch.impactChips && ch.impactChips.length > 0 && (
-                      <span className="st-impact-chips">
-                        {ch.impactChips.map(chip => (
-                          <span key={chip} className="st-impact-chip">{chip}</span>
-                        ))}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            {(() => {
+              const enc = state.pendingEncounter
+              const showCustomForm =
+                ((enc.kind === 'stock' || enc.kind === 'gold') && Boolean(enc.ticker))
+                || enc.kind === 'exchange'
+                || enc.kind === 'ipo'
+                || enc.kind === 'bank'
+              const visibleChoices = enc.choices.filter(ch => !shouldHideStocksPresetChoice(enc, ch.id))
+              return (
+                <>
+                  {showCustomForm && (
+                    <StocksEncounterTradeForm
+                      key={enc.id}
+                      enc={enc}
+                      state={state}
+                      onSubmit={dispatchWithFx}
+                    />
+                  )}
+                  <div className="st-modal-choices">
+                    {visibleChoices.map(ch => {
+                      const notEnoughCash = (ch.cost ?? 0) > state.cash && ch.id !== 'ev_fee'
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          className="st-choice-btn"
+                          disabled={notEnoughCash}
+                          onClick={() => dispatchWithFx({ type: 'resolve_encounter', choiceId: ch.id })}
+                        >
+                          <strong>{ch.label}</strong>
+                          <small>{ch.detail}</small>
+                          {ch.impactChips && ch.impactChips.length > 0 && (
+                            <span className="st-impact-chips">
+                              {ch.impactChips.map(chip => (
+                                <span key={chip} className="st-impact-chip">{chip}</span>
+                              ))}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )
+            })()}
           </section>
         </div>
       )}

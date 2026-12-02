@@ -532,3 +532,171 @@ test('Ch3 Board-First: enable_sl_12 on held stock tile, savings withdraw & margi
   assert.equal(q2.round, 2)
   assert.equal(q2.phase, 'rolling')
 })
+
+test('Chapter 3 supports custom lots and custom bank amounts across stock, gold, exchange, Q2 IPO, and bank', () => {
+  const findTileEncounter = (
+    prefix: string,
+    opts: {
+      kind: 'stock' | 'gold' | 'exchange' | 'ipo' | 'bank'
+      strategyId?: 'cash_only' | 'defensive' | 'balanced'
+      initialDebt?: number
+      targetRound?: number
+      before?: (s: StocksRunState) => StocksRunState
+      predicate?: (s: StocksRunState) => boolean
+    },
+  ): StocksRunState => {
+    for (let i = 0; i < 80; i += 1) {
+      let s = createStocksRun(`${prefix}-${i}`, { startingCash: 120_000_000, initialDebt: opts.initialDebt ?? 0 })
+      s = reduceStocksRun(s, { type: 'select_strategy', strategyId: opts.strategyId ?? 'balanced' })
+      if (opts.before) s = opts.before(s)
+      if (opts.targetRound && opts.targetRound > 1) {
+        while (s.round < opts.targetRound && s.phase !== 'finished') {
+          const lapDone = advanceOneFullLap(s)
+          s = lapDone.phase === 'round_report' ? reduceStocksRun(lapDone, { type: 'continue_round' }) : lapDone
+        }
+      }
+      for (let step = 0; step < 30; step += 1) {
+        if (s.phase === 'rolling') {
+          s = reduceStocksRun(s, { type: 'roll_dice' })
+        } else if (s.phase === 'encounter' && s.pendingEncounter) {
+          if (s.pendingEncounter.kind === opts.kind && (!opts.predicate || opts.predicate(s))) {
+            return s
+          }
+          s = reduceStocksRun(s, { type: 'resolve_encounter', choiceId: safeEncounterChoice(s) })
+        } else if (s.phase === 'round_report') {
+          s = reduceStocksRun(s, { type: 'continue_round' })
+        } else {
+          break
+        }
+      }
+    }
+    throw new Error(`Could not find ${opts.kind} encounter for ${prefix}`)
+  }
+
+  const sharesOf = (s: StocksRunState, ticker: string) =>
+    s.holdings.find(h => h.ticker === ticker)?.shares ?? 0
+
+  // 1. Stock tile: custom_buy (lots: 2) and custom_sell (lots: 1, 0.1% sell tax)
+  const sStockBuy = findTileEncounter('ch3-cust-stk', { kind: 'stock', strategyId: 'cash_only' })
+  const buyTicker = sStockBuy.pendingEncounter!.ticker!
+  const buyDef = STOCK_ASSETS.find(a => a.ticker === buyTicker)!
+  const buyPrice = sStockBuy.prices[buyTicker]
+  const afterStockBuy = reduceStocksRun(sStockBuy, { type: 'resolve_encounter', choiceId: 'custom_buy', lots: 2 })
+  assert.equal(sharesOf(afterStockBuy, buyTicker), sharesOf(sStockBuy, buyTicker) + 2 * buyDef.lotSize)
+  assert.equal(afterStockBuy.cash, sStockBuy.cash - 2 * buyDef.lotSize * buyPrice)
+  assert.equal(afterStockBuy.pendingEncounter, null)
+  assert.equal(afterStockBuy.ledger.length, sStockBuy.ledger.length + 1)
+
+  const sStockSell = findTileEncounter('ch3-cust-stksell', {
+    kind: 'stock',
+    strategyId: 'balanced',
+    predicate: s => {
+      const t = s.pendingEncounter?.ticker
+      return Boolean(t && sharesOf(s, t) >= 100)
+    },
+  })
+  const sellTicker = sStockSell.pendingEncounter!.ticker!
+  const sellPrice = sStockSell.prices[sellTicker]
+  const afterStockSell = reduceStocksRun(sStockSell, { type: 'resolve_encounter', choiceId: 'custom_sell', lots: 1 })
+  const expectedSellProceeds = Math.round(100 * sellPrice * (1 - STOCKS_RATES.sellTaxPct))
+  assert.equal(sharesOf(afterStockSell, sellTicker), sharesOf(sStockSell, sellTicker) - 100)
+  assert.equal(afterStockSell.cash, sStockSell.cash + expectedSellProceeds)
+  assert.equal(afterStockSell.ledger.length, sStockSell.ledger.length + 1)
+
+  // 2. Gold tile: custom_buy (lots: 2 chỉ, 0% fee) then custom_sell (lots: 1 chỉ, 1.5% spread)
+  const sGold = findTileEncounter('ch3-cust-gold', { kind: 'gold', strategyId: 'balanced' })
+  const goldPrice = sGold.prices.GOLD
+  const afterGoldBuy = reduceStocksRun(sGold, { type: 'resolve_encounter', choiceId: 'custom_buy', lots: 2 })
+  assert.equal(sharesOf(afterGoldBuy, 'GOLD'), sharesOf(sGold, 'GOLD') + 2)
+  assert.equal(afterGoldBuy.cash, sGold.cash - 2 * goldPrice)
+  assert.equal(afterGoldBuy.ledger.length, sGold.ledger.length + 1)
+
+  // Re-find a gold encounter starting from afterGoldBuy state
+  let goldSellState = afterGoldBuy
+  for (let step = 0; step < 36; step += 1) {
+    if (goldSellState.phase === 'rolling') {
+      goldSellState = reduceStocksRun(goldSellState, { type: 'roll_dice' })
+    } else if (goldSellState.phase === 'encounter' && goldSellState.pendingEncounter) {
+      if (goldSellState.pendingEncounter.kind === 'gold') break
+      goldSellState = reduceStocksRun(goldSellState, { type: 'resolve_encounter', choiceId: safeEncounterChoice(goldSellState) })
+    } else if (goldSellState.phase === 'round_report') {
+      goldSellState = reduceStocksRun(goldSellState, { type: 'continue_round' })
+    }
+  }
+  assert.equal(goldSellState.pendingEncounter?.kind, 'gold')
+  const goldSellPrice = goldSellState.prices.GOLD
+  const afterGoldSell = reduceStocksRun(goldSellState, { type: 'resolve_encounter', choiceId: 'custom_sell', lots: 1 })
+  assert.equal(sharesOf(afterGoldSell, 'GOLD'), sharesOf(goldSellState, 'GOLD') - 1)
+  assert.equal(afterGoldSell.cash, goldSellState.cash + Math.round(goldSellPrice * (1 - STOCKS_RATES.goldSpreadPct)))
+  assert.equal(afterGoldSell.ledger.length, goldSellState.ledger.length + 1)
+
+  // 3. Exchange tile: custom_exchange_buy VN30ETF (lots: 3)
+  const sEx = findTileEncounter('ch3-cust-ex', { kind: 'exchange', strategyId: 'cash_only' })
+  const etfPrice = sEx.prices.VN30ETF
+  const afterEx = reduceStocksRun(sEx, { type: 'resolve_encounter', choiceId: 'custom_exchange_buy', ticker: 'VN30ETF', lots: 3 })
+  assert.equal(sharesOf(afterEx, 'VN30ETF'), sharesOf(sEx, 'VN30ETF') + 300)
+  assert.equal(afterEx.cash, sEx.cash - 300 * etfPrice)
+  assert.equal(afterEx.ledger.length, sEx.ledger.length + 1)
+
+  // 4. Q2 IPO tile: custom_exchange_buy SOLARX (lots: 4) sets ipoSubscribed: true
+  const sIpo = findTileEncounter('ch3-cust-ipo', {
+    kind: 'ipo',
+    strategyId: 'cash_only',
+    targetRound: 2,
+    predicate: s => s.round === 2 && s.ipoAvailable && !s.ipoSubscribed,
+  })
+  const solarPrice = sIpo.prices.SOLARX
+  const afterIpo = reduceStocksRun(sIpo, { type: 'resolve_encounter', choiceId: 'custom_exchange_buy', ticker: 'SOLARX', lots: 4 })
+  assert.equal(afterIpo.ipoSubscribed, true)
+  assert.equal(sharesOf(afterIpo, 'SOLARX'), sharesOf(sIpo, 'SOLARX') + 400)
+  assert.equal(afterIpo.cash, sIpo.cash - 400 * solarPrice)
+  assert.equal(afterIpo.ledger.length, sIpo.ledger.length + 1)
+
+  // 5. Bank tile: custom amountVnd across bank_save, partial bank_withdraw_savings, bank_bond, bank_borrow_margin, bank_repay_margin, bank_repay
+  const sBank = findTileEncounter('ch3-cust-bank-save', { kind: 'bank', strategyId: 'balanced' })
+  const afterSave = reduceStocksRun(sBank, { type: 'resolve_encounter', choiceId: 'bank_save', amountVnd: 12_000_000 })
+  assert.equal(afterSave.savings, sBank.savings + 12_000_000)
+  assert.equal(afterSave.cash, sBank.cash - 12_000_000)
+  assert.equal(afterSave.ledger.length, sBank.ledger.length + 1)
+
+  const sBank2 = findTileEncounter('ch3-cust-bank-wd', {
+    kind: 'bank',
+    strategyId: 'balanced',
+    before: s => reduceStocksRun(s, { type: 'deposit_savings', amount: 15_000_000 }),
+  })
+  const afterWd = reduceStocksRun(sBank2, { type: 'resolve_encounter', choiceId: 'bank_withdraw_savings', amountVnd: 5_000_000 })
+  assert.equal(afterWd.savings, sBank2.savings - 5_000_000)
+  assert.equal(afterWd.cash, sBank2.cash + 5_000_000)
+  assert.equal(afterWd.ledger.length, sBank2.ledger.length + 1)
+
+  const sBank3 = findTileEncounter('ch3-cust-bank-bond', { kind: 'bank', strategyId: 'balanced' })
+  const afterBond = reduceStocksRun(sBank3, { type: 'resolve_encounter', choiceId: 'bank_bond', amountVnd: 8_000_000 })
+  assert.equal(afterBond.bondFund, sBank3.bondFund + 8_000_000)
+  assert.equal(afterBond.cash, sBank3.cash - 8_000_000)
+  assert.equal(afterBond.ledger.length, sBank3.ledger.length + 1)
+
+  const sBank4 = findTileEncounter('ch3-cust-bank-mg', { kind: 'bank', strategyId: 'balanced' })
+  const marginRoom = Math.max(0, computeMarginLimit(sBank4) - sBank4.marginDebt)
+  assert.ok(marginRoom >= 5_000_000)
+  const afterMargin = reduceStocksRun(sBank4, { type: 'resolve_encounter', choiceId: 'bank_borrow_margin', amountVnd: 5_000_000 })
+  assert.equal(afterMargin.marginDebt, sBank4.marginDebt + 5_000_000)
+  assert.equal(afterMargin.cash, sBank4.cash + 5_000_000)
+  assert.ok(afterMargin.marginDebt <= computeMarginLimit(afterMargin))
+  assert.equal(afterMargin.ledger.length, sBank4.ledger.length + 1)
+
+  const sBank5 = findTileEncounter('ch3-cust-bank-rpmg', {
+    kind: 'bank',
+    strategyId: 'balanced',
+    before: s => reduceStocksRun(s, { type: 'borrow_margin', amount: 10_000_000 }),
+  })
+  const afterRepayMargin = reduceStocksRun(sBank5, { type: 'resolve_encounter', choiceId: 'bank_repay_margin', amountVnd: 3_000_000 })
+  assert.equal(afterRepayMargin.marginDebt, sBank5.marginDebt - 3_000_000)
+  assert.equal(afterRepayMargin.cash, sBank5.cash - 3_000_000)
+  assert.equal(afterRepayMargin.ledger.length, sBank5.ledger.length + 1)
+
+  const sBank6 = findTileEncounter('ch3-cust-bank-rp', { kind: 'bank', strategyId: 'balanced', initialDebt: 10_000_000 })
+  const afterRepayDebt = reduceStocksRun(sBank6, { type: 'resolve_encounter', choiceId: 'bank_repay', amountVnd: 4_000_000 })
+  assert.equal(afterRepayDebt.debt, sBank6.debt - 4_000_000)
+  assert.equal(afterRepayDebt.cash, sBank6.cash - 4_000_000)
+  assert.equal(afterRepayDebt.ledger.length, sBank6.ledger.length + 1)
+})

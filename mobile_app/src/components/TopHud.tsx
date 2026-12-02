@@ -45,8 +45,6 @@ export function TopHud({
   const progress = Math.max(0, Math.min(100, (proceeds / goal) * 100))
   const toggleAudio = onToggleMute ?? onToggleSound
   const isDanger = cash < 5_000_000
-  const remainingLaps = Math.max(0, maxLap - currentLap)
-  const projectedProceeds = proceeds + remainingLaps * 9_000_000
 
   return (
     <header
@@ -201,9 +199,10 @@ export function TopHud({
                 fontFamily: 'var(--font-body)',
                 textTransform: 'uppercase',
                 textShadow: '0 1px 2px rgba(0,0,0,0.8)',
+                whiteSpace: 'nowrap',
               }}
             >
-              {isDanger ? '⚠️ ĐỆM NGUY CẤP' : 'TIỀN MẶT'}
+              {isDanger ? 'ĐỆM NGUY CẤP' : 'TIỀN MẶT'}
             </span>
             <strong
               style={{
@@ -221,30 +220,6 @@ export function TopHud({
               {money(cash)}
             </strong>
           </div>
-
-          {/* Cảnh báo nợ vay (nếu có nợ khẩn cấp) */}
-          {debt > 0 && (
-            <div
-              title={`Nợ khẩn cấp: ${money(debt)}`}
-              style={{
-                background: 'rgba(239, 68, 68, 0.9)',
-                borderRadius: '999px',
-                padding: '1.5px 6px',
-                fontSize: 'clamp(8.5px, 2.2vw, 10px)',
-                fontWeight: 900,
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '2px',
-                whiteSpace: 'nowrap',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
-                flexShrink: 0,
-              }}
-            >
-              <span>Nợ:</span>
-              <span>-{money(debt)}</span>
-            </div>
-          )}
         </div>
 
         {/* Right Slot: Sound & Settings Action Utility Icons */}
@@ -431,20 +406,20 @@ export function TopHud({
             </span>
           </div>
 
-          {/* Mục Tiêu với goal-icon.png & chuẩn hóa XXM / 90M */}
+          {/* Mục Tiêu gọn, không tràn mép phải */}
           <div
             className="hud-goal"
             title={`Tiến độ mục tiêu: ${(proceeds / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}M / ${goal / 1_000_000}M`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '5px',
               background: 'rgba(15, 23, 42, 0.62)',
               backdropFilter: 'blur(8px)',
               WebkitBackdropFilter: 'blur(8px)',
               border: '1px solid rgba(251, 191, 36, 0.35)',
               borderRadius: '999px',
-              padding: '2.5px clamp(8px, 2.2vw, 12px)',
+              padding: '2.5px clamp(7px, 2vw, 11px)',
               boxShadow: '0 3px 10px rgba(0, 0, 0, 0.45)',
               boxSizing: 'border-box',
               minWidth: 0,
@@ -454,8 +429,8 @@ export function TopHud({
               src={assetUrl('assets/goal-icon.png')}
               alt="Mục tiêu"
               style={{
-                width: 'clamp(18px, 4.8vw, 22px)',
-                height: 'clamp(18px, 4.8vw, 22px)',
+                width: 'clamp(16px, 4.4vw, 20px)',
+                height: 'clamp(16px, 4.4vw, 20px)',
                 objectFit: 'contain',
                 flexShrink: 0,
                 filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))',
@@ -464,11 +439,11 @@ export function TopHud({
             <span
               style={{
                 color: '#fde68a',
-                letterSpacing: '0.3px',
+                letterSpacing: '0.2px',
                 textShadow: '0 1.5px 3px rgba(0,0,0,0.85)',
                 fontFamily: 'var(--font-body)',
                 fontWeight: 800,
-                fontSize: 'clamp(10px, 2.7vw, 12px)',
+                fontSize: 'clamp(9.5px, 2.5vw, 11.5px)',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -482,26 +457,25 @@ export function TopHud({
                 fontWeight: 900,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
-                fontSize: 'clamp(10.5px, 2.8vw, 12px)',
-                letterSpacing: '0.3px',
+                fontSize: 'clamp(10px, 2.6vw, 12px)',
+                letterSpacing: '0.2px',
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
               {(proceeds / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}/{goal / 1_000_000}M
             </strong>
-            {currentLap >= 2 && (
+            {proceeds >= goal && (
               <span
                 className="holo-trend-badge"
-                title={`Dự phóng tài sản khi hoàn thành Vòng 4: ${(projectedProceeds / 1_000_000).toFixed(0)}M`}
                 style={{
                   fontSize: '9px',
                   padding: '1px 5px',
                   flexShrink: 0,
-                  background: proceeds >= goal ? 'rgba(34, 197, 94, 0.45)' : undefined,
-                  borderColor: proceeds >= goal ? 'rgba(74, 222, 128, 0.75)' : undefined,
+                  background: 'rgba(34, 197, 94, 0.45)',
+                  borderColor: 'rgba(74, 222, 128, 0.75)',
                 }}
               >
-                {proceeds >= goal ? '✨ ĐẠT' : `Dự phóng ${(projectedProceeds / 1_000_000).toFixed(0)}M`}
+                ĐẠT
               </span>
             )}
           </div>
@@ -531,6 +505,41 @@ export function TopHud({
             }}
           />
         </div>
+
+        {/* ROW 4: Dải Nợ tách riêng dưới thanh tiến độ, không đè Tiền mặt */}
+        {debt > 0 && (
+          <div
+            className="hud-debt-row"
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              width: '100%',
+            }}
+          >
+            <div
+              title={`Tổng nợ vay hiện tại: ${money(debt)}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '2px 9px',
+                borderRadius: '999px',
+                background: 'rgba(153, 27, 27, 0.92)',
+                border: '1px solid rgba(252, 165, 165, 0.65)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+                color: '#fff1f2',
+                fontFamily: 'var(--font-body)',
+                fontSize: 'clamp(9.5px, 2.5vw, 11px)',
+                fontWeight: 800,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>Nợ vay:</span>
+              <span>−{money(debt)}</span>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   )

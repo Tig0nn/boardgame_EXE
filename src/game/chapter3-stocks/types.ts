@@ -195,7 +195,7 @@ export interface StocksRunState {
 export type StocksAction =
   | { type: 'select_strategy'; strategyId: StocksStrategyId }
   | { type: 'roll_dice' }
-  | { type: 'resolve_encounter'; choiceId: string }
+  | { type: 'resolve_encounter'; choiceId: string; lots?: number; amountVnd?: number; ticker?: StockTicker }
   | { type: 'buy_lots'; ticker: StockTicker; lots: number; feeFree?: boolean }
   | { type: 'buy_asset'; ticker: StockTicker; amountVnd: number; feeFree?: boolean }
   | { type: 'sell_asset'; ticker: StockTicker; shareRatio: 0.5 | 1; feeFree?: boolean }

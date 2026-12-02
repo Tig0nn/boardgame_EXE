@@ -1559,6 +1559,10 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
 
       const tileName = COFFEE_TILES[enc.tileId]?.shortName ?? 'Quán'
       const curObl = state.pendingObligations ?? 0
+      const customAmt =
+        typeof action.amountVnd === 'number' && Number.isFinite(action.amountVnd) && action.amountVnd > 0
+          ? Math.round(action.amountVnd)
+          : null
       let next: CoffeeRunState = {
         ...state,
         pendingObligations: curObl,
@@ -1567,6 +1571,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         pendingEncounter: null,
         phase: 'rolling',
       }
+      let decisionLabel = choice.label
       let note = choice.detail
 
       if (choice.id.startsWith('upgrade_invest_')) {
@@ -1758,46 +1763,52 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
             break
           }
           case 'bank_save': {
-            const amt = Math.min(next.cash, choice.cost ?? 15_000_000)
+            const amt = Math.min(next.cash, customAmt ?? (choice.cost ?? 15_000_000))
             if (amt <= 0) return state
             next.cash -= amt
             next.savings += amt
+            if (customAmt !== null) decisionLabel = `Gửi Quỹ Tiết Kiệm +${shortM(amt)}`
             note = `Quỹ tiết kiệm đạt ${vnd(next.savings)}.`
             next.feed = addFeed(next, `Gửi ${vnd(amt)} vào Quỹ tiết kiệm (0,45%/th).`)
             break
           }
           case 'bank_withdraw_savings': {
-            const amt = next.savings
+            const amt = Math.min(next.savings, customAmt ?? next.savings)
             if (amt <= 0) return state
-            next.savings = 0
+            next.savings -= amt
             next.cash += amt
-            note = `Rút toàn bộ ${vnd(amt)} từ Quỹ tiết kiệm về tiền mặt.`
+            if (customAmt !== null) decisionLabel = `Rút Tiết Kiệm +${shortM(amt)}`
+            note = `Rút ${vnd(amt)} từ Quỹ tiết kiệm về tiền mặt (còn ${vnd(next.savings)}).`
             next.feed = addFeed(next, note)
             break
           }
           case 'bank_bond': {
-            const amt = Math.min(next.cash, choice.cost ?? 15_000_000)
+            const amt = Math.min(next.cash, customAmt ?? (choice.cost ?? 15_000_000))
             if (amt <= 0) return state
             next.cash -= amt
             next.bondFund += amt
+            if (customAmt !== null) decisionLabel = `Mua Chứng Chỉ Quỹ +${shortM(amt)}`
             note = `Chứng chỉ quỹ đạt ${vnd(next.bondFund)}.`
             next.feed = addFeed(next, `Mua ${vnd(amt)} Chứng chỉ quỹ trái phiếu (0,7%/th).`)
             break
           }
           case 'bank_loan': {
-            const amt = choice.gain ?? 20_000_000
-            if (next.debt + amt > 120_000_000) return state
+            const headroom = Math.max(0, 120_000_000 - next.debt)
+            const amt = Math.min(customAmt ?? (choice.gain ?? 20_000_000), headroom)
+            if (amt <= 0 || next.debt + amt > 120_000_000) return state
             next.cash += amt
             next.debt += amt
+            if (customAmt !== null) decisionLabel = `Vay Vốn SME +${shortM(amt)}`
             note = `Dư nợ mới: ${vnd(next.debt)} (1%/tháng).`
             next.feed = addFeed(next, `Vay vốn lưu động +${vnd(amt)} (1%/tháng).`)
             break
           }
           case 'bank_repay': {
-            const amt = Math.min(next.cash, next.debt, choice.cost ?? 15_000_000)
+            const amt = Math.min(next.cash, next.debt, customAmt ?? (choice.cost ?? 15_000_000))
             if (amt <= 0) return state
             next.cash -= amt
             next.debt -= amt
+            if (customAmt !== null) decisionLabel = `Trả bớt ${shortM(amt)} nợ vay`
             note = `Dư nợ còn: ${vnd(next.debt)}.`
             next.feed = addFeed(next, `Trả bớt ${vnd(amt)} nợ vay.`)
             break
@@ -1908,7 +1919,7 @@ export function reduceCoffeeRun(state: CoffeeRunState, action: CoffeeAction): Co
         tileName,
         kind: 'encounter',
         title: enc.title,
-        decision: choice.label,
+        decision: decisionLabel,
         note,
       })
     }
