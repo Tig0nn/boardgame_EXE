@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { PilotConfig } from './pilot-config.ts'
 import type { Checkout, PaymentBinding, PaymentObservation, PaymentProvider, ProviderOrder, Settlement } from './provider.ts'
 import {parseRecipientBindings,orderRecipientBinding,recipientMatches,type PilotRecipientBinding} from './pilot-recipient.ts'
-import {PilotWebhookRejection,webhookSchemaRejection,webhookSdkRejection} from './pilot-webhook-diagnostics.ts'
+import {PilotWebhookRejection,webhookSchemaRejection,webhookSdkRejection,paidOrderBeneficiaryFlags} from './pilot-webhook-diagnostics.ts'
 
 export type PilotCredentials = { clientId: string; apiKey: string; checksumKey: string; accountNumber: string; bin: string }
 export class PilotRegistrationProbe extends Error {}
@@ -105,7 +105,8 @@ export class PilotPayOSProvider implements PaymentProvider {
     catch{throw new PilotWebhookRejection('BINDING_MISMATCH','binding',['orderCode','paymentLinkId'])}
     // SDK permits null for optional VA. Normalize only after verifying the
     // original signed object; primary-only still fails for a bound VA order.
-    if (!recipientMatches(p.accountNumber,p.virtualAccountNumber??undefined,this.recipient.accountNumber,binding))throw new PilotWebhookRejection('RECIPIENT_MISMATCH','recipient',['accountNumber','virtualAccountNumber'])
+    if (!recipientMatches(p.accountNumber,p.virtualAccountNumber??undefined,this.recipient.accountNumber,binding))throw new PilotWebhookRejection('RECIPIENT_MISMATCH','recipient',['accountNumber','virtualAccountNumber'],
+      paidOrderBeneficiaryFlags(p,this.cfg.projectRef,this.channel,this.recipient.accountNumber,binding))
     if(p.bin!==undefined&&p.bin!==this.recipient.bin)throw new PilotWebhookRejection('BIN_MISMATCH','bin',['bin'])
     return { channel: this.channel, linkId: p.paymentLinkId, orderCode: p.orderCode, amountVnd: 29000,
       currency: 'VND', currencyEvidence: 'signed_webhook', reference: p.reference }
