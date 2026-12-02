@@ -1,0 +1,43 @@
+name: Premium 30-day Web (mock only)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['apps/api/**','api/pro/**','api/premium30/**','mobile_app/**','src/game/master-session.ts','tests/premium-web-client.test.ts','.github/workflows/premium30-web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  premium-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+        env:
+          POSTGRES_USER: local_root
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U local_root -d postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: test
+      EXE_ENV: local-billing-test
+      EXE_PILOT_TEST_DATABASE_URL: postgresql://local_root@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --include=dev
+      - run: npm ci --prefix mobile_app --include=dev
+      - run: npm ci --prefix apps/api --include=dev
+      - run: npm run typecheck --prefix apps/api
+      - run: npm run build --prefix apps/api
+      - run: npm test --prefix apps/api
+      - run: node --experimental-strip-types apps/api/scripts/prepare-local-test.ts
+      - run: npm run test:integration --prefix apps/api
+      - run: node --experimental-strip-types --test tests/premium-web-client.test.ts tests/multichapter-session.test.ts tests/chapter4-crisis.test.ts tests/chapter5-growth.test.ts
+      - run: npm run build --prefix mobile_app

@@ -1,6 +1,4 @@
 import React, { useState, useRef, useEffect, useSyncExternalStore } from 'react';
-import type { SubscriptionTier } from '../../../src/data/chapters.ts';
-import type { ProLicenseRecord } from '../../../src/game/entitlements.ts';
 import { webAnalytics } from '../analytics/runtime';
 import { sound } from '../utils/audio';
 import { GamifiedModal } from './GamifiedModal';
@@ -13,11 +11,6 @@ interface SettingsModalProps {
   onClose: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
-  tier?: SubscriptionTier;
-  proLicense?: ProLicenseRecord | null;
-  onVerifiedProLicense?: (license: ProLicenseRecord) => void;
-  onActivatePro?: () => void;
-  onDeactivatePro?: () => void;
   onRestart?: () => void;
   onHelp?: () => void;
 }
@@ -71,11 +64,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   isMuted,
   onToggleMute,
-  tier = 'free',
-  proLicense = null,
-  onVerifiedProLicense,
-  onActivatePro,
-  onDeactivatePro,
   onRestart,
 }) => {
   const [autoRules, setAutoRules] = useState(() => isAutoShowRulesEnabled());
@@ -364,15 +352,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* 2B. THẺ NÂNG CẤP GÓI PLAYBOARD PRO (VIETQR + KHÔI PHỤC MÃ ĐƠN) */}
-        {(onVerifiedProLicense || onActivatePro || onDeactivatePro) && (
-          <ProCheckoutCard
-            tier={tier}
-            proLicense={proLicense ?? null}
-            onVerifiedProLicense={onVerifiedProLicense ?? (() => {})}
-            onActivateProDev={onActivatePro}
-            onDeactivateProDev={onDeactivatePro}
-          />
-        )}
+        <ProCheckoutCard />
 
         {/* 3. THẺ KHỞI ĐỘNG LẠI VÁN CHƠI (RUBY CRIMSON VỚI XÁC NHẬN 2 BƯỚC AN TOÀN) */}
         {onRestart && (
